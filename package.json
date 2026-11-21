@@ -1,0 +1,34 @@
+{
+  "name": "gympilot",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Hệ thống quản lý phòng gym/yoga/pilates boutique",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "build:api": "npm --prefix packages/shared run build && npx prisma generate --schema=apps/api/src/prisma/schema.prisma && npm --prefix apps/api run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:scenarios": "node apps/api/scripts/test-scenarios.mjs"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.36.0",
+    "@typescript-eslint/parser": "^8.36.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.9.10",
+    "turbo": "^2.4.4",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.36.0"
+  },
+  "packageManager": "npm@11.19.0",
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true
+  }
+}
