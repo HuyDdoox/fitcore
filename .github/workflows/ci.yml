@@ -1,0 +1,40 @@
+name: FitCore CI (Typecheck, Lint & Unit Tests)
+
+on:
+  push:
+    branches: [main, master, "chore/**", "feat/**"]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    name: API & Web Quality Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx --prefix apps/api prisma generate --schema src/prisma/schema.prisma
+
+      - name: API Typecheck, Lint & Tests
+        run: |
+          npm --prefix apps/api run typecheck
+          npm --prefix apps/api run lint
+          npm --prefix apps/api run test
+
+      - name: Web Typecheck, Lint & Unit Tests
+        run: |
+          npm --prefix apps/web run typecheck
+          npm --prefix apps/web run lint
+          npm --prefix apps/web run test
