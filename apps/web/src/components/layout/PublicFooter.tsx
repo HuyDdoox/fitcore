@@ -1,0 +1,155 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, Clock, MapPin, Phone } from 'lucide-react';
+import type { ApiResponse, BranchDto } from '@gympilot/shared';
+import { FitCoreLogo } from './FitCoreLogo';
+import { apiClient } from '@/lib/api';
+
+interface FooterBranchItem {
+  id: string;
+  code: string;
+  name: string;
+  address?: string | null;
+  phone?: string | null;
+  openTime?: string | null;
+  closeTime?: string | null;
+}
+
+const FALLBACK_LOCATIONS: FooterBranchItem[] = [
+  {
+    id: 'branch_q1',
+    code: 'Q1-MAIN',
+    name: 'FitCore Signature — Quận 1',
+    address: '128 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP.HCM',
+    phone: '028-3822-0001',
+    openTime: '05:30',
+    closeTime: '22:30',
+  },
+];
+
+export function PublicFooter() {
+  const [branches, setBranches] = useState(FALLBACK_LOCATIONS);
+
+  useEffect(() => {
+    void apiClient
+      .get<ApiResponse<BranchDto[]>>('/branches')
+      .then((res) => {
+        if (res.data.success && res.data.data.length > 0) {
+          setBranches(res.data.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  return (
+    <footer className="border-t border-[#262626] bg-[#0A0A0A] text-white">
+      <div className="border-b border-[#262626] bg-[#111111] px-6 py-3.5">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+          <Link
+            href="/"
+            data-testid="bottom-back-home"
+            className="inline-flex items-center gap-1.5 border border-[#262626] bg-[#161616] px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-zinc-200 transition hover:border-[#FF5500] hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 text-[#FF5500]" /> TRANG CHỦ
+          </Link>
+          <span className="hidden font-mono text-[11px] font-bold uppercase tracking-widest text-zinc-500 sm:inline">
+            FITCORE STUDIO • NAVIGATION
+          </span>
+        </div>
+      </div>
+
+      <div className="mx-auto grid max-w-7xl gap-10 px-6 py-12 md:grid-cols-12">
+        <div className="space-y-4 md:col-span-4">
+          <FitCoreLogo href="/" />
+          <p className="text-xs leading-relaxed text-zinc-400">
+            Hệ thống phòng tập kiến trúc tối giản chuẩn thi đấu, tích hợp thẻ Check-in QR không chạm,
+            lịch lớp nhóm tự động, huấn luyện PT 1:1 và theo dõi chỉ số InBody theo thời gian thực.
+          </p>
+        </div>
+
+        <div className="space-y-3 md:col-span-3">
+          <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#FF5500]">
+            KHÁM PHÁ FITCORE
+          </p>
+          <ul className="space-y-2 text-xs font-semibold text-zinc-300">
+            <li>
+              <Link href="/spaces" className="transition hover:text-white">
+                Không gian Studio
+              </Link>
+            </li>
+            <li>
+              <Link href="/equipment" className="transition hover:text-white">
+                Hệ thống Thiết bị
+              </Link>
+            </li>
+            <li>
+              <Link href="/trainers" className="transition hover:text-white">
+                Đội ngũ HLV Chuyên nghiệp
+              </Link>
+            </li>
+            <li>
+              <Link href="/memberships" className="transition hover:text-white">
+                Bảng giá Gói hội viên
+              </Link>
+            </li>
+            <li>
+              <Link href="/community" className="transition hover:text-white">
+                Cộng đồng &amp; Đánh giá thật
+              </Link>
+            </li>
+            <li>
+              <Link href="/login" className="transition hover:text-white">
+                Đăng nhập Member / Staff Portal
+              </Link>
+            </li>
+          </ul>
+        </div>
+
+        <div className="space-y-3 md:col-span-5">
+          <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#FF5500]">
+            HỆ THỐNG CHI NHÁNH ĐANG HOẠT ĐỘNG
+          </p>
+          <div className="space-y-3">
+            {branches.map((b) => (
+              <div
+                key={b.id}
+                className="border border-[#262626] bg-[#161616] p-4 text-xs text-zinc-300"
+              >
+                <p className="font-extrabold uppercase text-white">
+                  {b.name}{' '}
+                  <span className="ml-1.5 font-mono text-[10px] text-[#FF5500]">{b.code}</span>
+                </p>
+                {b.address && (
+                  <p className="mt-1.5 flex items-start gap-2 text-zinc-400">
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
+                    <span>{b.address}</span>
+                  </p>
+                )}
+                <div className="mt-1.5 flex flex-wrap gap-4 font-mono text-[11px] text-zinc-400">
+                  {b.phone && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Phone className="h-3 w-3 text-[#FF5500]" /> {b.phone}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock className="h-3 w-3 text-[#FF5500]" /> {b.openTime ?? '05:30'} –{' '}
+                    {b.closeTime ?? '22:30'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-[#262626] px-6 py-4">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+          <span>© 2026 FITCORE STUDIO VIETNAM</span>
+          <span>0PX SWISS ARCHITECTURAL PLATFORM</span>
+        </div>
+      </div>
+    </footer>
+  );
+}
