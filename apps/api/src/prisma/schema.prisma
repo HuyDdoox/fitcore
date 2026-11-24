@@ -1,0 +1,713 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================================
+// ENUMS (ADR-008: 6 roles + multi-branch, ADR-004: Voucher replaces Loyalty)
+// ============================================================================
+
+enum Role {
+  SUPER_ADMIN
+  BRANCH_MANAGER
+  RECEPTIONIST
+  TRAINER
+  ACCOUNTANT
+  MEMBER
+}
+
+enum BranchStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum MemberStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+  CANCELLED
+}
+
+enum PlanType {
+  MONTHLY
+  QUARTERLY
+  SESSION_PACK
+  DROP_IN
+}
+
+enum MembershipStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  FROZEN
+  EXPIRED
+  CANCELLED
+}
+
+enum SubscriptionEventType {
+  CREATED
+  ACTIVATED
+  RENEWED
+  FROZEN
+  UNFROZEN
+  EXPIRED
+  CANCELLED
+}
+
+enum BookingStatus {
+  BOOKED
+  WAITLISTED
+  ATTENDED
+  NO_SHOW
+  CANCELLED
+}
+
+enum ClassSessionStatus {
+  SCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
+enum CheckInMethod {
+  QR
+  MANUAL
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  CASH
+  MOMO
+  VNPAY
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+enum RefundStatus {
+  PENDING
+  COMPLETED
+  REJECTED
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+enum MemberVoucherStatus {
+  AVAILABLE
+  USED
+  EXPIRED
+  REVOKED
+}
+
+enum NotificationType {
+  CLASS_REMINDER
+  MEMBERSHIP_EXPIRING
+  SESSIONS_LOW
+  PAYMENT_REMINDER
+  PAYMENT_RECEIPT
+  BOOKING_CONFIRMATION
+  WAITLIST_PROMOTED
+}
+
+enum AuditOutcome {
+  SUCCESS
+  DENIED
+  FAILED
+}
+
+// ============================================================================
+// A. IDENTITY, 6-ROLE RBAC & MULTI-BRANCH
+// ============================================================================
+
+model Branch {
+  id        String       @id @default(cuid())
+  code      String       @unique
+  name      String
+  address   String?
+  phone     String?
+  logoUrl   String?
+  openTime  String?
+  closeTime String?
+  timezone  String       @default("Asia/Ho_Chi_Minh")
+  status    BranchStatus @default(ACTIVE)
+  deletedAt DateTime?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  userBranchRoles UserBranchRole[]
+  members         Member[]
+  trainers        Trainer[]
+  plans           Plan[]
+  memberships     Membership[]
+  payments        Payment[]
+  promotions      Promotion[]
+  gymClasses      GymClass[]
+  classSessions   ClassSession[]
+  checkIns        CheckIn[]
+  ptBookings      PtBooking[]
+  auditLogs       AuditLog[]
+}
+
+model User {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  passwordHash     String
+  fullName         String
+  phone            String?
+  role             Role
+  isActive         Boolean   @default(true)
+  refreshTokenHash String?
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  branchRoles         UserBranchRole[]
+  member              Member?
+  trainer             Trainer?
+  createdPayments     Payment[]           @relation("PaymentCreatedBy")
+  confirmedPayments   Payment[]           @relation("PaymentConfirmedBy")
+  processedRefunds    Refund[]            @relation("RefundProcessedBy")
+  subscriptionEvents  SubscriptionEvent[] @relation("SubscriptionEventActor")
+  recordedCheckIns    CheckIn[]           @relation("CheckInRecordedBy")
+  markedAttendances   Booking[]           @relation("BookingAttendanceMarkedBy")
+  notifications       Notification[]
+  auditLogs           AuditLog[]
+}
+
+model UserBranchRole {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  branchId  String
+  branch    Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  role      Role
+  createdAt DateTime @default(now())
+
+  @@unique([userId, branchId])
+  @@index([branchId])
+}
+
+model Member {
+  id           String       @id @default(cuid())
+  userId       String       @unique
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  homeBranchId String
+  homeBranch   Branch       @relation(fields: [homeBranchId], references: [id], onDelete: Restrict)
+  dateOfBirth  DateTime?
+  gender       String?
+  notes        String?
+  status       MemberStatus @default(ACTIVE)
+  qrToken      String       @unique @default(cuid())
+  joinedAt     DateTime     @default(now())
+  deletedAt    DateTime?
+  updatedAt    DateTime     @updatedAt
+
+  memberships        Membership[]
+  payments           Payment[]
+  memberVouchers     MemberVoucher[]
+  voucherRedemptions VoucherRedemption[]
+  bookings           Booking[]
+  ptBookings         PtBooking[]
+  checkIns           CheckIn[]
+  reviews            Review[]
+
+  @@index([homeBranchId, status])
+}
+
+model Trainer {
+  id        String    @id @default(cuid())
+  userId    String    @unique
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  branchId  String
+  branch    Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  specialty String?
+  bio       String?
+  isActive  Boolean   @default(true)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  classSessions ClassSession[]
+  ptBookings    PtBooking[]
+  reviews       Review[]
+
+  @@index([branchId, isActive])
+}
+
+// ============================================================================
+// B. MEMBERSHIP & SUBSCRIPTIONS
+// ============================================================================
+
+model Plan {
+  id            String    @id @default(cuid())
+  branchId      String?
+  branch        Branch?   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  name          String
+  type          PlanType
+  price         Int
+  durationDays  Int?
+  totalSessions Int?
+  description   String?
+  isActive      Boolean   @default(true)
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  memberships Membership[]
+
+  @@index([branchId, isActive])
+}
+
+model Membership {
+  id            String           @id @default(cuid())
+  memberId      String
+  member        Member           @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  planId        String
+  plan          Plan             @relation(fields: [planId], references: [id], onDelete: Restrict)
+  branchId      String
+  branch        Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  priceSnapshot Int
+  startDate     DateTime
+  endDate       DateTime?
+  sessionsLeft  Int?
+  status        MembershipStatus @default(PENDING_PAYMENT)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  events   SubscriptionEvent[]
+  payments Payment[]
+  checkIns CheckIn[]
+
+  @@index([memberId, status])
+  @@index([branchId, status, endDate])
+}
+
+model SubscriptionEvent {
+  id           String                @id @default(cuid())
+  membershipId String
+  membership   Membership            @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  type         SubscriptionEventType
+  actorId      String?
+  actor        User?                 @relation("SubscriptionEventActor", fields: [actorId], references: [id], onDelete: Restrict)
+  reason       String?
+  metaJson     Json?
+  createdAt    DateTime              @default(now())
+
+  @@index([membershipId, createdAt])
+}
+
+// ============================================================================
+// C. COMMERCE, PAYMENTS & REFUNDS
+// ============================================================================
+
+model Payment {
+  id                     String         @id @default(cuid())
+  invoiceCode            String         @unique
+  membershipId           String
+  membership             Membership     @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  branchId               String
+  branch                 Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  memberId               String
+  member                 Member         @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  subtotalAmount         Int
+  discountAmount         Int            @default(0)
+  finalAmount            Int
+  method                 PaymentMethod
+  status                 PaymentStatus  @default(PENDING)
+  idempotencyKey         String         @unique
+  providerRef            String?        @unique
+  appliedMemberVoucherId String?
+  appliedMemberVoucher   MemberVoucher? @relation(fields: [appliedMemberVoucherId], references: [id], onDelete: Restrict)
+  createdById            String
+  createdBy              User           @relation("PaymentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  confirmedById          String?
+  confirmedBy            User?          @relation("PaymentConfirmedBy", fields: [confirmedById], references: [id], onDelete: Restrict)
+  paidAt                 DateTime?
+  note                   String?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  refunds           Refund[]
+  voucherRedemption VoucherRedemption?
+
+  @@index([branchId, status, createdAt])
+  @@index([memberId, createdAt])
+}
+
+model Refund {
+  id            String       @id @default(cuid())
+  paymentId     String
+  payment       Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amount        Int
+  reason        String
+  status        RefundStatus @default(PENDING)
+  processedById String
+  processedBy   User         @relation("RefundProcessedBy", fields: [processedById], references: [id], onDelete: Restrict)
+  processedAt   DateTime?
+  createdAt     DateTime     @default(now())
+
+  @@index([paymentId])
+}
+
+// ============================================================================
+// D. PROMOTIONS & VOUCHER SYSTEM (ADR-004: Replaces Loyalty Points)
+// ============================================================================
+
+model Promotion {
+  id          String    @id @default(cuid())
+  branchId    String?
+  branch      Branch?   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  name        String
+  description String?
+  startsAt    DateTime
+  endsAt      DateTime
+  isActive    Boolean   @default(true)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  vouchers Voucher[]
+
+  @@index([branchId, isActive, startsAt, endsAt])
+}
+
+model Voucher {
+  id                String       @id @default(cuid())
+  promotionId       String
+  promotion         Promotion    @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  code              String       @unique
+  discountType      DiscountType
+  discountValue     Int
+  maxDiscountAmount Int?
+  minOrderAmount    Int          @default(0)
+  eligiblePlanIds   String[]     @default([])
+  maxUses           Int
+  usedCount         Int          @default(0)
+  perMemberLimit    Int          @default(1)
+  validFrom         DateTime
+  validTo           DateTime
+  isActive          Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  memberVouchers MemberVoucher[]
+  redemptions    VoucherRedemption[]
+
+  @@index([isActive, validFrom, validTo])
+}
+
+model MemberVoucher {
+  id         String              @id @default(cuid())
+  voucherId  String
+  voucher    Voucher             @relation(fields: [voucherId], references: [id], onDelete: Restrict)
+  memberId   String
+  member     Member              @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  status     MemberVoucherStatus @default(AVAILABLE)
+  assignedAt DateTime            @default(now())
+  expiresAt  DateTime
+  usedAt     DateTime?
+
+  payments   Payment[]
+  redemption VoucherRedemption?
+
+  @@index([memberId, status])
+  @@index([voucherId, memberId])
+}
+
+model VoucherRedemption {
+  id              String        @id @default(cuid())
+  memberVoucherId String        @unique
+  memberVoucher   MemberVoucher @relation(fields: [memberVoucherId], references: [id], onDelete: Restrict)
+  voucherId       String
+  voucher         Voucher       @relation(fields: [voucherId], references: [id], onDelete: Restrict)
+  paymentId       String        @unique
+  payment         Payment       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  memberId        String
+  member          Member        @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  discountApplied Int
+  redeemedAt      DateTime      @default(now())
+
+  @@index([voucherId, redeemedAt])
+}
+
+// ============================================================================
+// E. CLASSES, BOOKINGS, CHECK-INS & CROSS-CUTTING
+// ============================================================================
+
+model ClassCategory {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  gymClasses GymClass[]
+}
+
+model GymClass {
+  id              String         @id @default(cuid())
+  branchId        String
+  branch          Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  categoryId      String?
+  category        ClassCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  name            String
+  description     String?
+  capacity        Int
+  durationMin     Int            @default(60)
+  requiresSession Boolean        @default(false)
+  isActive        Boolean        @default(true)
+  deletedAt       DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  sessions ClassSession[]
+
+  @@index([branchId, isActive])
+}
+
+model ClassSession {
+  id          String             @id @default(cuid())
+  branchId    String
+  branch      Branch             @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  classId     String
+  gymClass    GymClass           @relation(fields: [classId], references: [id], onDelete: Restrict)
+  trainerId   String?
+  trainer     Trainer?           @relation(fields: [trainerId], references: [id], onDelete: Restrict)
+  room        String?
+  startsAt    DateTime
+  endsAt      DateTime
+  capacity    Int
+  bookedCount Int                @default(0)
+  status      ClassSessionStatus @default(SCHEDULED)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  bookings Booking[]
+
+  @@index([branchId, startsAt])
+  @@index([trainerId, startsAt])
+}
+
+model Booking {
+  id                   String        @id @default(cuid())
+  memberId             String
+  member               Member        @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  sessionId            String
+  classSession         ClassSession  @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  status               BookingStatus @default(BOOKED)
+  waitlistPosition     Int?
+  cancelledAt          DateTime?
+  attendanceMarkedById String?
+  attendanceMarkedBy   User?         @relation("BookingAttendanceMarkedBy", fields: [attendanceMarkedById], references: [id], onDelete: Restrict)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@unique([memberId, sessionId])
+  @@index([sessionId, status, waitlistPosition])
+}
+
+model CheckIn {
+  id            String        @id @default(cuid())
+  memberId      String
+  member        Member        @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  branchId      String
+  branch        Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  membershipId  String
+  membership    Membership    @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  method        CheckInMethod
+  checkedInById String?
+  checkedInBy   User?         @relation("CheckInRecordedBy", fields: [checkedInById], references: [id], onDelete: Restrict)
+  note          String?
+  createdAt     DateTime      @default(now())
+
+  @@index([memberId, createdAt])
+  @@index([branchId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  type      NotificationType
+  title     String
+  content   String
+  dedupeKey String?          @unique
+  isRead    Boolean          @default(false)
+  sentAt    DateTime         @default(now())
+
+  @@index([userId, isRead, sentAt])
+}
+
+model AuditLog {
+  id         String       @id @default(cuid())
+  actorId    String?
+  actor      User?        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  actorRole  Role?
+  branchId   String?
+  branch     Branch?      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  action     String
+  entityType String
+  entityId   String?
+  outcome    AuditOutcome @default(SUCCESS)
+  beforeJson Json?
+  afterJson  Json?
+  ipAddress  String?
+  createdAt  DateTime     @default(now())
+
+  @@index([branchId, createdAt])
+  @@index([entityType, entityId])
+}
+
+// ============================================================================
+// F. HOMEPAGE CMS BANNERS (Interactive One-Page Showcase)
+// ============================================================================
+
+enum HomeBannerSource {
+  BRANCHES
+  PLANS
+  TRAINERS
+  CLASSES
+}
+
+enum HomeBannerSortMode {
+  ADMIN_SETUP
+  TOP_POPULAR
+}
+
+model HomeBanner {
+  id             String             @id @default(cuid())
+  sortOrder      Int                @default(1)
+  tabLabel       String
+  iconKey        String             @default("layers")
+  badgeText      String             @default("0PX SWISS")
+  studioTag      String             @default("FITCORE STUDIO")
+  headlineWhite  String
+  headlineOrange String
+  description    String
+  ctaLabel       String             @default("BẮT ĐẦU NGAY")
+  ctaHref        String             @default("/memberships")
+  imageUrl       String?
+  dataSource     HomeBannerSource   @default(BRANCHES)
+  sortMode       HomeBannerSortMode @default(ADMIN_SETUP)
+  isActive       Boolean            @default(true)
+  deletedAt      DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+// ============================================================================
+// G. VERIFIED MEMBER COMMUNITY REVIEWS (SERVICE & TRAINER)
+// ============================================================================
+
+enum ReviewType {
+  SERVICE
+  TRAINER
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN
+}
+
+model Review {
+  id         String       @id @default(cuid())
+  memberId   String
+  member     Member       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  type       ReviewType
+  trainerId  String?
+  trainer    Trainer?     @relation(fields: [trainerId], references: [id], onDelete: Restrict)
+  rating     Int
+  title      String
+  content    String
+  status     ReviewStatus @default(PUBLISHED)
+  isFeatured Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([status, rating, isFeatured, createdAt])
+  @@index([type, status])
+  @@index([trainerId, status])
+}
+
+// ============================================================================
+// H. PERSONAL TRAINER 1:1 BOOKINGS
+// ============================================================================
+
+enum PtBookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+model PtBooking {
+  id          String          @id @default(cuid())
+  memberId    String
+  member      Member          @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  trainerId   String
+  trainer     Trainer         @relation(fields: [trainerId], references: [id], onDelete: Restrict)
+  branchId    String
+  branch      Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  scheduledAt DateTime
+  durationMin Int             @default(60)
+  note        String?
+  status      PtBookingStatus @default(PENDING)
+  cancelledAt DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([memberId, scheduledAt])
+  @@index([trainerId, scheduledAt, status])
+  @@index([branchId, status])
+}
+
+// ============================================================================
+// I. EXTERNAL INTEGRATIONS CONFIG & MESSAGE DELIVERY OUTBOX (SePay/PayOS/SMTP/ZNS)
+// ============================================================================
+
+enum MessageChannel {
+  EMAIL
+  ZALO_ZNS
+}
+
+enum MessageDeliveryStatus {
+  SENT
+  SANDBOX
+  FAILED
+}
+
+model SystemSetting {
+  key         String   @id
+  valueJson   Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+model MessageDelivery {
+  id                String                @id @default(cuid())
+  channel           MessageChannel
+  provider          String
+  recipient         String
+  subjectOrTemplate String
+  payloadPreview    String
+  status            MessageDeliveryStatus @default(SANDBOX)
+  eventKey          String?
+  errorMessage      String?
+  createdAt         DateTime              @default(now())
+
+  @@index([channel, status, createdAt])
+  @@index([createdAt])
+}
