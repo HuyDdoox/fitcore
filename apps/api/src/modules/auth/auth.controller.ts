@@ -1,0 +1,268 @@
+import { type Request, type Response } from 'express';
+import { authService } from './auth.service.js';
+import {
+  LoginSchema,
+  RegisterMemberSchema,
+  RegisterOwnerSchema,
+  ForgotPasswordSchema,
+  ResetPasswordSchema,
+  ChangePasswordSchema,
+} from './auth.schema.js';
+import {
+  clearRefreshCookie,
+  getRefreshTokenFromRequest,
+  setRefreshCookie,
+} from '../../utils/cookie.js';
+
+export class AuthController {
+  async changePassword(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({
+          success: false,
+          message: 'Yêu cầu xác thực tài khoản.',
+          code: 'UNAUTHORIZED',
+        });
+        return;
+      }
+      const parsed = ChangePasswordSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          message: parsed.error.issues[0]?.message || 'Dữ liệu đổi mật khẩu không hợp lệ.',
+          code: 'VALIDATION_ERROR',
+        });
+        return;
+      }
+
+      const result = await authService.changePassword(
+        req.user.id,
+        req.user.email,
+        parsed.data.currentPassword,
+        parsed.data.newPassword,
+        req.ip
+      );
+      res.status(200).json({
+        success: true,
+        data: result,
+        message: result.message,
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Đổi mật khẩu thất bại.',
+        code: 'CHANGE_PASSWORD_FAILED',
+      });
+    }
+  }
+
+  async login(req: Request, res: Response): Promise<void> {
+    try {
+      const parsed = LoginSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          message: parsed.error.issues[0]?.message || 'Dữ liệu đăng nhập không hợp lệ.',
+          code: 'VALIDATION_ERROR',
+        });
+        return;
+      }
+
+      const result = await authService.login(parsed.data, req.ip);
+      setRefreshCookie(res, result.tokens.refreshToken);
+
+      res.status(200).json({
+        success: true,
+        data: result,
+        message: 'Đăng nhập thành công!',
+      });
+    } catch (error) {
+      res.status(401).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Đăng nhập thất bại.',
+        code: 'AUTH_FAILED',
+      });
+    }
+  }
+
+  async register(req: Request, res: Response): Promise<void> {
+    try {
+      const isOwnerSignup =
+        typeof req.body?.gymName === 'string' && req.body.gymName.trim().length > 0;
+
+      if (isOwnerSignup) {
+        const parsed = RegisterOwnerSchema.safeParse(req.body);
+        if (!parsed.success) {
+          res.status(400).json({
+            success: false,
+            message: parsed.error.issues[0]?.message || 'Dữ liệu đăng ký không hợp lệ.',
+            code: 'VALIDATION_ERROR',
+          });
+          return;
+        }
+        const result = await authService.registerOwner(parsed.data);
+        setRefreshCookie(res, result.tokens.refreshToken);
+        res.status(201).json({
+          success: true,
+          data: result,
+          message: 'Đăng ký tài khoản thành công!',
+        });
+        return;
+      }
+
+      const parsed = RegisterMemberSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          message: parsed.error.issues[0]?.message || 'Dữ liệu đăng ký hội viên không hợp lệ.',
+          code: 'VALIDATION_ERROR',
+        });
+        return;
+      }
+
+      const result = await authService.registerMember({
+        fullName: parsed.data.fullName,
+        email: parsed.data.email,
+        password: parsed.data.password,
+        phone: parsed.data.phone || undefined,
+      });
+      setRefreshCookie(res, result.tokens.refreshToken);
+
+      res.status(201).json({
+        success: true,
+        data: result,
+        message: 'Đăng ký tài khoản hội viên thành công!',
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Đăng ký thất bại.',
+        code: 'REGISTRATION_FAILED',
+      });
+    }
+  }
+
+  async refreshToken(req: Request, res: Response): Promise<void> {
+    try {
+      const token = getRefreshTokenFromRequest(req);
+      if (!token) {
+        res.status(401).json({
+          success: false,
+          message: 'Thiếu refresh token.',
+          code: 'INVALID_TOKEN',
+        });
+        return;
+      }
+
+      const result = await authService.refreshToken(token);
+      setRefreshCookie(res, result.tokens.refreshToken);
+
+      res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      clearRefreshCookie(res);
+      res.status(401).json({
+        success: false,
+        message:
+          error instanceof Error ? error.message : 'Refresh token không hợp lệ hoặc đã hết hạn.',
+        code: 'REFRESH_FAILED',
+      });
+    }
+  }
+
+  async forgotPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const parsed = ForgotPasswordSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          message: parsed.error.issues[0]?.message || 'Email không hợp lệ.',
+          code: 'VALIDATION_ERROR',
+        });
+        return;
+      }
+
+      const result = await authService.forgotPassword(parsed.data.email);
+      res.status(200).json({
+        success: true,
+        data: result,
+        message: result.message,
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Không thể xử lý yêu cầu quên mật khẩu.',
+        code: 'FORGOT_PASSWORD_FAILED',
+      });
+    }
+  }
+
+  async resetPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const parsed = ResetPasswordSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          message: parsed.error.issues[0]?.message || 'Dữ liệu đặt lại mật khẩu không hợp lệ.',
+          code: 'VALIDATION_ERROR',
+        });
+        return;
+      }
+
+      const result = await authService.resetPassword(
+        parsed.data.resetToken,
+        parsed.data.newPassword
+      );
+      res.status(200).json({
+        success: true,
+        data: result,
+        message: result.message,
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Đặt lại mật khẩu thất bại.',
+        code: 'RESET_PASSWORD_FAILED',
+      });
+    }
+  }
+
+  async logout(req: Request, res: Response): Promise<void> {
+    await authService.logout(req.user?.id, req.user?.email);
+    clearRefreshCookie(res);
+    res.status(200).json({
+      success: true,
+      data: { loggedOut: true },
+      message: 'Đăng xuất thành công.',
+    });
+  }
+
+  async getMe(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({
+          success: false,
+          message: 'Yêu cầu xác thực tài khoản.',
+          code: 'UNAUTHORIZED',
+        });
+        return;
+      }
+
+      const user = await authService.getMe(req.user.id, req.user.email);
+      res.status(200).json({
+        success: true,
+        data: user,
+      });
+    } catch (error) {
+      res.status(404).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Không tìm thấy người dùng.',
+        code: 'NOT_FOUND',
+      });
+    }
+  }
+}
+
+export const authController = new AuthController();
