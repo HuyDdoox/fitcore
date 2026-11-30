@@ -1,0 +1,133 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  BarChart3,
+  CalendarDays,
+  CreditCard,
+  Home,
+  LogOut,
+  MessageSquare,
+  Package,
+  Ticket,
+  User,
+  Users,
+} from 'lucide-react';
+import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
+import { useAuthStore } from '@/lib/auth-store';
+import { toast } from '@/lib/toast';
+
+const MEMBER_NAV = [
+  { href: '/member', label: 'Tổng quan', icon: Home },
+  { href: '/member/profile', label: 'Hồ sơ & Thẻ QR', icon: User },
+  { href: '/memberships', label: 'Gói hội viên', icon: Package },
+  { href: '/member/classes', label: 'Lịch lớp học', icon: CalendarDays },
+  { href: '/member/trainers', label: 'HLV cá nhân', icon: Users },
+  { href: '/member/progress', label: 'Tiến độ tập', icon: BarChart3 },
+  { href: '/member/vouchers', label: 'Ví Voucher', icon: Ticket },
+  { href: '/member/billing', label: 'Hóa đơn của tôi', icon: CreditCard },
+  { href: '/community', label: 'Cộng đồng', icon: MessageSquare },
+];
+
+export default function MemberLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { user, initialized, logout } = useAuthStore();
+
+  useEffect(() => {
+    if (initialized && !user) {
+      toast.info('Yêu cầu đăng nhập', 'Vui lòng đăng nhập để truy cập Member Portal.');
+      router.replace('/login');
+    }
+  }, [initialized, user, router]);
+
+  const handleLogout = async () => {
+    await logout();
+    toast.info('Đã đăng xuất', 'Hẹn gặp lại bạn tại FitCore!');
+    router.push('/login');
+  };
+
+  if (!initialized || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0A0A0A] text-xs font-bold uppercase tracking-widest text-zinc-400">
+        ĐANG XÁC THỰC PHIÊN ĐĂNG NHẬP...
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen bg-[#F5F5F7] text-[#0A0A0A]">
+      {/* Fixed Dark Sidebar (#0A0A0A) — 3px Ember Orange Active Left Bar */}
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-[#262626] bg-[#0A0A0A] text-white lg:flex">
+        <div className="border-b border-[#262626] px-6 py-5">
+          <FitCoreLogo href="/" />
+        </div>
+
+        <nav className="flex-1 py-4">
+          {MEMBER_NAV.map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-3 border-l-[3px] px-5 py-3 text-sm font-medium transition ${
+                  active
+                    ? 'border-[#FF5500] bg-[#161616] text-[#FF5500]'
+                    : 'border-transparent text-zinc-400 hover:bg-[#161616] hover:text-white'
+                }`}
+              >
+                <item.icon className="h-4 w-4 shrink-0" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-[#262626] p-4">
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            className="flex w-full items-center gap-2.5 px-2 py-2 text-xs font-bold uppercase tracking-wider text-zinc-400 transition hover:text-white"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>ĐĂNG XUẤT</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Alabaster Canvas (#F5F5F7) */}
+      <div className="flex min-w-0 flex-1 flex-col pb-16 lg:pb-0">{children}</div>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#262626] bg-[#0A0A0A] text-white lg:hidden">
+        {[
+          { href: '/member', label: 'Tổng quan', icon: Home },
+          { href: '/member/classes', label: 'Lớp học', icon: CalendarDays },
+          { href: '/member/trainers', label: 'HLV', icon: Users },
+          { href: '/member/vouchers', label: 'Voucher', icon: Ticket },
+          { href: '/member/profile', label: 'Hồ sơ QR', icon: User },
+        ].map((item) => {
+          const active = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-col items-center justify-center border-t-2 py-2.5 text-[11px] font-semibold ${
+                active ? 'border-[#FF5500] text-[#FF5500]' : 'border-transparent text-zinc-400'
+              }`}
+            >
+              <item.icon className="mb-1 h-4 w-4" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
