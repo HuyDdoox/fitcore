@@ -23,13 +23,13 @@ flowchart LR
 ### 🌐 A. Khách vãng lai (Public Website — Chuyển đổi & Bán gói)
 | Đường dẫn | Chức năng chính | API liên kết |
 |---|---|---|
-| `/` | Trang chủ 1-page Interactive Showcase (Slide tự động đồng bộ CMS Banner, click đúp 4 thẻ phải mở thẳng Landing Page tương ứng, modal xem nhanh) | `GET /api/home` |
-| `/spaces` | Trưng bày Không gian Studio 0px toàn màn hình + địa chỉ & giờ mở cửa chi nhánh thật | `GET /api/home` |
+| `/` | Trang chủ 1-page Interactive Showcase (Slide tự động đồng bộ CMS Banner, chuyển đổi nhanh 4 không gian nổi bật & modal xem nhanh) | `GET /api/home` |
+| `/spaces` | Trưng bày Không gian Studio toàn màn hình + địa chỉ & giờ mở cửa chi nhánh thật | `GET /api/home` |
 | `/equipment` | Trưng bày Hệ thống Thiết bị Olympic & InBody toàn màn hình | Static + CTA `/memberships` |
-| `/trainers` | Trưng bày Đội ngũ HLV PT 1:1 chuẩn quốc tế & quy trình đo InBody (đồng bộ HLV thật từ DB) | `GET /api/home` |
-| `/memberships` | Bảng giá Gói hội viên lọc theo chu kỳ (`MONTHLY`, `QUARTERLY`, `SESSION_PACK`), dữ liệu thật từ DB + Footer chi nhánh | `GET /api/plans`, `GET /api/branches` |
-| `/community` | Cộng đồng đánh giá thật (`SERVICE` & `TRAINER`) gắn huy hiệu `ĐÃ MUA GÓI`, cho phép hội viên đã kích hoạt gói đăng bài | `GET/POST /api/reviews` |
-| `/checkout` | Chọn gói, chọn chi nhánh, áp dụng 1 Voucher (preview real-time), chọn VietQR / Tiền mặt, sinh mã VietQR & giả lập Webhook báo có | `POST /api/vouchers/preview`, `POST /api/payments/checkout`, `GET /api/payments/:id/status`, `POST /api/payments/:id/simulate-webhook` |
+| `/trainers` | Danh bạ 9 HLV PT 1:1 phân cấp giá theo buổi, 5 bộ lọc chuyên môn (`TĂNG CƠ`, `GIẢM MỠ`, `YOGA`, `BOXING`, `PHỤC HỒI`) & trang chi tiết `/trainers/[id]` | `GET /api/trainers`, `GET /api/trainers/:id` |
+| `/memberships` | Bảng giá 7 gói hội viên lọc theo chu kỳ (`DROP_IN`, `WEEKLY`, `MONTHLY`, `QUARTERLY`, `YEARLY`, `SESSION_PACK`, `PT_PACK`) | `GET /api/plans`, `GET /api/branches` |
+| `/community` | Cổng Cộng đồng gồm **Bài viết cẩm nang chính thức** (Hướng dẫn tập, Dinh dưỡng, Người mới, Động lực) & **Đánh giá xác thực** từ nhiều hội viên | `GET /api/posts`, `GET/POST /api/reviews` |
+| `/checkout` | Chọn gói, chi nhánh, áp dụng Ví Voucher (công khai & độc quyền hội viên), tạo mã VietQR, báo đã chuyển khoản chờ lễ tân/ngân hàng xác nhận & in hóa đơn A4/K80 | `POST /api/vouchers/preview`, `POST /api/payments/checkout`, `POST /api/payments/:id/report-qr-scanned`, `GET /api/payments/:id/status` |
 | `/login` | 3 chế độ liền mạch: **Đăng nhập**, **Đăng ký Hội viên mới** (tự tạo hồ sơ + thẻ QR), **Quên & Đặt lại mật khẩu** | `POST /api/auth/{login,register,forgot-password,reset-password,refresh-token,logout}` |
 
 ### 🏃 B. Hội viên (`MEMBER` — `member@gym.vn`)

@@ -1,50 +1,73 @@
-# FitCore (GymPilot v2.0) 🏋️‍♂️
+# FitCore — Hệ Thống Quản Trị Phòng Tập & Đặt Lịch Huấn Luyện
 
-Nền tảng web thương mại quản trị chuỗi phòng Gym, Yoga, Pilates & PT Studio đa chi nhánh với phân quyền **6 vai trò RBAC** (`ADR-008`), hệ thống **Ví Voucher atomic** (`ADR-004`), **Check-in QR**, **Thanh toán VietQR + Webhook** và giao diện kiến trúc **0px Swiss Architectural (`ADR-011`)**.
+Nền tảng web thương mại quản trị chuỗi phòng Gym, Yoga, Pilates & PT Studio hiện đại với phân quyền **6 vai trò RBAC**, hệ thống **Ví Voucher atomic**, **Check-in QR**, **Thanh toán VietQR + Xuất hóa đơn A4/K80**, **Đặt lịch lớp nhóm & PT 1:1** và **Cổng Cộng đồng (Bài viết kiến thức + Đánh giá xác thực)**.
 
-## 🚀 Kiến trúc & Công nghệ
+---
 
-- **Monorepo:** Turborepo + npm workspaces
-- **Frontend (`apps/web`):** Next.js 14 (App Router), TypeScript strict, Tailwind CSS, Zustand, TanStack Query, React Hook Form + Zod, Recharts, Framer Motion (`http://localhost:3000`)
-- **Backend (`apps/api`):** Node.js 20+, Express.js, TypeScript strict, Prisma ORM 5.22, Zod, JWT + HttpOnly Refresh Cookie (`http://localhost:5000`)
-- **Database:** Supabase PostgreSQL (hoặc PostgreSQL 16 qua Docker)
-- **Shared (`packages/shared`):** Roles, Enums, DTOs, Zod Schemas dùng chung
-- **Automated Testing:** Vitest + Supertest (`apps/api` & `apps/web`) + Playwright Real-Chrome E2E (`apps/web/e2e`)
+## 👥 Thành Viên Thực Hiện & Phân Công (50% – 50%)
 
-## 👥 Tài khoản Demo 6 Vai trò (Mật khẩu chung: `Gym@123456`)
-
-| Vai trò | Email | Trang đích sau đăng nhập | Phạm vi chính |
+| Thành viên | Vai trò chính | Phạm vi phụ trách | Tỷ trọng |
 |---|---|---|---|
-| `SUPER_ADMIN` | `superadmin@gym.vn` | `/admin` | Toàn hệ thống đa chi nhánh, tạo/lưu trữ chi nhánh, nhân sự mọi cấp |
-| `BRANCH_MANAGER` | `manager.q1@gym.vn` | `/admin` | Điều hành chi nhánh được gán (`Q1-MAIN`), gói tập, lịch lớp, HLV/Lễ tân |
-| `RECEPTIONIST` | `reception.q1@gym.vn` | `/admin/reception` | Quầy Check-in QR/Thủ công, bán gói POS tại quầy, hồ sơ hội viên |
-| `ACCOUNTANT` | `accountant@gym.vn` | `/admin/finance` | Báo cáo doanh thu Net/Gross, Hoàn tiền, Xuất Excel CSV, Audit Trail |
-| `TRAINER` | `trainer.q1@gym.vn` | `/trainer` | Ca dạy nhóm & điểm danh, duyệt/hoàn thành lịch PT 1:1, ghi chỉ số InBody |
-| `MEMBER` | `member@gym.vn` | `/member` | Thẻ QR cá nhân, mua gói + Ví Voucher, đặt lớp/PT 1:1, biểu đồ InBody |
+| **Đỗ Quang Huy** (`huyqddoox@gmail.com`) | **Quản lý Dự án (PM) & Backend Lead** | Kiến trúc hệ thống, Thiết kế CSDL & Prisma/Supabase, Shared Contracts (`packages/shared`), 14 module Backend REST API (`apps/api`), Bảo mật JWT/RBAC, 93 bài kiểm thử tích hợp Vitest, CI/CD & Triển khai **Render** | **50%** |
+| **Mai Thị Vỹ An** (`maithivyan@gmail.com`) | **Frontend & UI/UX Lead** | Thiết kế hệ thống giao diện (`apps/web`), 7 trang thương mại Public, Bảng giá & Checkout VietQR + In hóa đơn A4/K80, Member Portal, Trainer Portal, Admin/Staff Portals, Kiểm thử UI/E2E & Triển khai **Vercel** | **50%** |
 
-## 🛠️ Cài đặt & Chạy Local
+> Chi tiết bảng phân công RACI, danh mục module và tiến độ 6 Sprint xem tại [docs/TEAM_WORKLOAD.md](./docs/TEAM_WORKLOAD.md).
+
+---
+
+## 🏗️ Kiến Trúc & Công Nghệ
+
+- **Monorepo:** Turborepo + npm workspaces (`apps/api`, `apps/web`, `packages/shared`)
+- **Frontend (`apps/web`):** Next.js 14 (App Router), TypeScript strict, Tailwind CSS, Zustand, TanStack Query, React Hook Form + Zod, Recharts, Framer Motion — Triển khai trên **Vercel**
+- **Backend (`apps/api`):** Node.js 20, Express.js, TypeScript strict, Prisma ORM 5.22, Zod, JWT + Refresh Token (`HttpOnly Cookie` + Cross-domain fallback) — Triển khai trên **Render**
+- **Database:** **Supabase PostgreSQL** (Managed Cloud PostgreSQL 16)
+- **Shared (`packages/shared`):** Roles, Enums, DTOs, Zod Validation Schemas dùng chung giữa API & Web
+- **Testing & CI:** Vitest + Supertest (`93` API tests + `2` Web unit tests), Playwright E2E, GitHub Actions CI
+
+---
+
+## 🔐 Tài Khoản Demo 6 Vai Trò (Mật khẩu chung: `Gym@123456`)
+
+| Vai trò | Email | Màn hình sau đăng nhập | Phạm vi chính |
+|---|---|---|---|
+| `SUPER_ADMIN` | `superadmin@gym.vn` | `/admin` | Toàn hệ thống đa chi nhánh, cấu hình tích hợp SePay/SMTP/Zalo, nhân sự mọi cấp |
+| `BRANCH_MANAGER` | `manager.q1@gym.vn` | `/admin` | Điều hành chi nhánh (`Q1-MAIN`), gói tập, lịch lớp, duyệt bài đánh giá & CMS |
+| `RECEPTIONIST` | `reception.q1@gym.vn` | `/admin/reception` | Quầy Check-in QR/Thủ công, duyệt hóa đơn VietQR/Tiền mặt, bán gói POS tại quầy |
+| `ACCOUNTANT` | `accountant@gym.vn` | `/admin/finance` | Báo cáo doanh thu Net/Gross, hoa hồng 9 HLV, hoàn tiền, xuất CSV & Audit Trail |
+| `TRAINER` | `trainer.q1@gym.vn` | `/trainer` | Lịch đứng lớp & điểm danh, duyệt/hoàn thành ca PT 1:1, gán giáo án & đo InBody |
+| `MEMBER` | `member@gym.vn` | `/member` | Thẻ QR cá nhân, mua gói + Ví Voucher, đặt lớp nhóm/PT 1:1, tiến độ InBody & hóa đơn |
+
+---
+
+## 🛠️ Hướng Dẫn Cài Đặt & Chạy Local
 
 ```bash
-# 1. Cài dependencies toàn monorepo
+# 1. Cài đặt dependencies toàn monorepo
 npm install
 
-# 2. Cấu hình môi trường (từ .env.example)
+# 2. Tạo file biến môi trường từ mẫu
 cp .env.example .env
 
-# 3. Sinh Prisma Client & nạp dữ liệu mẫu 6 vai trò
-npx --prefix apps/api prisma generate --schema src/prisma/schema.prisma
-npx --prefix apps/api prisma db push --schema src/prisma/schema.prisma
-npx --prefix apps/api tsx src/prisma/seed.ts
+# 3. Build gói dùng chung, sinh Prisma Client và đồng bộ CSDL
+npm --prefix packages/shared run build
+npx prisma generate --schema=apps/api/src/prisma/schema.prisma
+npx prisma db push --schema=apps/api/src/prisma/schema.prisma
+npm --prefix apps/api run db:seed
 
-# 4. Khởi chạy API (:5000) & Web (:3000)
+# 4. Khởi chạy API (:5000) và Web (:3000)
 npm --prefix apps/api run dev
 npm --prefix apps/web run dev
 ```
 
-## ✅ Kiểm thử & Chất lượng Mã nguồn
+---
+
+## ✅ Lệnh Kiểm Thử & Chất Lượng Mã Nguồn
 
 ```bash
-# Backend: Typecheck + Lint + Unit/Integration Tests
+# Build Production Backend (dùng trên Render)
+npm run build:api
+
+# Backend: Typecheck + Lint + 93 Integration Tests
 npm --prefix apps/api run typecheck
 npm --prefix apps/api run lint
 npm --prefix apps/api run test
@@ -53,12 +76,14 @@ npm --prefix apps/api run test
 npm --prefix apps/web run typecheck
 npm --prefix apps/web run lint
 npm --prefix apps/web run test
-
-# Playwright Real-Chrome E2E (yêu cầu API :5000 và Web :3000 đang chạy)
-npm --prefix apps/web run test:e2e
 ```
 
-## 📖 Tài liệu Nghiệp vụ & Vận hành
+---
 
-- **[Bản Đồ Chức Năng & 7 Luồng Workflow Vận Hành Toàn Diện](./docs/PRODUCT_WORKFLOW_GUIDE.md)**
-- [Feature Register](./docs/FEATURE_REGISTER.md) • [RBAC Matrix](./docs/RBAC_MATRIX.md) • [ERD Baseline](./docs/ERD_BASELINE.md) • [Decision Log](./docs/DECISION_LOG.md) • [Deployment Guide](./docs/deployment.md)
+## 📚 Tài Liệu Dự Án
+
+- **[Phân Công Nhóm 50/50 & Tiến Độ Sprint](./docs/TEAM_WORKLOAD.md)**
+- **[Thiết Kế CSDL (ERD) & Phân Quyền 6 Vai Trò (RBAC)](./docs/ERD_AND_RBAC.md)**
+- **[Danh Mục Chức Năng & 7 Luồng Nghiệp Vụ Vận Hành](./docs/PRODUCT_WORKFLOW_GUIDE.md)**
+- **[Hướng Dẫn Triển Khai Production Lên Render & Vercel](./docs/DEPLOYMENT_RENDER_VERCEL.md)**
+- **[Bộ Mockup Giao Diện Thiết Kế (`docs/design/`)](./docs/design)**

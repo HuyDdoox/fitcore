@@ -1,36 +1,46 @@
-name: FitCore CI (Typecheck, Lint & Unit Tests)
+name: FitCore CI (Build, Typecheck, Lint & Tests)
 
 on:
   push:
-    branches: [main, master, "chore/**", "feat/**"]
+    branches: [main, develop, "feat/**"]
   pull_request:
-    branches: [main, master]
+    branches: [main, develop]
 
 jobs:
   verify:
-    name: API & Web Quality Gate
+    name: Shared, API & Web Quality Gate
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
+
+      - name: Build Shared Package
+        run: npm --prefix packages/shared run build
 
       - name: Generate Prisma Client
-        run: npx --prefix apps/api prisma generate --schema src/prisma/schema.prisma
+        run: npx prisma generate --schema=apps/api/src/prisma/schema.prisma
 
-      - name: API Typecheck, Lint & Tests
+      - name: API Build, Typecheck, Lint & Integration Tests
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/gympilot?schema=public
+          DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/gympilot?schema=public
+          JWT_SECRET: ci_test_jwt_secret_fitcore_2026
+          JWT_REFRESH_SECRET: ci_test_refresh_secret_fitcore_2026
         run: |
           npm --prefix apps/api run typecheck
           npm --prefix apps/api run lint
+          npm --prefix apps/api run build
           npm --prefix apps/api run test
 
       - name: Web Typecheck, Lint & Unit Tests

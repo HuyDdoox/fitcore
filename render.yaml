@@ -3,12 +3,15 @@ services:
     name: fitcore-api
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build:api
+    region: singapore
+    buildCommand: npm install --include=dev && npm run build:api
     startCommand: npm --prefix apps/api run start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "20.18.0"
       - key: PORT
         value: "5000"
       - key: CLIENT_URL
@@ -25,3 +28,13 @@ services:
         value: 15m
       - key: JWT_REFRESH_EXPIRES_IN
         value: 7d
+      - key: PAYMENT_WEBHOOK_SECRET
+        generateValue: true
+      - key: VIETQR_BANK_CODE
+        value: MB
+      - key: VIETQR_BANK_SHORT_NAME
+        value: MBBank
+      - key: VIETQR_ACCOUNT_NO
+        value: "0901000001"
+      - key: VIETQR_ACCOUNT_NAME
+        value: FITCORE STUDIO
