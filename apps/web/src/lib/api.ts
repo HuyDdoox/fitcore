@@ -3,19 +3,43 @@ import type { ApiResponse, AuthResponseDto, UserDto } from '@gympilot/shared';
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000/api';
+const REFRESH_TOKEN_STORAGE_KEY = 'fitcore_rt';
 
 let inMemoryAccessToken: string | null = null;
 let inMemoryUser: UserDto | null = null;
 let refreshPromise: Promise<string | null> | null = null;
 
-export function setSession(accessToken: string, user: UserDto): void {
+export function getStoredRefreshToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setSession(accessToken: string, user: UserDto, refreshToken?: string): void {
   inMemoryAccessToken = accessToken;
   inMemoryUser = user;
+  if (typeof window !== 'undefined' && refreshToken) {
+    try {
+      window.localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
+    } catch {
+      // Ignore storage quota errors in restricted browser modes
+    }
+  }
 }
 
 export function clearSession(): void {
   inMemoryAccessToken = null;
   inMemoryUser = null;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
 }
 
 export function getCurrentUser(): UserDto | null {
@@ -37,15 +61,20 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 
 async function refreshAccessToken(): Promise<string | null> {
   if (!refreshPromise) {
+    const storedRefreshToken = getStoredRefreshToken();
     refreshPromise = axios
       .post<ApiResponse<AuthResponseDto>>(
         `${API_BASE_URL}/auth/refresh-token`,
-        {},
+        storedRefreshToken ? { refreshToken: storedRefreshToken } : {},
         { withCredentials: true }
       )
       .then((res) => {
         if (res.data.success) {
-          setSession(res.data.data.tokens.accessToken, res.data.data.user);
+          setSession(
+            res.data.data.tokens.accessToken,
+            res.data.data.user,
+            res.data.data.tokens.refreshToken
+          );
           return res.data.data.tokens.accessToken;
         }
         clearSession();

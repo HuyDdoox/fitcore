@@ -42,6 +42,8 @@ type AuthForm = {
   confirmPassword?: string;
 };
 
+const IS_DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+
 const DEMO_ACCOUNTS = [
   { role: Role.SUPER_ADMIN, email: 'superadmin@gym.vn', label: 'Super Admin' },
   { role: Role.BRANCH_MANAGER, email: 'manager.q1@gym.vn', label: 'Branch Manager' },
@@ -177,11 +179,19 @@ export default function LoginPage() {
         );
         if (response.data.success) {
           const { user, tokens } = response.data.data;
-          setAuth(tokens.accessToken, user);
+          setAuth(tokens.accessToken, user, tokens.refreshToken);
           toast.success('Đăng nhập thành công', `Chào mừng ${user.fullName}`);
+          const rawRedirect =
+            typeof window !== 'undefined'
+              ? new URLSearchParams(window.location.search).get('redirect')
+              : null;
+          const safeMemberRedirect =
+            rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+              ? rawRedirect
+              : '/member';
           const target =
             user.role === Role.MEMBER
-              ? '/member'
+              ? safeMemberRedirect
               : user.role === Role.TRAINER
                 ? '/trainer'
                 : user.role === Role.RECEPTIONIST
@@ -219,9 +229,17 @@ export default function LoginPage() {
       });
       if (response.data.success) {
         const { user, tokens } = response.data.data;
-        setAuth(tokens.accessToken, user);
+        setAuth(tokens.accessToken, user, tokens.refreshToken);
         toast.success('Đăng ký thành công', `Chào mừng ${user.fullName} gia nhập FitCore!`);
-        router.push('/member');
+        const rawRedirect =
+          typeof window !== 'undefined'
+            ? new URLSearchParams(window.location.search).get('redirect')
+            : null;
+        const safeRedirect =
+          rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+            ? rawRedirect
+            : '/member';
+        router.push(safeRedirect);
       }
     } catch (err) {
       const msg =
@@ -247,29 +265,35 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* 6-Role Quick Fill */}
-        <div className="border-t border-[#262626] pt-6">
-          <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
-            TÀI KHOẢN TEST NHANH 6 VAI TRÒ (MẬT KHẨU: Gym@123456)
-          </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.role}
-                type="button"
-                onClick={() => {
-                  switchMode('LOGIN');
-                  setValue('email', acc.email);
-                  setValue('password', 'Gym@123456');
-                }}
-                className="border border-[#262626] bg-[#0A0A0A] px-3 py-2 text-left text-xs transition hover:border-[#FF5500]"
-              >
-                <p className="font-bold text-white">{acc.label}</p>
-                <p className="truncate text-[11px] text-zinc-400">{acc.email}</p>
-              </button>
-            ))}
+        {/* 6-Role Quick Fill (Visible only when NEXT_PUBLIC_DEMO_MODE=true) */}
+        {IS_DEMO_MODE ? (
+          <div className="border-t border-[#262626] pt-6">
+            <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
+              TÀI KHOẢN TEST NHANH 6 VAI TRÒ (MẬT KHẨU: Gym@123456)
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.role}
+                  type="button"
+                  onClick={() => {
+                    switchMode('LOGIN');
+                    setValue('email', acc.email);
+                    setValue('password', 'Gym@123456');
+                  }}
+                  className="border border-[#262626] bg-[#0A0A0A] px-3 py-2 text-left text-xs transition hover:border-[#FF5500]"
+                >
+                  <p className="font-bold text-white">{acc.label}</p>
+                  <p className="truncate text-[11px] text-zinc-400">{acc.email}</p>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="border-t border-[#262626] pt-6 text-[11px] font-bold uppercase tracking-widest text-zinc-500">
+            FITCORE ARCHITECTURAL FITNESS • HỆ THỐNG QUẢN TRỊ ĐA CHI NHÁNH
+          </div>
+        )}
       </div>
 
       {/* Right Auth Form Panel */}
