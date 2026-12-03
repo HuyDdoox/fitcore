@@ -88,7 +88,7 @@ export default function TrainerClassesPage() {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-            TRAINER PORTAL / LỚP HỌC &amp; ĐIỂM DANH (COM-005)
+            TRAINER PORTAL / LỚP HỌC &amp; ĐIỂM DANH
           </p>
           <h1 className="text-2xl font-extrabold uppercase tracking-tight">
             LỊCH DẠY &amp; ROSTER HỌC VIÊN

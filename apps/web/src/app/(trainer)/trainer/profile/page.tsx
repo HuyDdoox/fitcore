@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Award, KeyRound, Star, UserCheck } from 'lucide-react';
+import { Award, Camera, KeyRound, Star, UserCheck } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+import { uploadImageFile } from '@/lib/upload';
 
 interface TrainerReview {
   id: string;
@@ -22,12 +23,16 @@ interface TrainerProfileResponse {
     fullName: string;
     email: string;
     phone: string | null;
+    avatarUrl?: string | null;
     role: string;
   };
   trainer: {
     id: string;
     specialty: string | null;
     bio: string | null;
+    workStartHour?: number;
+    workEndHour?: number;
+    offDays?: number[];
     isActive: boolean;
     branch: { id: string; code: string; name: string };
   };
@@ -47,12 +52,33 @@ export default function TrainerProfilePage() {
   const [phone, setPhone] = useState('');
   const [specialty, setSpecialty] = useState('');
   const [bio, setBio] = useState('');
+  const [workStartHour, setWorkStartHour] = useState(5);
+  const [workEndHour, setWorkEndHour] = useState(22);
+  const [offDays, setOffDays] = useState<number[]>([]);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+
+  const DAY_OPTIONS = [
+    { day: 0, label: 'CN' },
+    { day: 1, label: 'T2' },
+    { day: 2, label: 'T3' },
+    { day: 3, label: 'T4' },
+    { day: 4, label: 'T5' },
+    { day: 5, label: 'T6' },
+    { day: 6, label: 'T7' },
+  ];
+
+  const toggleOffDay = (day: number) => {
+    setOffDays((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort((a, b) => a - b)
+    );
+  };
 
   useEffect(() => {
     void apiClient
@@ -63,8 +89,12 @@ export default function TrainerProfilePage() {
           setData(d);
           setFullName(d.user.fullName);
           setPhone(d.user.phone ?? '');
+          setAvatarUrl(d.user.avatarUrl ?? null);
           setSpecialty(d.trainer.specialty ?? '');
           setBio(d.trainer.bio ?? '');
+          setWorkStartHour(d.trainer.workStartHour ?? 5);
+          setWorkEndHour(d.trainer.workEndHour ?? 22);
+          setOffDays(d.trainer.offDays ?? []);
         }
       })
       .catch(() => {
@@ -73,10 +103,46 @@ export default function TrainerProfilePage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const uploadedUrl = await uploadImageFile(file, 'avatars');
+      setAvatarUrl(uploadedUrl);
+      const res = await apiClient.patch<
+        ApiResponse<Pick<TrainerProfileResponse, 'user' | 'trainer'>>
+      >('/trainer/profile', {
+        fullName: fullName.trim() || data?.user.fullName || 'HLV FitCore',
+        phone: phone.trim(),
+        specialty: specialty.trim() || null,
+        bio: bio.trim() || null,
+        avatarUrl: uploadedUrl,
+      });
+      if (res.data.success) {
+        const updated = res.data.data;
+        setData((prev) =>
+          prev ? { ...prev, user: updated.user, trainer: updated.trainer } : prev
+        );
+        void bootstrap();
+        toast.success('Đã cập nhật ảnh chân dung HLV!', 'Ảnh mới sẽ hiển thị trên danh bạ HLV.');
+      }
+    } catch (err) {
+      toast.error('Tải ảnh thất bại', err instanceof Error ? err.message : 'Vui lòng thử lại.');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (fullName.trim().length < 2) {
       toast.error('Dữ liệu chưa hợp lệ', 'Họ và tên phải có ít nhất 2 ký tự.');
+      return;
+    }
+    if (workEndHour <= workStartHour) {
+      toast.error('Khung giờ không hợp lệ', 'Giờ kết thúc ca làm phải lớn hơn giờ bắt đầu.');
       return;
     }
     setSavingProfile(true);
@@ -88,6 +154,9 @@ export default function TrainerProfilePage() {
         phone: phone.trim(),
         specialty: specialty.trim() || null,
         bio: bio.trim() || null,
+        workStartHour,
+        workEndHour,
+        offDays,
       });
       if (res.data.success) {
         const updated = res.data.data;
@@ -175,6 +244,37 @@ export default function TrainerProfilePage() {
                   </h2>
                 </div>
 
+                <div className="mt-5 flex items-center gap-4 border border-[#E4E4E7] bg-[#F5F5F7] p-4">
+                  {avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt={fullName || 'HLV Avatar'}
+                      className="h-16 w-16 shrink-0 border border-[#0A0A0A] object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-[#0A0A0A] text-lg font-extrabold text-white">
+                      {(fullName || 'PT').slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="text-xs">
+                    <p className="font-extrabold uppercase text-[#0A0A0A]">ẢNH CHÂN DUNG HLV</p>
+                    <p className="mt-0.5 text-[11px] text-zinc-500">
+                      Hỗ trợ JPG, PNG, WEBP tối đa 2MB — hiển thị trực tiếp cho hội viên đặt lịch
+                    </p>
+                    <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 bg-[#FF5500] px-3 py-1.5 text-[10px] font-extrabold uppercase text-white transition hover:bg-[#E04B00]">
+                      <Camera className="h-3.5 w-3.5" />
+                      <span>{uploadingAvatar ? 'ĐANG TẢI...' : 'TẢI ẢNH CHÂN DUNG'}</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={uploadingAvatar}
+                        onChange={(e) => void handleAvatarUpload(e)}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+
                 <div className="mt-5 grid gap-4 text-xs sm:grid-cols-2">
                   <div>
                     <label className="mb-1.5 block font-bold uppercase text-zinc-600">
@@ -220,6 +320,66 @@ export default function TrainerProfilePage() {
                       placeholder="Mô tả phong cách huấn luyện, thế mạnh và thành tích..."
                       className="w-full border border-[#E4E4E7] px-3.5 py-2.5 text-sm outline-none focus:border-[#0A0A0A]"
                     />
+                  </div>
+                  <div className="border border-[#E4E4E7] bg-[#F5F5F7] p-4 sm:col-span-2">
+                    <p className="font-extrabold uppercase text-[#0A0A0A]">
+                      KHUNG GIỜ NHẬN LỊCH PT &amp; NGÀY NGHỈ (CHỐNG ĐẶT NGOÀI GIỜ)
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-zinc-500">
+                      Hệ thống tự động chặn hội viên đặt lịch PT ngoài khung giờ này hoặc vào ngày nghỉ của bạn.
+                    </p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block font-bold uppercase text-zinc-600">
+                          Giờ bắt đầu nhận khách (0h - 23h)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={23}
+                          value={workStartHour}
+                          onChange={(e) => setWorkStartHour(Number(e.target.value))}
+                          className="w-full border border-[#E4E4E7] bg-white px-3 py-2 font-mono text-sm outline-none focus:border-[#0A0A0A]"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-bold uppercase text-zinc-600">
+                          Giờ kết thúc ca làm (1h - 24h)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={24}
+                          value={workEndHour}
+                          onChange={(e) => setWorkEndHour(Number(e.target.value))}
+                          className="w-full border border-[#E4E4E7] bg-white px-3 py-2 font-mono text-sm outline-none focus:border-[#0A0A0A]"
+                        />
+                      </div>
+                    </div>
+                    <div className="mt-3">
+                      <label className="mb-1.5 block font-bold uppercase text-zinc-600">
+                        Ngày nghỉ trong tuần (chọn tối đa 6 ngày)
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {DAY_OPTIONS.map((opt) => {
+                          const isOff = offDays.includes(opt.day);
+                          return (
+                            <button
+                              key={opt.day}
+                              type="button"
+                              onClick={() => toggleOffDay(opt.day)}
+                              className={`border px-3 py-1.5 font-mono text-xs font-extrabold uppercase transition ${
+                                isOff
+                                  ? 'border-[#DC2626] bg-[#DC2626] text-white'
+                                  : 'border-[#E4E4E7] bg-white text-zinc-700 hover:border-[#0A0A0A]'
+                              }`}
+                            >
+                              {opt.label} {isOff ? '(NGHỈ)' : ''}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                 </div>
 

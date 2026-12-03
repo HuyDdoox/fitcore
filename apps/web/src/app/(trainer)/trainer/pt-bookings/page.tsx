@@ -98,7 +98,7 @@ export default function TrainerPtBookingsPage() {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-            TRAINER PORTAL / QUẢN LÝ LỊCH HẸN PT 1:1 (COM-006)
+            TRAINER PORTAL / QUẢN LÝ LỊCH HẸN PT 1:1
           </p>
           <h1 className="text-2xl font-extrabold uppercase tracking-tight">
             LỊCH HẸN HUẤN LUYỆN 1:1
