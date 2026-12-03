@@ -25,8 +25,21 @@ export const UpdateTrainerProfileSchema = z.object({
     .nullable(),
   specialty: z.string().trim().max(150, 'Chuyên môn tối đa 150 ký tự.').optional().nullable(),
   bio: z.string().trim().max(500, 'Giới thiệu tối đa 500 ký tự.').optional().nullable(),
+  avatarUrl: z.string().trim().max(500, 'URL ảnh đại diện tối đa 500 ký tự.').optional().nullable(),
+  workStartHour: z.coerce.number().int().min(0).max(23).optional(),
+  workEndHour: z.coerce.number().int().min(1).max(24).optional(),
+  offDays: z.array(z.coerce.number().int().min(0).max(6)).max(6).optional(),
+});
+
+export const CreateWorkoutPlanSchema = z.object({
+  title: z.string().trim().min(3, 'Tiêu đề giáo án phải có ít nhất 3 ký tự.').max(120),
+  goal: z.string().trim().max(150).optional(),
+  schedule: z.string().trim().min(2, 'Vui lòng nhập lịch tập tuần (VD: T2-T4-T6).').max(150),
+  exercises: z.string().trim().min(5, 'Vui lòng nhập danh sách bài tập chi tiết.').max(2000),
+  notes: z.string().trim().max(500).optional(),
 });
 
 export type UpdatePtBookingStatusInput = z.infer<typeof UpdatePtBookingStatusSchema>;
 export type LogClientProgressInput = z.infer<typeof LogClientProgressSchema>;
 export type UpdateTrainerProfileInput = z.infer<typeof UpdateTrainerProfileSchema>;
+export type CreateWorkoutPlanInput = z.infer<typeof CreateWorkoutPlanSchema>;

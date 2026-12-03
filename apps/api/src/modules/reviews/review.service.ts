@@ -6,7 +6,7 @@ import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 import type { CreateReviewInput, ModerateReviewInput } from './review.schema.js';
 
 export type ReviewTypeValue = 'SERVICE' | 'TRAINER';
-export type ReviewStatusValue = 'PUBLISHED' | 'HIDDEN';
+export type ReviewStatusValue = 'PENDING' | 'PUBLISHED' | 'HIDDEN';
 
 export interface ReviewRecord {
   id: string;
@@ -55,8 +55,8 @@ export const inMemoryReviews: ReviewRecord[] = [
   },
   {
     id: 'rev_02',
-    memberId: 'usr_mem_01',
-    memberName: 'Đỗ Gia Hân',
+    memberId: 'usr_mem_02',
+    memberName: 'Trần Quốc Bảo',
     verifiedBuyer: true,
     type: 'TRAINER',
     trainerId: 't1',
@@ -65,6 +65,38 @@ export const inMemoryReviews: ReviewRecord[] = [
     title: 'HLV chỉnh kỹ thuật rất sát, giảm 4kg mỡ sau 2 tháng',
     content:
       'Mình từng bị đau lưng dưới khi deadlift nhưng được HLV chỉnh lại form chuẩn từng nhịp thở và theo dõi chỉ số InBody định kỳ cực kỳ yên tâm.',
+    status: 'PUBLISHED',
+    isFeatured: true,
+    createdAt: now,
+  },
+  {
+    id: 'rev_03',
+    memberId: 'usr_mem_03',
+    memberName: 'Nguyễn Thảo Vy',
+    verifiedBuyer: true,
+    type: 'TRAINER',
+    trainerId: 't2',
+    trainerName: 'Nguyễn Lan Anh',
+    rating: 5,
+    title: 'Lộ trình tập giảm mỡ & thực đơn Eat Clean cực kỳ dễ theo',
+    content:
+      'Cô Lan Anh rất tận tâm, bài tập Pilates và HIIT vừa sức mà đốt calo siêu đã. Sau 6 tuần vòng eo mình giảm 5cm rõ rệt.',
+    status: 'PUBLISHED',
+    isFeatured: true,
+    createdAt: now,
+  },
+  {
+    id: 'rev_04',
+    memberId: 'usr_mem_04',
+    memberName: 'Lê Minh Khôi',
+    verifiedBuyer: true,
+    type: 'TRAINER',
+    trainerId: 't3',
+    trainerName: 'Lê Đức Thịnh',
+    rating: 5,
+    title: 'Kỹ thuật Boxing cực chuẩn, xả stress sau giờ làm rất đã',
+    content:
+      'HLV Thịnh hướng dẫn từng nhịp di chuyển chân và bảo vệ cổ tay rất kỹ. Sau 1 tháng vai mình hết đau mỏi văn phòng hẳn.',
     status: 'PUBLISHED',
     isFeatured: true,
     createdAt: now,
@@ -125,26 +157,32 @@ export class ReviewService {
         take: 100,
       });
 
-      return rows.map((r) => ({
-        id: r.id,
-        memberId: r.memberId,
-        memberName: r.member.user.fullName,
-        verifiedBuyer: true,
-        type: r.type as ReviewTypeValue,
-        trainerId: r.trainerId,
-        trainerName: r.trainer?.user.fullName ?? null,
-        rating: r.rating,
-        title: r.title,
-        content: r.content,
-        status: r.status as ReviewStatusValue,
-        isFeatured: r.isFeatured,
-        createdAt: r.createdAt,
-      }));
+      return rows
+        .map((r) => ({
+          id: r.id,
+          memberId: r.memberId,
+          memberName: r.member.user.fullName,
+          verifiedBuyer: true,
+          type: r.type as ReviewTypeValue,
+          trainerId: r.trainerId,
+          trainerName: r.trainer?.user.fullName ?? null,
+          rating: r.rating,
+          title: r.title,
+          content: r.content,
+          status: r.status as ReviewStatusValue,
+          isFeatured: r.isFeatured,
+          createdAt: r.createdAt,
+        }))
+        .sort((a, b) => {
+          const rank = (s: ReviewStatusValue) => (s === 'PENDING' ? 0 : s === 'PUBLISHED' ? 1 : 2);
+          return rank(a.status) - rank(b.status) || b.createdAt.getTime() - a.createdAt.getTime();
+        });
     }
 
-    return [...inMemoryReviews].sort(
-      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
-    );
+    return [...inMemoryReviews].sort((a, b) => {
+      const rank = (s: ReviewStatusValue) => (s === 'PENDING' ? 0 : s === 'PUBLISHED' ? 1 : 2);
+      return rank(a.status) - rank(b.status) || b.createdAt.getTime() - a.createdAt.getTime();
+    });
   }
 
   async listFeaturedForHome(): Promise<ReviewRecord[]> {
@@ -221,8 +259,8 @@ export class ReviewService {
           rating: input.rating,
           title: input.title.trim(),
           content: input.content.trim(),
-          status: 'PUBLISHED',
-          isFeatured: input.rating >= 5,
+          status: 'PENDING',
+          isFeatured: false,
         },
       });
 
@@ -262,8 +300,8 @@ export class ReviewService {
       rating: input.rating,
       title: input.title.trim(),
       content: input.content.trim(),
-      status: 'PUBLISHED',
-      isFeatured: input.rating >= 5,
+      status: 'PENDING',
+      isFeatured: false,
       createdAt: new Date(),
     };
     inMemoryReviews.unshift(record);

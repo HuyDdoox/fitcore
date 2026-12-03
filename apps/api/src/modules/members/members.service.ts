@@ -2,12 +2,15 @@ import { Role, MemberStatus, MembershipStatus, PaymentMethod, PaymentStatus } fr
 import { prisma } from '../../prisma/client.js';
 import { hashPassword } from '../../utils/password.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
+import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 
 export interface GetMembersQuery {
   page?: number;
   limit?: number;
   search?: string;
   status?: string;
+  branchId?: string;
+  actor?: AuthenticatedUser;
 }
 
 export interface CreateMemberInput {
@@ -18,6 +21,8 @@ export interface CreateMemberInput {
   dateOfBirth?: string;
   notes?: string;
   planId?: string;
+  branchId?: string;
+  actor?: AuthenticatedUser;
 }
 
 export interface UpdateMemberInput {
@@ -50,9 +55,11 @@ export interface CsvPreviewRow {
 export interface MemberRecord {
   id: string;
   userId: string;
+  homeBranchId?: string;
   fullName: string;
   email: string;
   phone: string;
+  avatarUrl?: string | null;
   gender: string;
   dateOfBirth: string | null;
   status: MemberStatus;
@@ -71,175 +78,8 @@ export interface MemberRecord {
   } | null;
 }
 
-// In-memory seed of 20 members (aligned with seed.ts)
-const initialSeedMembers: MemberRecord[] = [
-  {
-    id: 'mem_01',
-    userId: 'usr_mem_01',
-    fullName: 'Phạm Thị Thùy Dung',
-    email: 'member01@gympilot.vn',
-    phone: '0912345601',
-    gender: 'Nữ',
-    dateOfBirth: '1995-04-12',
-    status: MemberStatus.ACTIVE,
-    qrToken: 'qr_token_mem_01',
-    notes: 'Hội viên tập Yoga buổi sáng',
-    joinedAt: '2026-01-10T08:00:00.000Z',
-    activeMembership: {
-      id: 'ms_01',
-      planName: 'Gói Hội viên Vàng (Gold)',
-      planType: 'MONTHLY',
-      price: 1200000,
-      startDate: '2026-01-10',
-      endDate: '2026-07-10',
-      sessionsLeft: null,
-      status: 'ACTIVE',
-    },
-  },
-  {
-    id: 'mem_02',
-    userId: 'usr_mem_02',
-    fullName: 'Trần Văn Nam',
-    email: 'member02@gympilot.vn',
-    phone: '0912345602',
-    gender: 'Nam',
-    dateOfBirth: '1990-08-25',
-    status: MemberStatus.ACTIVE,
-    qrToken: 'qr_token_mem_02',
-    notes: 'Tập Gym tăng cơ',
-    joinedAt: '2026-01-15T09:30:00.000Z',
-    activeMembership: {
-      id: 'ms_02',
-      planName: 'Gói Kim Cương (Diamond VIP)',
-      planType: 'QUARTERLY',
-      price: 2800000,
-      startDate: '2026-01-15',
-      endDate: '2026-10-15',
-      sessionsLeft: null,
-      status: 'ACTIVE',
-    },
-  },
-  {
-    id: 'mem_03',
-    userId: 'usr_mem_03',
-    fullName: 'Lê Thị Thu Thảo',
-    email: 'member03@gympilot.vn',
-    phone: '0912345603',
-    gender: 'Nữ',
-    dateOfBirth: '1998-11-03',
-    status: MemberStatus.ACTIVE,
-    qrToken: 'qr_token_mem_03',
-    notes: 'Lớp Pilates Reformer',
-    joinedAt: '2026-02-01T10:00:00.000Z',
-    activeMembership: {
-      id: 'ms_03',
-      planName: 'Gói 20 Buổi Pilates',
-      planType: 'SESSION_PACK',
-      price: 1600000,
-      startDate: '2026-02-01',
-      endDate: '2026-05-01',
-      sessionsLeft: 14,
-      status: 'ACTIVE',
-    },
-  },
-  {
-    id: 'mem_04',
-    userId: 'usr_mem_04',
-    fullName: 'Hoàng Minh Đức',
-    email: 'member04@gympilot.vn',
-    phone: '0912345604',
-    gender: 'Nam',
-    dateOfBirth: '1992-06-18',
-    status: MemberStatus.PAUSED,
-    qrToken: 'qr_token_mem_04',
-    notes: 'Tạm dừng bảo lưu 1 tháng',
-    joinedAt: '2026-02-10T14:20:00.000Z',
-    activeMembership: {
-      id: 'ms_04',
-      planName: 'Gói Tiêu Chuẩn (Silver)',
-      planType: 'MONTHLY',
-      price: 650000,
-      startDate: '2026-02-10',
-      endDate: '2026-05-10',
-      sessionsLeft: null,
-      status: 'ACTIVE',
-    },
-  },
-  {
-    id: 'mem_05',
-    userId: 'usr_mem_05',
-    fullName: 'Đỗ Quỳnh Nga',
-    email: 'member05@gympilot.vn',
-    phone: '0912345605',
-    gender: 'Nữ',
-    dateOfBirth: '1996-03-30',
-    status: MemberStatus.EXPIRED,
-    qrToken: 'qr_token_mem_05',
-    notes: 'Gói tập đã hết hạn, cần gọi nhắc gia hạn',
-    joinedAt: '2025-11-01T08:00:00.000Z',
-    activeMembership: null,
-  },
-  {
-    id: 'mem_06',
-    userId: 'usr_mem_06',
-    fullName: 'Nguyễn Tiến Dũng',
-    email: 'member06@gympilot.vn',
-    phone: '0912345606',
-    gender: 'Nam',
-    dateOfBirth: '1988-12-05',
-    status: MemberStatus.ACTIVE,
-    qrToken: 'qr_token_mem_06',
-    notes: 'HLV cá nhân 1-1',
-    joinedAt: '2026-02-15T16:00:00.000Z',
-    activeMembership: {
-      id: 'ms_06',
-      planName: 'Gói Kim Cương (Diamond VIP)',
-      planType: 'QUARTERLY',
-      price: 2800000,
-      startDate: '2026-02-15',
-      endDate: '2026-11-15',
-      sessionsLeft: null,
-      status: 'ACTIVE',
-    },
-  },
-  {
-    id: 'mem_07',
-    userId: 'usr_mem_07',
-    fullName: 'Vũ Mai Hương',
-    email: 'member07@gympilot.vn',
-    phone: '0912345607',
-    gender: 'Nữ',
-    dateOfBirth: '2000-09-14',
-    status: MemberStatus.ACTIVE,
-    qrToken: 'qr_token_mem_07',
-    notes: 'Hội viên sinh viên',
-    joinedAt: '2026-02-20T11:00:00.000Z',
-    activeMembership: {
-      id: 'ms_07',
-      planName: 'Gói Tiêu Chuẩn (Silver)',
-      planType: 'MONTHLY',
-      price: 650000,
-      startDate: '2026-02-20',
-      endDate: '2026-05-20',
-      sessionsLeft: null,
-      status: 'ACTIVE',
-    },
-  },
-  {
-    id: 'mem_08',
-    userId: 'usr_mem_08',
-    fullName: 'Bùi Tuấn Anh',
-    email: 'member08@gympilot.vn',
-    phone: '0912345608',
-    gender: 'Nam',
-    dateOfBirth: '1993-02-22',
-    status: MemberStatus.CANCELLED,
-    qrToken: 'qr_token_mem_08',
-    notes: 'Chuyển công tác ra Hà Nội',
-    joinedAt: '2025-10-01T09:00:00.000Z',
-    activeMembership: null,
-  },
-];
+// Real-DB-only mode: zero hardcoded fake members in memory
+const initialSeedMembers: MemberRecord[] = [];
 
 export const inMemoryMembersList: MemberRecord[] = [...initialSeedMembers];
 
@@ -251,6 +91,29 @@ export class MembersService {
 
     if (await isDatabaseReachable()) {
       const whereClause: Record<string, unknown> = {};
+      const actor = query.actor;
+      const requestedBranch =
+        query.branchId && query.branchId !== 'ALL' ? query.branchId.trim() : undefined;
+
+      if (actor && actor.role !== Role.SUPER_ADMIN) {
+        if (requestedBranch) {
+          if (!actor.branchIds.includes(requestedBranch)) {
+            return {
+              members: [],
+              pagination: { page, limit, totalItems: 0, totalPages: 0 },
+            };
+          }
+          whereClause.homeBranchId = requestedBranch;
+        } else {
+          whereClause.homeBranchId = { in: actor.branchIds };
+        }
+      } else if (requestedBranch) {
+        const matchedBranch = await prisma.branch.findFirst({
+          where: { OR: [{ id: requestedBranch }, { code: requestedBranch }] },
+          select: { id: true },
+        });
+        whereClause.homeBranchId = matchedBranch?.id ?? requestedBranch;
+      }
 
       if (query.status && query.status !== 'ALL' && Object.values(MemberStatus).includes(query.status as MemberStatus)) {
         whereClause.status = query.status as MemberStatus;
@@ -275,6 +138,7 @@ export class MembersService {
                 email: true,
                 fullName: true,
                 phone: true,
+                avatarUrl: true,
                 role: true,
                 isActive: true,
               },
@@ -285,7 +149,7 @@ export class MembersService {
                 plan: true,
               },
               orderBy: { createdAt: 'desc' },
-              take: 1,
+              take: 5,
             },
           },
           orderBy: { joinedAt: 'desc' },
@@ -296,13 +160,16 @@ export class MembersService {
       ]);
 
       const formattedMembers = members.map((m) => {
-        const activeMembership = m.memberships[0];
+        const activeMembership =
+          m.memberships.find((sub) => sub.plan.type !== 'PT_PACK') ?? m.memberships[0];
         return {
           id: m.id,
           userId: m.userId,
+          homeBranchId: m.homeBranchId,
           fullName: m.user.fullName,
           email: m.user.email,
           phone: m.user.phone || 'Chưa cập nhật',
+          avatarUrl: m.user.avatarUrl ?? null,
           gender: m.gender || 'Khác',
           dateOfBirth: m.dateOfBirth ? m.dateOfBirth.toISOString().split('T')[0] : null,
           status: m.status,
@@ -336,6 +203,23 @@ export class MembersService {
     } else {
       // In-memory fallback
       let filtered = [...inMemoryMembersList];
+      const actor = query.actor;
+      const requestedBranch =
+        query.branchId && query.branchId !== 'ALL' ? query.branchId.trim() : undefined;
+
+      if (actor && actor.role !== Role.SUPER_ADMIN) {
+        if (requestedBranch) {
+          if (!actor.branchIds.includes(requestedBranch)) {
+            filtered = [];
+          } else {
+            filtered = filtered.filter((m) => (m.homeBranchId ?? 'branch_q1') === requestedBranch);
+          }
+        } else {
+          filtered = filtered.filter((m) => actor.branchIds.includes(m.homeBranchId ?? 'branch_q1'));
+        }
+      } else if (requestedBranch) {
+        filtered = filtered.filter((m) => (m.homeBranchId ?? 'branch_q1') === requestedBranch);
+      }
 
       if (query.status && query.status !== 'ALL') {
         filtered = filtered.filter((m) => m.status === query.status);
@@ -449,7 +333,15 @@ export class MembersService {
     const emailNorm = data.email.toLowerCase().trim();
 
     if (await isDatabaseReachable()) {
-      const defaultBranch = await prisma.branch.findFirst({ where: { status: 'ACTIVE' } });
+      const requestedBranchId =
+        data.branchId ??
+        (data.actor && data.actor.role !== Role.SUPER_ADMIN ? data.actor.branchIds[0] : undefined);
+      const defaultBranch =
+        (requestedBranchId
+          ? await prisma.branch.findFirst({
+              where: { OR: [{ id: requestedBranchId }, { code: requestedBranchId }] },
+            })
+          : null) ?? (await prisma.branch.findFirst({ where: { status: 'ACTIVE' } }));
       if (!defaultBranch) {
         throw new Error('Chưa có chi nhánh nào trong hệ thống. Vui lòng tạo chi nhánh trước.');
       }
@@ -557,9 +449,16 @@ export class MembersService {
 
       const newId = `mem_${Date.now()}`;
       const newUserId = `usr_${Date.now()}`;
+      const resolvedBranchId =
+        data.branchId ??
+        (data.actor && data.actor.role !== Role.SUPER_ADMIN
+          ? data.actor.branchIds[0]
+          : undefined) ??
+        'branch_q1';
       const newMember: MemberRecord = {
         id: newId,
         userId: newUserId,
+        homeBranchId: resolvedBranchId,
         fullName: data.fullName.trim(),
         email: emailNorm,
         phone: data.phone?.trim() || 'Chưa cập nhật',

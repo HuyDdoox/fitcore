@@ -33,7 +33,7 @@ export function setRefreshCookie(res: Response, token: string): void {
   const parts = [
     `${REFRESH_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'HttpOnly',
-    'SameSite=Lax',
+    isProd ? 'SameSite=None' : 'SameSite=Lax',
     'Path=/api/auth',
     'Max-Age=604800',
   ];
@@ -48,7 +48,7 @@ export function clearRefreshCookie(res: Response): void {
   const parts = [
     `${REFRESH_COOKIE_NAME}=`,
     'HttpOnly',
-    'SameSite=Lax',
+    isProd ? 'SameSite=None' : 'SameSite=Lax',
     'Path=/api/auth',
     'Max-Age=0',
   ];

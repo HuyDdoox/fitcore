@@ -96,11 +96,22 @@ describe('Role RECEPTIONIST Desk Flows (Manual Check-in, POS Sale, Book on Behal
     expect(bookOnBehalf.status).toBe(201);
     expect(bookOnBehalf.body.data.memberId).toBe('usr_mem_manual');
 
+    const created = await request(app)
+      .post('/api/members')
+      .set('Authorization', `Bearer ${recToken}`)
+      .send({
+        fullName: 'Hội viên Kiểm thử 360',
+        email: `summary.test.${Date.now()}@gym.vn`,
+        planId: 'plan_basic',
+      });
+    expect(created.status).toBe(201);
+    const createdMemberId = created.body.data.id as string;
+
     const summary = await request(app)
-      .get('/api/members/mem_01/summary')
+      .get(`/api/members/${createdMemberId}/summary`)
       .set('Authorization', `Bearer ${recToken}`);
     expect(summary.status).toBe(200);
-    expect(summary.body.data.member.fullName).toBe('Phạm Thị Thùy Dung');
+    expect(summary.body.data.member.fullName).toBe('Hội viên Kiểm thử 360');
     expect(summary.body.data.memberships.length).toBeGreaterThanOrEqual(1);
   });
 });

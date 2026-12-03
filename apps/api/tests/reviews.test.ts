@@ -59,5 +59,6 @@ describe('Verified Member Community Reviews API', () => {
       });
     expect(created.status).toBe(201);
     expect(created.body.data.verifiedBuyer).toBe(true);
+    expect(created.body.data.status).toBe('PENDING');
   });
 });

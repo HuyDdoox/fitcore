@@ -7,6 +7,7 @@ import { authMiddleware, type AuthenticatedUser } from '../../middlewares/auth.m
 import { roleMiddleware } from '../../middlewares/role.middleware.js';
 import { requireBranchScope } from '../../middlewares/branch.middleware.js';
 import { auditService } from '../audit-logs/audit.service.js';
+import { verifyAndExtractQrToken } from '../../utils/qr-token.js';
 
 const QrCheckInSchema = z.object({
   qrToken: z.string().min(3, 'Mã QR không hợp lệ.'),
@@ -26,6 +27,7 @@ interface MemberEligibilityRecord {
   phone: string | null;
   qrToken: string;
   branchId: string;
+  allBranches?: boolean;
   planName: string;
   planType: PlanType;
   status: MembershipStatus;
@@ -38,6 +40,7 @@ export interface CheckInRecord {
   memberId: string;
   memberName?: string;
   memberPhone?: string | null;
+  memberAvatarUrl?: string | null;
   planName?: string;
   daysLeft?: number | null;
   branchId: string;
@@ -109,6 +112,22 @@ const memberEligibilityStore = new Map<string, MemberEligibilityRecord>([
       daysLeft: 45,
     },
   ],
+  [
+    'QR-VIP-ALL',
+    {
+      memberId: 'usr_mem_vip_all',
+      fullName: 'Phạm Hoàng VIP',
+      phone: '0901999999',
+      qrToken: 'QR-VIP-ALL',
+      branchId: 'branch_q1',
+      allBranches: true,
+      planName: 'Elite Quarterly (All-Access)',
+      planType: PlanType.QUARTERLY,
+      status: MembershipStatus.ACTIVE,
+      sessionsLeft: null,
+      daysLeft: 90,
+    },
+  ],
 ]);
 
 export const checkInStore: CheckInRecord[] = [];
@@ -136,12 +155,12 @@ export class CheckInService {
       ? await prisma.member.findUnique({
           where: { qrToken: params.whereMember.qrToken },
           include: {
-            user: { select: { fullName: true, phone: true } },
+            user: { select: { fullName: true, phone: true, avatarUrl: true } },
             memberships: {
               where: { status: 'ACTIVE' },
               include: { plan: true },
-              orderBy: { createdAt: 'desc' },
-              take: 1,
+              orderBy: { endDate: 'desc' },
+              take: 10,
             },
           },
         })
@@ -150,12 +169,12 @@ export class CheckInService {
             OR: [{ id: params.whereMember.idOrUserId }, { userId: params.whereMember.idOrUserId }],
           },
           include: {
-            user: { select: { fullName: true, phone: true } },
+            user: { select: { fullName: true, phone: true, avatarUrl: true } },
             memberships: {
               where: { status: 'ACTIVE' },
               include: { plan: true },
-              orderBy: { createdAt: 'desc' },
-              take: 1,
+              orderBy: { endDate: 'desc' },
+              take: 10,
             },
           },
         });
@@ -170,7 +189,9 @@ export class CheckInService {
       );
     }
 
-    const activeSub = member.memberships[0];
+    // Prioritize gym-floor plans (non-PT_PACK) for front-gate entry; PT_PACK is never deducted at gate
+    const activeSub =
+      member.memberships.find((m) => m.plan.type !== 'PT_PACK') ?? member.memberships[0];
     if (!activeSub) {
       throw new CheckInError(
         `Hội viên ${member.user.fullName} chưa có gói tập ACTIVE hoặc gói đã hết hạn.`,
@@ -185,7 +206,7 @@ export class CheckInService {
         'MEMBERSHIP_INACTIVE'
       );
     }
-    if (activeSub.branchId !== params.branchId) {
+    if (activeSub.plan.branchId !== null && activeSub.branchId !== params.branchId) {
       throw new CheckInError('Gói tập không áp dụng cho chi nhánh này.', 403, 'BRANCH_NOT_ELIGIBLE');
     }
 
@@ -250,6 +271,7 @@ export class CheckInService {
       memberId: result.created.memberId,
       memberName: member.user.fullName,
       memberPhone: member.user.phone,
+      memberAvatarUrl: member.user.avatarUrl ?? null,
       planName: activeSub.plan.name,
       daysLeft,
       branchId: result.created.branchId,
@@ -274,7 +296,7 @@ export class CheckInService {
     if (profile.status !== MembershipStatus.ACTIVE) {
       throw new CheckInError('Gói hội viên đã hết hạn hoặc bị tạm khóa.', 422, 'MEMBERSHIP_INACTIVE');
     }
-    if (profile.branchId !== branchId) {
+    if (!profile.allBranches && profile.branchId !== branchId) {
       throw new CheckInError('Gói tập không áp dụng cho chi nhánh này.', 403, 'BRANCH_NOT_ELIGIBLE');
     }
 
@@ -330,9 +352,14 @@ export class CheckInService {
     input: { qrToken: string; branchId: string; note?: string },
     actor: AuthenticatedUser
   ): Promise<CheckInRecord> {
+    const verified = verifyAndExtractQrToken(input.qrToken);
+    if (!verified.ok) {
+      throw new CheckInError(verified.message, verified.statusCode, verified.code);
+    }
+
     if (await isDatabaseReachable()) {
       return this.executeDbCheckIn({
-        whereMember: { qrToken: input.qrToken },
+        whereMember: { qrToken: verified.baseQrToken },
         branchId: input.branchId,
         method: CheckInMethod.QR,
         note: input.note,
@@ -340,7 +367,7 @@ export class CheckInService {
       });
     }
     return this.executeOfflineCheckIn(
-      memberEligibilityStore.get(input.qrToken),
+      memberEligibilityStore.get(verified.baseQrToken),
       input.branchId,
       CheckInMethod.QR,
       input.note,
@@ -378,7 +405,7 @@ export class CheckInService {
       const rows = await prisma.checkIn.findMany({
         where: branchId ? { branchId } : undefined,
         include: {
-          member: { include: { user: { select: { fullName: true, phone: true } } } },
+          member: { include: { user: { select: { fullName: true, phone: true, avatarUrl: true } } } },
           membership: { include: { plan: { select: { name: true } } } },
         },
         orderBy: { createdAt: 'desc' },
@@ -389,6 +416,7 @@ export class CheckInService {
         memberId: r.memberId,
         memberName: r.member.user.fullName,
         memberPhone: r.member.user.phone,
+        memberAvatarUrl: r.member.user.avatarUrl ?? null,
         planName: r.membership.plan.name,
         branchId: r.branchId,
         method: r.method as CheckInMethod,

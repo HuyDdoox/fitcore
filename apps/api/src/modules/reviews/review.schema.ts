@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const ReviewTypeEnum = z.enum(['SERVICE', 'TRAINER']);
-export const ReviewStatusEnum = z.enum(['PUBLISHED', 'HIDDEN']);
+export const ReviewStatusEnum = z.enum(['PENDING', 'PUBLISHED', 'HIDDEN']);
 
 export const CreateReviewSchema = z
   .object({

@@ -4,7 +4,12 @@ import { isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
 import { integrationsService } from '../integrations/integrations.service.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
-import type { CreateClassSessionInput, CreateGymClassInput } from './class.schema.js';
+import type {
+  BatchWeeklyClassSessionInput,
+  CreateClassSessionInput,
+  CreateGymClassInput,
+  UpdateClassSessionInput,
+} from './class.schema.js';
 
 export interface GymClassCatalogItem {
   id: string;
@@ -13,6 +18,7 @@ export interface GymClassCatalogItem {
   categoryName: string;
   name: string;
   description: string | null;
+  imageUrl?: string | null;
   capacity: number;
   durationMin: number;
   requiresSession: boolean;
@@ -24,6 +30,8 @@ export interface ClassSessionRecord {
   branchId: string;
   category: string;
   name: string;
+  description?: string | null;
+  imageUrl?: string | null;
   room: string;
   trainerId: string;
   trainerName: string;
@@ -129,6 +137,7 @@ export class ClassService {
       const rows = await prisma.classSession.findMany({
         where: {
           status: 'SCHEDULED',
+          startsAt: { gte: new Date(Date.now() - 30 * 60_000) },
           ...(branchId ? { branchId } : {}),
         },
         include: {
@@ -144,6 +153,8 @@ export class ClassService {
           branchId: s.branchId,
           category: s.gymClass.category?.name ?? 'GENERAL',
           name: s.gymClass.name,
+          description: s.gymClass.description ?? null,
+          imageUrl: s.gymClass.imageUrl ?? null,
           room: s.room ?? 'Studio 01',
           trainerId: s.trainer?.userId ?? '',
           trainerName: s.trainer ? s.trainer.user.fullName : 'HLV FitCore',
@@ -587,6 +598,7 @@ export class ClassService {
         categoryName: c.category?.name ?? 'GENERAL',
         name: c.name,
         description: c.description,
+        imageUrl: c.imageUrl ?? null,
         capacity: c.capacity,
         durationMin: c.durationMin,
         requiresSession: c.requiresSession,
@@ -631,6 +643,7 @@ export class ClassService {
           categoryId: category.id,
           name: input.name.trim(),
           description: input.description?.trim() || null,
+          imageUrl: input.imageUrl?.trim() || null,
           capacity: input.capacity,
           durationMin: input.durationMin,
           requiresSession: input.requiresSession,
@@ -660,6 +673,7 @@ export class ClassService {
         categoryName: created.category?.name ?? catName,
         name: created.name,
         description: created.description,
+        imageUrl: created.imageUrl ?? null,
         capacity: created.capacity,
         durationMin: created.durationMin,
         requiresSession: created.requiresSession,
@@ -674,6 +688,7 @@ export class ClassService {
       categoryName: catName,
       name: input.name.trim(),
       description: input.description?.trim() || null,
+      imageUrl: input.imageUrl?.trim() || null,
       capacity: input.capacity,
       durationMin: input.durationMin,
       requiresSession: input.requiresSession,
@@ -693,6 +708,101 @@ export class ClassService {
     });
 
     return item;
+  }
+
+  private async assertNoScheduleConflict(params: {
+    branchId: string;
+    room: string;
+    trainerId?: string | null;
+    trainerUserId?: string | null;
+    startsAt: Date;
+    endsAt: Date;
+    excludeSessionId?: string;
+    useDb: boolean;
+  }): Promise<void> {
+    const normRoom = params.room.trim().toLowerCase();
+    if (params.useDb) {
+      const roomConflict = await prisma.classSession.findFirst({
+        where: {
+          branchId: params.branchId,
+          status: 'SCHEDULED',
+          ...(params.excludeSessionId ? { id: { not: params.excludeSessionId } } : {}),
+          room: { equals: params.room.trim(), mode: 'insensitive' },
+          startsAt: { lt: params.endsAt },
+          endsAt: { gt: params.startsAt },
+        },
+        include: { gymClass: { select: { name: true } } },
+      });
+      if (roomConflict) {
+        throw new ClassError(
+          `Phòng "${params.room.trim()}" đã có lớp "${roomConflict.gymClass.name}" trong khung giờ này.`,
+          409,
+          'ROOM_CONFLICT'
+        );
+      }
+
+      if (params.trainerId) {
+        const trainerClassConflict = await prisma.classSession.findFirst({
+          where: {
+            trainerId: params.trainerId,
+            status: 'SCHEDULED',
+            ...(params.excludeSessionId ? { id: { not: params.excludeSessionId } } : {}),
+            startsAt: { lt: params.endsAt },
+            endsAt: { gt: params.startsAt },
+          },
+          include: { gymClass: { select: { name: true } } },
+        });
+        if (trainerClassConflict) {
+          throw new ClassError(
+            `HLV đã có lịch dạy lớp "${trainerClassConflict.gymClass.name}" trong khung giờ này.`,
+            409,
+            'TRAINER_CONFLICT'
+          );
+        }
+
+        const ptConflict = await prisma.ptBooking.findFirst({
+          where: {
+            trainerId: params.trainerId,
+            status: 'CONFIRMED',
+            scheduledAt: {
+              gte: new Date(params.startsAt.getTime() - 59 * 60_000),
+              lt: params.endsAt,
+            },
+          },
+        });
+        if (ptConflict) {
+          throw new ClassError(
+            'HLV đã có lịch dạy PT 1:1 (CONFIRMED) trong khung giờ này.',
+            409,
+            'TRAINER_CONFLICT'
+          );
+        }
+      }
+      return;
+    }
+
+    for (const s of classSessionStore.values()) {
+      if (params.excludeSessionId && s.id === params.excludeSessionId) continue;
+      const overlaps = s.startsAt < params.endsAt && s.endsAt > params.startsAt;
+      if (!overlaps) continue;
+      if (s.branchId === params.branchId && s.room.trim().toLowerCase() === normRoom) {
+        throw new ClassError(
+          `Phòng "${params.room.trim()}" đã có lớp "${s.name}" trong khung giờ này.`,
+          409,
+          'ROOM_CONFLICT'
+        );
+      }
+      if (
+        params.trainerUserId &&
+        s.trainerId === params.trainerUserId
+      ) {
+        throw new ClassError(
+          `HLV đã có lịch dạy lớp "${s.name}" trong khung giờ này.`,
+          409,
+          'TRAINER_CONFLICT'
+        );
+      }
+    }
   }
 
   async createSession(
@@ -743,6 +853,16 @@ export class ClassService {
         resolvedTrainerName = trainer.user.fullName;
       }
 
+      await this.assertNoScheduleConflict({
+        branchId: input.branchId,
+        room: input.room,
+        trainerId: resolvedTrainerId,
+        trainerUserId: resolvedTrainerUserId || null,
+        startsAt,
+        endsAt,
+        useDb: true,
+      });
+
       const created = await prisma.classSession.create({
         data: {
           branchId: input.branchId,
@@ -783,14 +903,24 @@ export class ClassService {
       };
     }
 
+    const offlineTrainerId = input.trainerId?.trim() || 'usr_trn_q1';
+    await this.assertNoScheduleConflict({
+      branchId: input.branchId,
+      room: input.room,
+      trainerUserId: offlineTrainerId,
+      startsAt,
+      endsAt,
+      useDb: false,
+    });
+
     const catItem = this.inMemoryCatalog.find((c) => c.id === input.classId);
     const rec: ClassSessionRecord = {
-      id: `sess_${Date.now()}`,
+      id: `sess_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
       branchId: input.branchId,
       category: catItem?.categoryName ?? 'GENERAL',
       name: catItem?.name ?? 'LỚP TẬP FITCORE',
       room: input.room.trim(),
-      trainerId: input.trainerId?.trim() || 'usr_trn_q1',
+      trainerId: offlineTrainerId,
       trainerName: 'HLV FitCore',
       startsAt,
       endsAt,
@@ -811,6 +941,168 @@ export class ClassService {
     });
 
     return rec;
+  }
+
+  async createBatchWeeklySessions(
+    input: BatchWeeklyClassSessionInput,
+    actor: AuthenticatedUser
+  ): Promise<{ createdCount: number; sessions: ClassSessionRecord[] }> {
+    const baseStart = new Date(input.startsAt);
+    const baseEnd = new Date(input.endsAt);
+    if (Number.isNaN(baseStart.getTime()) || Number.isNaN(baseEnd.getTime()) || baseEnd <= baseStart) {
+      throw new ClassError('Thời gian kết thúc phải sau thời gian bắt đầu.', 400, 'INVALID_TIME_RANGE');
+    }
+
+    const created: ClassSessionRecord[] = [];
+    for (let w = 0; w < input.weeks; w++) {
+      const offsetMs = w * 7 * 86_400_000;
+      const sess = await this.createSession(
+        {
+          branchId: input.branchId,
+          classId: input.classId,
+          trainerId: input.trainerId,
+          room: input.room,
+          startsAt: new Date(baseStart.getTime() + offsetMs).toISOString(),
+          endsAt: new Date(baseEnd.getTime() + offsetMs).toISOString(),
+          capacity: input.capacity,
+        },
+        actor
+      );
+      created.push(sess);
+    }
+    return { createdCount: created.length, sessions: created };
+  }
+
+  async updateSession(
+    sessionId: string,
+    input: UpdateClassSessionInput,
+    actor: AuthenticatedUser
+  ): Promise<ClassSessionRecord> {
+    if (await isDatabaseReachable()) {
+      const existing = await prisma.classSession.findUnique({
+        where: { id: sessionId },
+        include: {
+          gymClass: { include: { category: { select: { name: true } } } },
+          trainer: { include: { user: { select: { id: true, fullName: true } } } },
+        },
+      });
+      if (!existing || existing.status === 'CANCELLED') {
+        throw new ClassError('Không tìm thấy buổi học đang mở.', 404, 'NOT_FOUND');
+      }
+      if (actor.role !== Role.SUPER_ADMIN && !actor.branchIds.includes(existing.branchId)) {
+        throw new ClassError('Không có quyền sửa buổi học của chi nhánh khác.', 403, 'FORBIDDEN_BRANCH_SCOPE');
+      }
+
+      const nextStartsAt = input.startsAt ? new Date(input.startsAt) : existing.startsAt;
+      const nextEndsAt = input.endsAt ? new Date(input.endsAt) : existing.endsAt;
+      if (nextEndsAt <= nextStartsAt) {
+        throw new ClassError('Thời gian kết thúc phải sau thời gian bắt đầu.', 400, 'INVALID_TIME_RANGE');
+      }
+      const nextRoom = input.room ? input.room.trim() : (existing.room ?? 'Studio 01');
+      let nextTrainerId = existing.trainerId;
+      let nextTrainerUserId = existing.trainer?.user.id ?? '';
+      let nextTrainerName = existing.trainer?.user.fullName ?? 'HLV FitCore';
+
+      if (input.trainerId !== undefined) {
+        if (!input.trainerId) {
+          nextTrainerId = null;
+          nextTrainerUserId = '';
+          nextTrainerName = 'HLV FitCore';
+        } else {
+          const tr = await prisma.trainer.findFirst({
+            where: { OR: [{ id: input.trainerId.trim() }, { userId: input.trainerId.trim() }] },
+            include: { user: { select: { id: true, fullName: true } } },
+          });
+          if (!tr) {
+            throw new ClassError('Không tìm thấy HLV được phân công.', 404, 'TRAINER_NOT_FOUND');
+          }
+          nextTrainerId = tr.id;
+          nextTrainerUserId = tr.user.id;
+          nextTrainerName = tr.user.fullName;
+        }
+      }
+
+      await this.assertNoScheduleConflict({
+        branchId: existing.branchId,
+        room: nextRoom,
+        trainerId: nextTrainerId,
+        trainerUserId: nextTrainerUserId || null,
+        startsAt: nextStartsAt,
+        endsAt: nextEndsAt,
+        excludeSessionId: existing.id,
+        useDb: true,
+      });
+
+      const updated = await prisma.classSession.update({
+        where: { id: existing.id },
+        data: {
+          trainerId: nextTrainerId,
+          room: nextRoom,
+          startsAt: nextStartsAt,
+          endsAt: nextEndsAt,
+          ...(input.capacity !== undefined ? { capacity: input.capacity } : {}),
+        },
+      });
+
+      await auditService.log({
+        actorId: actor.id,
+        actorRole: actor.role,
+        branchId: existing.branchId,
+        action: 'CLASS_SESSION_UPDATED',
+        entityType: 'CLASS_SESSION',
+        entityId: updated.id,
+        outcome: AuditOutcome.SUCCESS,
+        afterJson: { room: nextRoom, trainerId: nextTrainerId, startsAt: nextStartsAt },
+      });
+
+      return {
+        id: updated.id,
+        branchId: updated.branchId,
+        category: existing.gymClass.category?.name ?? 'GENERAL',
+        name: existing.gymClass.name,
+        room: updated.room ?? nextRoom,
+        trainerId: nextTrainerUserId,
+        trainerName: nextTrainerName,
+        startsAt: updated.startsAt,
+        endsAt: updated.endsAt,
+        capacity: updated.capacity,
+        bookedCount: updated.bookedCount,
+      };
+    }
+
+    const session = classSessionStore.get(sessionId);
+    if (!session) {
+      throw new ClassError('Không tìm thấy buổi học.', 404, 'NOT_FOUND');
+    }
+    if (actor.role !== Role.SUPER_ADMIN && !actor.branchIds.includes(session.branchId)) {
+      throw new ClassError('Không có quyền sửa buổi học của chi nhánh khác.', 403, 'FORBIDDEN_BRANCH_SCOPE');
+    }
+
+    const nextStartsAt = input.startsAt ? new Date(input.startsAt) : session.startsAt;
+    const nextEndsAt = input.endsAt ? new Date(input.endsAt) : session.endsAt;
+    if (nextEndsAt <= nextStartsAt) {
+      throw new ClassError('Thời gian kết thúc phải sau thời gian bắt đầu.', 400, 'INVALID_TIME_RANGE');
+    }
+    const nextRoom = input.room ? input.room.trim() : session.room;
+    const nextTrainerId = input.trainerId !== undefined ? (input.trainerId?.trim() || '') : session.trainerId;
+
+    await this.assertNoScheduleConflict({
+      branchId: session.branchId,
+      room: nextRoom,
+      trainerUserId: nextTrainerId || null,
+      startsAt: nextStartsAt,
+      endsAt: nextEndsAt,
+      excludeSessionId: session.id,
+      useDb: false,
+    });
+
+    session.room = nextRoom;
+    session.trainerId = nextTrainerId;
+    session.startsAt = nextStartsAt;
+    session.endsAt = nextEndsAt;
+    if (input.capacity !== undefined) session.capacity = input.capacity;
+
+    return session;
   }
 
   async cancelSession(

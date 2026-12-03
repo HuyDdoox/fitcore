@@ -1,14 +1,15 @@
 import { z } from 'zod';
 import { Router, type Request, type Response } from 'express';
-import { PaymentMethod, PaymentStatus, Role } from '@gympilot/shared';
+import { PaymentMethod, PaymentStatus, PlanType, Role } from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
 import { authMiddleware } from '../../middlewares/auth.middleware.js';
 import { roleMiddleware } from '../../middlewares/role.middleware.js';
 import { requireBranchScope } from '../../middlewares/branch.middleware.js';
-import { paymentStore, membershipStore } from '../payments/payment.service.js';
+import { paymentStore, membershipStore, PLAN_CATALOG } from '../payments/payment.service.js';
 import { checkInStore } from '../checkins/checkin.routes.js';
 import { voucherStore } from '../vouchers/voucher.service.js';
+import { ptBookingStore, TRAINERS } from '../member-portal/portal.routes.js';
 
 const FinanceFilterSchema = z.object({
   from: z.string().optional(),
@@ -59,34 +60,89 @@ reportRoutes.get(
     if (await isDatabaseReachable()) {
       const branchWhere = branchId ? { branchId } : {};
 
-      const [paidAgg, activeSubscriptions, totalCheckIns, vouchersRedeemed, activeMemberships, recentPayments] =
-        await Promise.all([
-          prisma.payment.aggregate({
-            where: { ...branchWhere, status: 'PAID' },
-            _sum: { finalAmount: true },
-            _count: { id: true },
-          }),
-          prisma.membership.count({
-            where: { ...branchWhere, status: 'ACTIVE' },
-          }),
-          prisma.checkIn.count({
-            where: branchWhere,
-          }),
-          prisma.voucherRedemption.count(),
-          prisma.membership.findMany({
-            where: { ...branchWhere, status: 'ACTIVE' },
-            include: { plan: { select: { name: true } } },
-          }),
-          prisma.payment.findMany({
-            where: branchWhere,
-            include: {
-              member: { include: { user: { select: { fullName: true } } } },
-              membership: { include: { plan: { select: { name: true } } } },
-            },
-            orderBy: { createdAt: 'desc' },
-            take: 8,
-          }),
-        ]);
+      const [
+        paidAgg,
+        activeSubscriptions,
+        totalCheckIns,
+        vouchersRedeemed,
+        activeMemberships,
+        recentPayments,
+        branches,
+        branchPaidGroups,
+        branchSubGroups,
+        branchCheckInGroups,
+        branchSessions,
+      ] = await Promise.all([
+        prisma.payment.aggregate({
+          where: { ...branchWhere, status: 'PAID' },
+          _sum: { finalAmount: true },
+          _count: { id: true },
+        }),
+        prisma.membership.count({
+          where: { ...branchWhere, status: 'ACTIVE' },
+        }),
+        prisma.checkIn.count({
+          where: branchWhere,
+        }),
+        prisma.voucherRedemption.count(),
+        prisma.membership.findMany({
+          where: { ...branchWhere, status: 'ACTIVE' },
+          include: { plan: { select: { name: true } } },
+        }),
+        prisma.payment.findMany({
+          where: branchWhere,
+          include: {
+            member: { include: { user: { select: { fullName: true } } } },
+            membership: { include: { plan: { select: { name: true } } } },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 8,
+        }),
+        prisma.branch.findMany({
+          where: { deletedAt: null, ...(branchId ? { id: branchId } : {}) },
+          select: { id: true, code: true, name: true, status: true },
+          orderBy: { createdAt: 'asc' },
+        }),
+        prisma.payment.groupBy({
+          by: ['branchId'],
+          where: { status: 'PAID', ...(branchId ? { branchId } : {}) },
+          _sum: { finalAmount: true },
+        }),
+        prisma.membership.groupBy({
+          by: ['branchId'],
+          where: { status: 'ACTIVE', ...(branchId ? { branchId } : {}) },
+          _count: { id: true },
+        }),
+        prisma.checkIn.groupBy({
+          by: ['branchId'],
+          where: branchWhere,
+          _count: { id: true },
+        }),
+        prisma.classSession.findMany({
+          where: { status: 'SCHEDULED', ...(branchId ? { branchId } : {}) },
+          select: { branchId: true, capacity: true, bookedCount: true },
+        }),
+      ]);
+
+      const revByBranch = new Map(branchPaidGroups.map((g) => [g.branchId, g._sum.finalAmount ?? 0]));
+      const subByBranch = new Map(branchSubGroups.map((g) => [g.branchId, g._count.id]));
+      const chkByBranch = new Map(branchCheckInGroups.map((g) => [g.branchId, g._count.id]));
+
+      const branchComparison = branches.map((b) => {
+        const bSessions = branchSessions.filter((s) => s.branchId === b.id);
+        const totalCap = bSessions.reduce((s, x) => s + x.capacity, 0);
+        const totalBooked = bSessions.reduce((s, x) => s + x.bookedCount, 0);
+        return {
+          branchId: b.id,
+          code: b.code,
+          name: b.name,
+          status: b.status,
+          revenue: revByBranch.get(b.id) ?? 0,
+          activeSubscriptions: subByBranch.get(b.id) ?? 0,
+          checkIns: chkByBranch.get(b.id) ?? 0,
+          classOccupancyPct: totalCap > 0 ? Math.round((totalBooked / totalCap) * 100) : 0,
+        };
+      });
 
       const planCounts = new Map<string, number>();
       for (const m of activeMemberships) {
@@ -113,6 +169,7 @@ reportRoutes.get(
             planDistribution.length > 0
               ? planDistribution
               : [{ name: 'Signature Monthly', percent: 100 }],
+          branchComparison,
           recentPayments: recentPayments.map((p) => ({
             id: p.id,
             invoiceCode: p.invoiceCode,
@@ -159,6 +216,28 @@ reportRoutes.get(
           { name: 'PREMIUM', percent: 54 },
           { name: 'VIP ELITE', percent: 18 },
         ],
+        branchComparison: [
+          {
+            branchId: 'branch_q1',
+            code: 'Q1-MAIN',
+            name: 'Gym Signature — Quận 1',
+            status: 'ACTIVE',
+            revenue: totalRevenue,
+            activeSubscriptions,
+            checkIns,
+            classOccupancyPct: 62,
+          },
+          {
+            branchId: 'branch_q7',
+            code: 'Q7-PMH',
+            name: 'Gym Signature — Phú Mỹ Hưng Q7',
+            status: 'ACTIVE',
+            revenue: 0,
+            activeSubscriptions: 0,
+            checkIns: 0,
+            classOccupancyPct: 28,
+          },
+        ].filter((b) => !branchId || b.branchId === branchId),
       },
     });
   }
@@ -324,7 +403,7 @@ reportRoutes.get(
 
     const grossRevenue = paidOrRef.reduce((s, p) => s + p.finalAmount, 0);
     const totalDiscount = paidOrRef.reduce((s, p) => s + p.discountAmount, 0);
-    const totalRefunded = refunded.reduce((s, p) => s + p.finalAmount, 0);
+    const totalRefunded = refunded.reduce((s, p) => s + (p.refundAmount ?? p.finalAmount), 0);
     const pendingAmount = pending.reduce((s, p) => s + p.finalAmount, 0);
 
     const byMethodMap = new Map<string, { method: string; count: number; totalAmount: number }>();
@@ -361,7 +440,7 @@ reportRoutes.get(
           paymentId: p.id,
           invoiceCode: p.invoiceCode,
           memberName: p.memberId,
-          amount: p.finalAmount,
+          amount: p.refundAmount ?? p.finalAmount,
           reason: p.refundReason ?? 'Hoàn tiền',
           status: 'COMPLETED',
           processedByName: 'Accountant',
@@ -470,6 +549,304 @@ reportRoutes.get(
     res.setHeader(
       'Content-Disposition',
       `attachment; filename="fitcore-finance-${new Date().toISOString().slice(0, 10)}.csv"`
+    );
+    res.status(200).send(BOM + lines.join('\n'));
+  }
+);
+
+const DEFAULT_PT_UNIT_PRICE = 450_000;
+const PT_COMMISSION_RATE = 0.35;
+
+reportRoutes.get(
+  '/trainer-commissions',
+  roleMiddleware(Role.SUPER_ADMIN, Role.BRANCH_MANAGER, Role.ACCOUNTANT, Role.TRAINER),
+  requireBranchScope({ optional: true }),
+  async (req: Request, res: Response) => {
+    const from = typeof req.query.from === 'string' ? req.query.from : undefined;
+    const to = typeof req.query.to === 'string' ? req.query.to : undefined;
+    const dateBounds = parseDateBounds(from, to);
+    const branchId = req.resolvedBranchId;
+    const isTrainerRole = req.user!.role === Role.TRAINER;
+
+    if (await isDatabaseReachable()) {
+      const trainers = await prisma.trainer.findMany({
+        where: {
+          deletedAt: null,
+          ...(isTrainerRole ? { userId: req.user!.id } : {}),
+          ...(!isTrainerRole && branchId ? { branchId } : {}),
+        },
+        include: {
+          user: { select: { id: true, fullName: true, avatarUrl: true } },
+          branch: { select: { id: true, name: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+
+      const trainerIds = trainers.map((t) => t.id);
+      const ptBookings =
+        trainerIds.length > 0
+          ? await prisma.ptBooking.findMany({
+              where: {
+                trainerId: { in: trainerIds },
+                status: { in: ['COMPLETED', 'CONFIRMED'] },
+                ...(dateBounds ? { scheduledAt: dateBounds } : {}),
+              },
+              include: {
+                member: {
+                  include: {
+                    memberships: {
+                      where: { plan: { type: 'PT_PACK' } },
+                      include: { plan: { select: { totalSessions: true } } },
+                      orderBy: { createdAt: 'desc' },
+                      take: 1,
+                    },
+                  },
+                },
+              },
+            })
+          : [];
+
+      const items = trainers.map((t) => {
+        const myBookings = ptBookings.filter((b) => b.trainerId === t.id);
+        const completed = myBookings.filter((b) => b.status === 'COMPLETED');
+        const confirmed = myBookings.filter((b) => b.status === 'CONFIRMED');
+
+        const trainerFallbackPrice = t.pricePerSession ?? DEFAULT_PT_UNIT_PRICE;
+        let grossRevenue = 0;
+        for (const b of completed) {
+          const pack = b.member.memberships[0];
+          const sessions = pack?.plan.totalSessions && pack.plan.totalSessions > 0 ? pack.plan.totalSessions : 12;
+          const unitPrice = pack ? Math.round(pack.priceSnapshot / sessions) : trainerFallbackPrice;
+          grossRevenue += unitPrice;
+        }
+        const avgUnitPrice =
+          completed.length > 0 ? Math.round(grossRevenue / completed.length) : trainerFallbackPrice;
+        const commissionAmount = Math.round(grossRevenue * PT_COMMISSION_RATE);
+
+        return {
+          trainerId: t.id,
+          trainerName: t.user.fullName,
+          avatarUrl: t.user.avatarUrl ?? null,
+          branchId: t.branch.id,
+          branchName: t.branch.name,
+          specialty: t.specialty ?? 'Personal Trainer',
+          completedSessions: completed.length,
+          confirmedSessions: confirmed.length,
+          unitSessionPrice: avgUnitPrice,
+          grossRevenue,
+          commissionRate: PT_COMMISSION_RATE,
+          commissionAmount,
+        };
+      });
+
+      const totals = {
+        totalCompletedSessions: items.reduce((s, i) => s + i.completedSessions, 0),
+        totalConfirmedSessions: items.reduce((s, i) => s + i.confirmedSessions, 0),
+        totalGrossRevenue: items.reduce((s, i) => s + i.grossRevenue, 0),
+        totalCommissionAmount: items.reduce((s, i) => s + i.commissionAmount, 0),
+        commissionRate: PT_COMMISSION_RATE,
+      };
+
+      res.status(200).json({
+        success: true,
+        data: {
+          branchScope: branchId ?? 'ALL',
+          totals,
+          items,
+        },
+      });
+      return;
+    }
+
+    // Offline unit-test fallback
+    const allBookings = Array.from(ptBookingStore.values()).filter((b) => {
+      if (b.status !== 'COMPLETED' && b.status !== 'CONFIRMED') return false;
+      if (dateBounds?.gte && b.scheduledAt < dateBounds.gte) return false;
+      if (dateBounds?.lte && b.scheduledAt > dateBounds.lte) return false;
+      if (!isTrainerRole && branchId && b.branchId !== branchId) return false;
+      return true;
+    });
+
+    const filteredTrainers = TRAINERS.filter((t) => {
+      if (isTrainerRole) return t.userId === req.user!.id;
+      if (branchId && t.branchId !== branchId) return false;
+      return true;
+    });
+
+    const items = filteredTrainers.map((t) => {
+      const myBookings = allBookings.filter((b) => b.trainerId === t.id || b.trainerId === t.userId);
+      const completed = myBookings.filter((b) => b.status === 'COMPLETED');
+      const confirmed = myBookings.filter((b) => b.status === 'CONFIRMED');
+
+      let grossRevenue = 0;
+      for (const b of completed) {
+        const memberPtPack = Array.from(membershipStore.values()).find(
+          (m) => m.memberId === b.memberId && PLAN_CATALOG.get(m.planId)?.type === PlanType.PT_PACK
+        );
+        const catalogPlan = memberPtPack ? PLAN_CATALOG.get(memberPtPack.planId) : undefined;
+        const sessions = catalogPlan?.totalSessions && catalogPlan.totalSessions > 0 ? catalogPlan.totalSessions : 12;
+        const unitPrice = memberPtPack
+          ? Math.round(memberPtPack.priceSnapshot / sessions)
+          : DEFAULT_PT_UNIT_PRICE;
+        grossRevenue += unitPrice;
+      }
+
+      const avgUnitPrice =
+        completed.length > 0 ? Math.round(grossRevenue / completed.length) : DEFAULT_PT_UNIT_PRICE;
+      const commissionAmount = Math.round(grossRevenue * PT_COMMISSION_RATE);
+
+      return {
+        trainerId: t.id,
+        trainerName: t.name,
+        avatarUrl: null,
+        branchId: t.branchId,
+        branchName: t.branchName,
+        specialty: t.spec,
+        completedSessions: completed.length,
+        confirmedSessions: confirmed.length,
+        unitSessionPrice: avgUnitPrice,
+        grossRevenue,
+        commissionRate: PT_COMMISSION_RATE,
+        commissionAmount,
+      };
+    });
+
+    const totals = {
+      totalCompletedSessions: items.reduce((s, i) => s + i.completedSessions, 0),
+      totalConfirmedSessions: items.reduce((s, i) => s + i.confirmedSessions, 0),
+      totalGrossRevenue: items.reduce((s, i) => s + i.grossRevenue, 0),
+      totalCommissionAmount: items.reduce((s, i) => s + i.commissionAmount, 0),
+      commissionRate: PT_COMMISSION_RATE,
+    };
+
+    res.status(200).json({
+      success: true,
+      data: {
+        branchScope: branchId ?? 'ALL',
+        totals,
+        items,
+      },
+    });
+  }
+);
+
+reportRoutes.get(
+  '/export-commissions-csv',
+  roleMiddleware(Role.SUPER_ADMIN, Role.BRANCH_MANAGER, Role.ACCOUNTANT),
+  requireBranchScope({ optional: true }),
+  async (req: Request, res: Response) => {
+    const from = typeof req.query.from === 'string' ? req.query.from : undefined;
+    const to = typeof req.query.to === 'string' ? req.query.to : undefined;
+    const dateBounds = parseDateBounds(from, to);
+    const branchId = req.resolvedBranchId;
+
+    const header = [
+      'Huấn luyện viên',
+      'Chi nhánh',
+      'Chuyên môn',
+      'Buổi hoàn thành',
+      'Buổi sắp dạy',
+      'Đơn giá/buổi (VND)',
+      'Doanh thu PT (VND)',
+      'Tỷ lệ hoa hồng',
+      'Hoa hồng thực nhận (VND)',
+    ].join(',');
+    const lines: string[] = [header];
+
+    if (await isDatabaseReachable()) {
+      const trainers = await prisma.trainer.findMany({
+        where: { deletedAt: null, ...(branchId ? { branchId } : {}) },
+        include: {
+          user: { select: { fullName: true } },
+          branch: { select: { name: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+      const trainerIds = trainers.map((t) => t.id);
+      const ptBookings =
+        trainerIds.length > 0
+          ? await prisma.ptBooking.findMany({
+              where: {
+                trainerId: { in: trainerIds },
+                status: { in: ['COMPLETED', 'CONFIRMED'] },
+                ...(dateBounds ? { scheduledAt: dateBounds } : {}),
+              },
+              include: {
+                member: {
+                  include: {
+                    memberships: {
+                      where: { plan: { type: 'PT_PACK' } },
+                      include: { plan: { select: { totalSessions: true } } },
+                      orderBy: { createdAt: 'desc' },
+                      take: 1,
+                    },
+                  },
+                },
+              },
+            })
+          : [];
+
+      for (const t of trainers) {
+        const my = ptBookings.filter((b) => b.trainerId === t.id);
+        const completed = my.filter((b) => b.status === 'COMPLETED');
+        const confirmed = my.filter((b) => b.status === 'CONFIRMED');
+        const trainerFallbackPrice = t.pricePerSession ?? DEFAULT_PT_UNIT_PRICE;
+        let gross = 0;
+        for (const b of completed) {
+          const pack = b.member.memberships[0];
+          const sessions = pack?.plan.totalSessions && pack.plan.totalSessions > 0 ? pack.plan.totalSessions : 12;
+          gross += pack ? Math.round(pack.priceSnapshot / sessions) : trainerFallbackPrice;
+        }
+        const unit = completed.length > 0 ? Math.round(gross / completed.length) : trainerFallbackPrice;
+        const comm = Math.round(gross * PT_COMMISSION_RATE);
+        lines.push(
+          [
+            escapeCsvCell(t.user.fullName),
+            escapeCsvCell(t.branch.name),
+            escapeCsvCell(t.specialty ?? 'Personal Trainer'),
+            escapeCsvCell(completed.length),
+            escapeCsvCell(confirmed.length),
+            escapeCsvCell(unit),
+            escapeCsvCell(gross),
+            escapeCsvCell('35%'),
+            escapeCsvCell(comm),
+          ].join(',')
+        );
+      }
+    } else {
+      const allBookings = Array.from(ptBookingStore.values()).filter((b) => {
+        if (b.status !== 'COMPLETED' && b.status !== 'CONFIRMED') return false;
+        if (branchId && b.branchId !== branchId) return false;
+        return true;
+      });
+      const filteredTrainers = TRAINERS.filter((t) => !branchId || t.branchId === branchId);
+      for (const t of filteredTrainers) {
+        const my = allBookings.filter((b) => b.trainerId === t.id || b.trainerId === t.userId);
+        const completed = my.filter((b) => b.status === 'COMPLETED');
+        const confirmed = my.filter((b) => b.status === 'CONFIRMED');
+        const gross = completed.length * DEFAULT_PT_UNIT_PRICE;
+        const comm = Math.round(gross * PT_COMMISSION_RATE);
+        lines.push(
+          [
+            escapeCsvCell(t.name),
+            escapeCsvCell(t.branchName),
+            escapeCsvCell(t.spec),
+            escapeCsvCell(completed.length),
+            escapeCsvCell(confirmed.length),
+            escapeCsvCell(DEFAULT_PT_UNIT_PRICE),
+            escapeCsvCell(gross),
+            escapeCsvCell('35%'),
+            escapeCsvCell(comm),
+          ].join(',')
+        );
+      }
+    }
+
+    const BOM = '\uFEFF';
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="fitcore-trainer-commissions-${new Date().toISOString().slice(0, 10)}.csv"`
     );
     res.status(200).send(BOM + lines.join('\n'));
   }

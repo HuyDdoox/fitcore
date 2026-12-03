@@ -2,6 +2,7 @@ import {
   AuditOutcome,
   DiscountType,
   MemberVoucherStatus,
+  VoucherAudience,
 } from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
@@ -15,6 +16,8 @@ export interface VoucherRecord {
   campaignName: string;
   branchId: string | null;
   code: string;
+  audience?: VoucherAudience;
+  description?: string | null;
   discountType: DiscountType;
   discountValue: number;
   maxDiscountAmount: number | null;
@@ -141,7 +144,31 @@ export const voucherStore = new Map<string, VoucherRecord>([
       isActive: true,
     },
   ],
+  [
+    'vch_vip_member',
+    {
+      id: 'vch_vip_member',
+      promotionId: 'promo_member_vip',
+      campaignName: 'Đặc quyền Hội viên Gia hạn sớm',
+      branchId: null,
+      code: 'VIPRENEW300K',
+      audience: VoucherAudience.MEMBER_ONLY,
+      description: 'Ưu đãi đặc quyền dành riêng cho Hội viên đã kích hoạt thẻ tập FitCore.',
+      discountType: DiscountType.FIXED,
+      discountValue: 300_000,
+      maxDiscountAmount: null,
+      minOrderAmount: 1_000_000,
+      eligiblePlanIds: [],
+      maxUses: 200,
+      usedCount: 0,
+      validFrom: new Date(now - 1 * day),
+      validTo: new Date(now + 180 * day),
+      isActive: true,
+    },
+  ],
 ]);
+
+const OFFLINE_ACTIVE_MEMBERS = new Set(['usr_mem_01', 'usr_sa_01']);
 
 export const memberVoucherStore = new Map<string, MemberVoucherRecord>([
   [
@@ -261,6 +288,8 @@ export class VoucherService {
             campaignName: mv.voucher.promotion.name,
             branchId: mv.voucher.promotion.branchId,
             code: mv.voucher.code,
+            audience: mv.voucher.audience as VoucherAudience,
+            description: mv.voucher.description,
             discountType: mv.voucher.discountType as DiscountType,
             discountValue: mv.voucher.discountValue,
             maxDiscountAmount: mv.voucher.maxDiscountAmount,
@@ -292,6 +321,59 @@ export class VoucherService {
       });
   }
 
+  async listPublic() {
+    const current = new Date();
+    if (await isDatabaseReachable()) {
+      const rows = await prisma.voucher.findMany({
+        where: {
+          isActive: true,
+          validFrom: { lte: current },
+          validTo: { gte: current },
+          promotion: { isActive: true, deletedAt: null },
+        },
+        include: { promotion: true },
+        orderBy: [{ audience: 'asc' }, { createdAt: 'desc' }],
+      });
+      return rows
+        .filter((v) => v.usedCount < v.maxUses)
+        .map((v) => ({
+          id: v.id,
+          code: v.code,
+          campaignName: v.promotion.name,
+          audience: v.audience as VoucherAudience,
+          description: v.description ?? v.promotion.description ?? null,
+          discountType: v.discountType as DiscountType,
+          discountValue: v.discountValue,
+          maxDiscountAmount: v.maxDiscountAmount,
+          minOrderAmount: v.minOrderAmount,
+          eligiblePlanIds: v.eligiblePlanIds,
+          maxUses: v.maxUses,
+          usedCount: v.usedCount,
+          remainingUses: Math.max(0, v.maxUses - v.usedCount),
+          validTo: v.validTo,
+        }));
+    }
+
+    return Array.from(voucherStore.values())
+      .filter((v) => v.isActive && current >= v.validFrom && current <= v.validTo && v.usedCount < v.maxUses)
+      .map((v) => ({
+        id: v.id,
+        code: v.code,
+        campaignName: v.campaignName,
+        audience: v.audience ?? VoucherAudience.PUBLIC,
+        description: v.description ?? null,
+        discountType: v.discountType,
+        discountValue: v.discountValue,
+        maxDiscountAmount: v.maxDiscountAmount,
+        minOrderAmount: v.minOrderAmount,
+        eligiblePlanIds: v.eligiblePlanIds,
+        maxUses: v.maxUses,
+        usedCount: v.usedCount,
+        remainingUses: Math.max(0, v.maxUses - v.usedCount),
+        validTo: v.validTo,
+      }));
+  }
+
   async listAllAdmin(): Promise<VoucherRecord[]> {
     if (await isDatabaseReachable()) {
       const rows = await prisma.voucher.findMany({
@@ -304,6 +386,8 @@ export class VoucherService {
         campaignName: v.promotion.name,
         branchId: v.promotion.branchId,
         code: v.code,
+        audience: v.audience as VoucherAudience,
+        description: v.description,
         discountType: v.discountType as DiscountType,
         discountValue: v.discountValue,
         maxDiscountAmount: v.maxDiscountAmount,
@@ -601,6 +685,8 @@ export class VoucherService {
         data: {
           promotionId: promo.id,
           code: input.code,
+          audience: input.audience,
+          description: input.description ?? null,
           discountType: input.discountType,
           discountValue: input.discountValue,
           maxDiscountAmount: input.maxDiscountAmount ?? null,
@@ -622,7 +708,7 @@ export class VoucherService {
         entityType: 'VOUCHER',
         entityId: created.id,
         outcome: AuditOutcome.SUCCESS,
-        afterJson: { code: created.code, maxUses: created.maxUses },
+        afterJson: { code: created.code, audience: created.audience, maxUses: created.maxUses },
       });
 
       return {
@@ -631,6 +717,8 @@ export class VoucherService {
         campaignName: promo.name,
         branchId: promo.branchId,
         code: created.code,
+        audience: created.audience as VoucherAudience,
+        description: created.description,
         discountType: created.discountType as DiscountType,
         discountValue: created.discountValue,
         maxDiscountAmount: created.maxDiscountAmount,
@@ -656,6 +744,8 @@ export class VoucherService {
       campaignName: input.campaignName,
       branchId: input.branchId ?? null,
       code: input.code,
+      audience: input.audience as VoucherAudience,
+      description: input.description ?? null,
       discountType: input.discountType,
       discountValue: input.discountValue,
       maxDiscountAmount: input.maxDiscountAmount ?? null,
@@ -785,6 +875,19 @@ export class VoucherService {
         throw new VoucherError('Tài khoản của bạn chưa có hồ sơ hội viên.', 404, 'MEMBER_NOT_FOUND');
       }
 
+      if (voucher.audience === 'MEMBER_ONLY') {
+        const activeOrPast = await prisma.membership.count({
+          where: { memberId: member.id, status: { in: ['ACTIVE', 'FROZEN', 'EXPIRED'] } },
+        });
+        if (activeOrPast === 0) {
+          throw new VoucherError(
+            'Ưu đãi đặc quyền này chỉ dành riêng cho Hội viên đã có thẻ tập tại FitCore.',
+            403,
+            'MEMBER_EXCLUSIVE_VOUCHER'
+          );
+        }
+      }
+
       const ownedCount = await prisma.memberVoucher.count({
         where: { voucherId: voucher.id, memberId: member.id },
       });
@@ -857,6 +960,13 @@ export class VoucherService {
     }
     if (voucher.usedCount >= voucher.maxUses) {
       throw new VoucherError('Mã ưu đãi đã hết lượt sử dụng trên toàn hệ thống.', 409, 'VOUCHER_EXHAUSTED');
+    }
+    if (voucher.audience === VoucherAudience.MEMBER_ONLY && !OFFLINE_ACTIVE_MEMBERS.has(actor.id)) {
+      throw new VoucherError(
+        'Ưu đãi đặc quyền này chỉ dành riêng cho Hội viên đã có thẻ tập tại FitCore.',
+        403,
+        'MEMBER_EXCLUSIVE_VOUCHER'
+      );
     }
 
     const ownedCount = Array.from(memberVoucherStore.values()).filter(

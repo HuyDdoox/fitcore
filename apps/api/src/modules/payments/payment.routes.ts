@@ -13,10 +13,28 @@ paymentRoutes.post('/webhook/payos', (req, res) => void paymentController.payosW
 
 paymentRoutes.use(authMiddleware);
 
-paymentRoutes.get('/', (req, res) => void paymentController.list(req, res));
-paymentRoutes.get('/:id/status', (req, res) => void paymentController.status(req, res));
+paymentRoutes.get(
+  '/',
+  roleMiddleware(Role.MEMBER, Role.RECEPTIONIST, Role.ACCOUNTANT, Role.BRANCH_MANAGER, Role.SUPER_ADMIN),
+  (req, res) => void paymentController.list(req, res)
+);
+paymentRoutes.get(
+  '/:id/status',
+  roleMiddleware(Role.MEMBER, Role.RECEPTIONIST, Role.ACCOUNTANT, Role.BRANCH_MANAGER, Role.SUPER_ADMIN),
+  (req, res) => void paymentController.status(req, res)
+);
+paymentRoutes.post('/:id/report-qr-scanned', (req, res) => void paymentController.reportQrScanned(req, res));
 paymentRoutes.post('/:id/payos-link', (req, res) => void paymentController.createPayosLink(req, res));
-paymentRoutes.post('/:id/simulate-webhook', (req, res) => void paymentController.simulateWebhook(req, res));
+paymentRoutes.post(
+  '/:id/simulate-webhook',
+  roleMiddleware(Role.RECEPTIONIST, Role.ACCOUNTANT, Role.BRANCH_MANAGER, Role.SUPER_ADMIN),
+  (req, res) => void paymentController.simulateWebhook(req, res)
+);
+paymentRoutes.get(
+  '/:id',
+  roleMiddleware(Role.MEMBER, Role.RECEPTIONIST, Role.ACCOUNTANT, Role.BRANCH_MANAGER, Role.SUPER_ADMIN),
+  (req, res) => void paymentController.detail(req, res)
+);
 
 // Member or counter staff initiates checkout (PENDING_PAYMENT)
 paymentRoutes.post(

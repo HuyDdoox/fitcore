@@ -1,11 +1,13 @@
 import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
 import type { CreatePlanDto, UpdatePlanDto } from './plans.schema.js';
-import type { PlanType } from '@gympilot/shared';
+import { Role, type PlanType } from '@gympilot/shared';
+import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 
 export interface PlanRecord {
   id: string;
   gymId: string;
+  branchId?: string | null;
   name: string;
   type: PlanType;
   price: number;
@@ -159,16 +161,18 @@ export class PlansService {
     }
   }
 
-  async createPlan(data: CreatePlanDto) {
-    if (await isDatabaseReachable()) {
-      const defaultBranch = await prisma.branch.findFirst();
-      if (!defaultBranch) {
-        throw new Error('Chưa có chi nhánh nào trong hệ thống. Vui lòng tạo chi nhánh trước.');
-      }
+  async createPlan(data: CreatePlanDto, actor?: AuthenticatedUser) {
+    const isSuperAdmin = !actor || actor.role === Role.SUPER_ADMIN;
+    const resolvedBranchId: string | null = isSuperAdmin
+      ? data.branchId === undefined
+        ? null
+        : data.branchId
+      : (actor.branchIds[0] ?? null);
 
+    if (await isDatabaseReachable()) {
       const newPlan = await prisma.plan.create({
         data: {
-          branchId: defaultBranch.id,
+          branchId: resolvedBranchId,
           name: data.name.trim(),
           type: data.type,
           price: data.price,
@@ -183,6 +187,7 @@ export class PlansService {
       const newPlan: PlanRecord = {
         id: `plan_${Date.now()}`,
         gymId: 'gym-boutique-01',
+        branchId: resolvedBranchId,
         name: data.name.trim(),
         type: data.type as PlanType,
         price: data.price,
@@ -198,16 +203,21 @@ export class PlansService {
     }
   }
 
-  async updatePlan(id: string, data: UpdatePlanDto) {
+  async updatePlan(id: string, data: UpdatePlanDto, actor?: AuthenticatedUser) {
+    const isSuperAdmin = !actor || actor.role === Role.SUPER_ADMIN;
     if (await isDatabaseReachable()) {
       const plan = await prisma.plan.findUnique({ where: { id } });
       if (!plan) {
         throw new Error('Không tìm thấy gói tập cần cập nhật.');
       }
+      if (!isSuperAdmin && (plan.branchId === null || !actor.branchIds.includes(plan.branchId))) {
+        throw new Error('Quản lý chi nhánh chỉ được chỉnh sửa gói tập nội bộ của chi nhánh mình.');
+      }
 
       const updated = await prisma.plan.update({
         where: { id },
         data: {
+          ...(isSuperAdmin && data.branchId !== undefined ? { branchId: data.branchId } : {}),
           name: data.name ? data.name.trim() : undefined,
           type: data.type,
           price: data.price,
@@ -227,6 +237,7 @@ export class PlansService {
       const current = inMemoryPlansList[index];
       const updated: PlanRecord = {
         ...current,
+        ...(isSuperAdmin && data.branchId !== undefined ? { branchId: data.branchId } : {}),
         name: data.name ? data.name.trim() : current.name,
         type: (data.type as PlanType) || current.type,
         price: data.price !== undefined ? data.price : current.price,

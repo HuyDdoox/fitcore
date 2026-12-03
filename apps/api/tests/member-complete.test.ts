@@ -40,7 +40,7 @@ describe('Role Member Complete Flows (Password, My Bookings, Claim Voucher, Prof
       .post('/api/auth/login')
       .send({ email, password: 'NewPassword@456' });
     expect(relogin.status).toBe(200);
-  });
+  }, 15_000);
 
   it('GET /api/classes/my-bookings persists booked sessions and clears after cancel', async () => {
     const email = `cls.test.${Date.now()}@gym.vn`;

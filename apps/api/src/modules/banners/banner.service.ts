@@ -48,7 +48,7 @@ export const inMemoryBanners: HomeBannerRecord[] = [
     sortOrder: 1,
     tabLabel: 'KHÔNG GIAN HIỆN ĐẠI',
     iconKey: 'layers',
-    badgeText: '0PX SWISS',
+    badgeText: 'SIGNATURE',
     studioTag: 'FITCORE STUDIO',
     headlineWhite: 'NÂNG TẦM SỨC KHỎE',
     headlineOrange: 'KIẾN TẠO PHIÊN BẢN TỐT HƠN',
@@ -97,7 +97,7 @@ export const inMemoryBanners: HomeBannerRecord[] = [
     description:
       'Đội ngũ HLV đạt chứng chỉ quốc tế xây dựng lộ trình cá nhân hóa, đo InBody định kỳ và theo dõi tiến độ từng tuần trên Member Portal.',
     ctaLabel: 'XEM ĐỘI NGŨ HLV',
-    ctaHref: '/member/trainers',
+    ctaHref: '/trainers',
     imageUrl: '/images/banners/03-trainer.jpg',
     dataSource: 'TRAINERS',
     sortMode: 'ADMIN_SETUP',
@@ -130,9 +130,64 @@ export const inMemoryBanners: HomeBannerRecord[] = [
 ];
 
 export class BannerService {
+  private inferTrainerTags(specialty: string | null, extraCategories: string[] = []): string[] {
+    const s = (specialty ?? '').toLowerCase();
+    const tags = new Set<string>();
+    if (
+      s.includes('strength') ||
+      s.includes('tăng cơ') ||
+      s.includes('powerlifting') ||
+      s.includes('hypertrophy') ||
+      s.includes('vóc dáng') ||
+      s.includes('glutes') ||
+      s.includes('thể hình')
+    ) {
+      tags.add('TĂNG CƠ');
+    }
+    if (
+      s.includes('hiit') ||
+      s.includes('fat') ||
+      s.includes('cardio') ||
+      s.includes('cycling') ||
+      s.includes('giảm mỡ') ||
+      s.includes('đốt mỡ') ||
+      s.includes('giảm cân') ||
+      s.includes('siết eo')
+    ) {
+      tags.add('GIẢM MỠ');
+    }
+    if (s.includes('yoga') || s.includes('pilates')) tags.add('YOGA');
+    if (s.includes('boxing') || s.includes('kick') || s.includes('đối kháng')) tags.add('BOXING');
+    if (
+      s.includes('phục hồi') ||
+      s.includes('trị liệu') ||
+      s.includes('chấn thương') ||
+      s.includes('cột sống') ||
+      s.includes('rehab') ||
+      s.includes('mobility')
+    ) {
+      tags.add('PHỤC HỒI');
+    }
+    for (const raw of extraCategories) {
+      const c = raw.trim().toLowerCase();
+      if (!c) continue;
+      if (c.includes('yoga') || c.includes('pilates') || c.includes('mind')) tags.add('YOGA');
+      else if (c.includes('boxing') || c.includes('kick')) tags.add('BOXING');
+      else if (c.includes('hiit') || c.includes('cardio') || c.includes('cycling') || c.includes('giảm')) tags.add('GIẢM MỠ');
+      else if (c.includes('strength') || c.includes('cơ') || c.includes('power')) tags.add('TĂNG CƠ');
+      else if (c.includes('phục hồi') || c.includes('rehab') || c.includes('recovery')) tags.add('PHỤC HỒI');
+      else tags.add(raw.trim().toUpperCase());
+    }
+    if (tags.size === 0) {
+      tags.add('TĂNG CƠ');
+      tags.add('GIẢM MỠ');
+    }
+    return Array.from(tags);
+  }
+
   async getHomePayload() {
     if (await isDatabaseReachable()) {
-      const [banners, branches, plans, trainers, sessions, memberCount, featuredReviews] = await Promise.all([
+      const [banners, branches, plans, trainers, trainerReviews, sessions, memberCount, featuredReviews] = await Promise.all([
         prisma.homeBanner.findMany({
           where: { isActive: true, deletedAt: null },
           orderBy: { sortOrder: 'asc' },
@@ -157,13 +212,25 @@ export class BannerService {
           take: 6,
         }),
         prisma.trainer.findMany({
-          where: { isActive: true, deletedAt: null },
+          where: { isActive: true, deletedAt: null, branch: { status: 'ACTIVE' } },
           include: {
-            user: { select: { fullName: true } },
-            branch: { select: { code: true } },
+            user: { select: { fullName: true, avatarUrl: true } },
+            branch: { select: { code: true, name: true } },
+            classSessions: {
+              where: { status: 'SCHEDULED' },
+              include: { gymClass: { include: { category: { select: { name: true } } } } },
+              take: 10,
+            },
             _count: { select: { classSessions: true } },
           },
-          take: 6,
+          orderBy: { createdAt: 'asc' },
+          take: 20,
+        }),
+        prisma.review.findMany({
+          where: { type: 'TRAINER', status: 'PUBLISHED', trainerId: { not: null } },
+          include: { member: { include: { user: { select: { fullName: true } } } } },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
         }),
         prisma.classSession.findMany({
           where: { status: 'SCHEDULED' },
@@ -177,6 +244,22 @@ export class BannerService {
         prisma.member.count({ where: { deletedAt: null } }),
         reviewService.listFeaturedForHome(),
       ]);
+
+      const reviewsByTrainer = new Map<
+        string,
+        Array<{ memberName: string; rating: number; title: string; content: string }>
+      >();
+      for (const r of trainerReviews) {
+        if (!r.trainerId) continue;
+        const arr = reviewsByTrainer.get(r.trainerId) ?? [];
+        arr.push({
+          memberName: r.member.user.fullName,
+          rating: r.rating,
+          title: r.title,
+          content: r.content,
+        });
+        reviewsByTrainer.set(r.trainerId, arr);
+      }
 
       return {
         banners: banners.length > 0 ? banners : inMemoryBanners,
@@ -192,13 +275,41 @@ export class BannerService {
             totalSessions: p.totalSessions,
             subscriberCount: p._count.memberships,
           })),
-          trainers: trainers.map((t) => ({
-            id: t.id,
-            name: t.user.fullName,
-            specialty: t.specialty ?? 'Personal Trainer',
-            branchCode: t.branch.code,
-            sessionCount: t._count.classSessions,
-          })),
+          trainers: trainers.map((t) => {
+            const revs = reviewsByTrainer.get(t.id) ?? [];
+            const avgRating =
+              revs.length > 0
+                ? Number((revs.reduce((sum, x) => sum + x.rating, 0) / revs.length).toFixed(1))
+                : null;
+            const classesTaught = Array.from(
+              new Set(t.classSessions.map((cs) => cs.gymClass.name))
+            );
+            const classCategories = Array.from(
+              new Set(
+                t.classSessions
+                  .map((cs) => cs.gymClass.category?.name ?? '')
+                  .filter((c): c is string => c.length > 0)
+              )
+            );
+            return {
+              id: t.id,
+              name: t.user.fullName,
+              avatarUrl: t.user.avatarUrl ?? null,
+              specialty: t.specialty ?? 'Personal Trainer',
+              bio: t.bio ?? '',
+              tags: this.inferTrainerTags(t.specialty, classCategories),
+              classesTaught,
+              price: t.pricePerSession ?? 450000,
+              branchCode: t.branch.code,
+              branchName: t.branch.name,
+              workStartHour: t.workStartHour,
+              workEndHour: t.workEndHour,
+              sessionCount: t._count.classSessions,
+              rating: avgRating,
+              reviewCount: revs.length,
+              latestReview: revs[0] ?? null,
+            };
+          }),
           sessions: sessions.map((s) => ({
             id: s.id,
             name: s.gymClass.name,
@@ -219,9 +330,11 @@ export class BannerService {
       };
     }
 
+    const featured = await reviewService.listFeaturedForHome();
+    const t1Review = featured.find((r) => r.type === 'TRAINER' && r.trainerId === 't1') ?? null;
     return {
       banners: inMemoryBanners.filter((b) => b.isActive && !b.deletedAt).sort((a, b) => a.sortOrder - b.sortOrder),
-      featuredReviews: await reviewService.listFeaturedForHome(),
+      featuredReviews: featured,
       liveData: {
         branches: [
           { id: 'branch_q1', code: 'Q1-MAIN', name: 'Gym Signature — Quận 1', address: '128 Nguyễn Huệ, Q1', openTime: '05:30', closeTime: '22:30' },
@@ -230,7 +343,64 @@ export class BannerService {
           { id: 'p1', name: 'Signature Monthly', type: 'MONTHLY', price: 1490000, durationDays: 30, totalSessions: null, subscriberCount: 1 },
         ],
         trainers: [
-          { id: 't1', name: 'Võ Đức Anh', specialty: 'Strength & HIIT', branchCode: 'Q1-MAIN', sessionCount: 3 },
+          {
+            id: 't1',
+            name: 'Võ Đức Anh',
+            avatarUrl: null,
+            specialty: 'Strength & Hypertrophy • 8 năm KN',
+            bio: 'Chuyên gia phát triển cơ bắp và tối ưu sức mạnh nền tảng.',
+            tags: ['TĂNG CƠ', 'THỂ HÌNH'],
+            classesTaught: ['Boxing Core', 'Strength Foundation'],
+            branchCode: 'Q1-MAIN',
+            branchName: 'Gym Signature — Quận 1',
+            workStartHour: 5,
+            workEndHour: 22,
+            sessionCount: 3,
+            rating: t1Review ? t1Review.rating : 5.0,
+            reviewCount: t1Review ? 1 : 0,
+            latestReview: t1Review
+              ? {
+                  memberName: t1Review.memberName,
+                  rating: t1Review.rating,
+                  title: t1Review.title,
+                  content: t1Review.content,
+                }
+              : null,
+          },
+          {
+            id: 't2',
+            name: 'Nguyễn Lan Anh',
+            avatarUrl: null,
+            specialty: 'Fat Loss & Conditioning • 6 năm KN',
+            bio: 'Đồng hành thiết kế lộ trình giảm mỡ bền vững và cải thiện thể lực.',
+            tags: ['GIẢM MỠ', 'CARDIO'],
+            classesTaught: ['HIIT Blast'],
+            branchCode: 'Q1-MAIN',
+            branchName: 'Gym Signature — Quận 1',
+            workStartHour: 6,
+            workEndHour: 21,
+            sessionCount: 2,
+            rating: 4.9,
+            reviewCount: 0,
+            latestReview: null,
+          },
+          {
+            id: 't3',
+            name: 'Lê Đức Thịnh',
+            avatarUrl: null,
+            specialty: 'Boxing & Functional • 7 năm KN',
+            bio: 'Huấn luyện Boxing đối kháng, phản xạ và phục hồi vận động.',
+            tags: ['BOXING', 'PHỤC HỒI'],
+            classesTaught: ['Boxing Core', 'Yoga Flow'],
+            branchCode: 'Q1-MAIN',
+            branchName: 'Gym Signature — Quận 1',
+            workStartHour: 6,
+            workEndHour: 22,
+            sessionCount: 2,
+            rating: 4.8,
+            reviewCount: 0,
+            latestReview: null,
+          },
         ],
         sessions: [],
       },

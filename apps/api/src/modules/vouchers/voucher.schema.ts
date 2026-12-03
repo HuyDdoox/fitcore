@@ -20,6 +20,8 @@ export const CreateVoucherSchema = z.object({
     .max(30)
     .regex(/^[A-Z0-9_-]+$/, 'Mã voucher chỉ gồm chữ in hoa, số, gạch ngang hoặc gạch dưới.'),
   campaignName: z.string().trim().min(2, 'Tên chương trình phải có ít nhất 2 ký tự.'),
+  audience: z.enum(['PUBLIC', 'MEMBER_ONLY']).default('PUBLIC'),
+  description: z.string().trim().max(300).optional().nullable(),
   discountType: z.enum([DiscountType.PERCENT, DiscountType.FIXED]),
   discountValue: z.number().int().positive('Giá trị giảm phải lớn hơn 0.'),
   maxDiscountAmount: z.number().int().positive().nullable().optional(),

@@ -113,6 +113,24 @@ export class NotificationService {
     item.isRead = true;
     return item;
   }
+
+  async markAllRead(userId: string): Promise<{ updatedCount: number }> {
+    if (await isDatabaseReachable()) {
+      const result = await prisma.notification.updateMany({
+        where: { userId, isRead: false },
+        data: { isRead: true },
+      });
+      return { updatedCount: result.count };
+    }
+    let updatedCount = 0;
+    for (const n of notificationStore) {
+      if (n.userId === userId && !n.isRead) {
+        n.isRead = true;
+        updatedCount += 1;
+      }
+    }
+    return { updatedCount };
+  }
 }
 
 export const notificationService = new NotificationService();
@@ -122,6 +140,11 @@ notificationRoutes.use(authMiddleware);
 
 notificationRoutes.get('/', async (req: Request, res: Response) => {
   const data = await notificationService.listForUser(req.user!.id);
+  res.status(200).json({ success: true, data });
+});
+
+notificationRoutes.patch('/read-all', async (req: Request, res: Response) => {
+  const data = await notificationService.markAllRead(req.user!.id);
   res.status(200).json({ success: true, data });
 });
 

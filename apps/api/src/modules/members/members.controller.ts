@@ -4,12 +4,14 @@ import { membersService } from './members.service.js';
 export class MembersController {
   async getMembers(req: Request, res: Response): Promise<void> {
     try {
-      const { page, limit, search, status } = req.query;
+      const { page, limit, search, status, branchId } = req.query;
       const data = await membersService.getMembers({
         page: page ? Number(page) : undefined,
         limit: limit ? Number(limit) : undefined,
         search: search ? String(search) : undefined,
         status: status ? String(status) : undefined,
+        branchId: branchId ? String(branchId) : undefined,
+        actor: req.user,
       });
 
       res.status(200).json({
@@ -77,6 +79,8 @@ export class MembersController {
         dateOfBirth,
         notes,
         planId,
+        branchId: req.body.branchId,
+        actor: req.user,
       });
 
       res.status(201).json({

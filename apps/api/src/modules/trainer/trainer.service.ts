@@ -1,13 +1,24 @@
-import { AuditOutcome, BookingStatus, NotificationType, Role } from '@gympilot/shared';
+import {
+  AuditOutcome,
+  BookingStatus,
+  MembershipStatus,
+  NotificationType,
+  PlanType,
+  Role,
+  SubscriptionEventType,
+} from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { inMemoryUsers, isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
 import { bookingStore, classSessionStore } from '../classes/class.service.js';
 import { notificationService } from '../notifications/notification.routes.js';
 import { integrationsService } from '../integrations/integrations.service.js';
+import { membershipStore, PLAN_CATALOG } from '../payments/payment.service.js';
 import { progressStore, ptBookingStore, TRAINERS } from '../member-portal/portal.routes.js';
+import { offlineTrainerScheduleStore, workoutPlanStore } from './trainer.store.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 import type {
+  CreateWorkoutPlanInput,
   LogClientProgressInput,
   UpdatePtBookingStatusInput,
   UpdateTrainerProfileInput,
@@ -25,7 +36,16 @@ export class TrainerError extends Error {
 
 const inMemoryTrainerOverrides = new Map<
   string,
-  { fullName: string; phone: string | null; specialty: string | null; bio: string | null }
+  {
+    fullName: string;
+    phone: string | null;
+    specialty: string | null;
+    bio: string | null;
+    avatarUrl?: string | null;
+    workStartHour?: number;
+    workEndHour?: number;
+    offDays?: number[];
+  }
 >();
 
 function findOfflineTrainerByUser(userId: string) {
@@ -398,13 +418,51 @@ export class TrainerService {
             : `HLV: ${input.note}`
           : booking.note;
 
-      const updated = await prisma.ptBooking.update({
-        where: { id: booking.id },
-        data: {
-          status: input.status,
-          note: nextNote,
-          cancelledAt: input.status === 'CANCELLED' ? new Date() : null,
-        },
+      const { updated, ptSessionsLeft } = await prisma.$transaction(async (tx) => {
+        let remainingPtSessions: number | null = null;
+        if (input.status === 'COMPLETED') {
+          const activePtPack = await tx.membership.findFirst({
+            where: {
+              memberId: booking.memberId,
+              status: 'ACTIVE',
+              sessionsLeft: { gt: 0 },
+              plan: { type: 'PT_PACK' },
+            },
+            orderBy: { createdAt: 'asc' },
+          });
+          if (activePtPack) {
+            const nextLeft = Math.max(0, (activePtPack.sessionsLeft ?? 1) - 1);
+            remainingPtSessions = nextLeft;
+            await tx.membership.update({
+              where: { id: activePtPack.id },
+              data: {
+                sessionsLeft: nextLeft,
+                ...(nextLeft === 0
+                  ? {
+                      status: 'EXPIRED',
+                      events: {
+                        create: {
+                          type: 'EXPIRED',
+                          reason: 'Đã sử dụng hết số buổi Gói PT 1:1',
+                          actorId: actor.id,
+                        },
+                      },
+                    }
+                  : {}),
+              },
+            });
+          }
+        }
+
+        const updatedBooking = await tx.ptBooking.update({
+          where: { id: booking.id },
+          data: {
+            status: input.status,
+            note: nextNote,
+            cancelledAt: input.status === 'CANCELLED' ? new Date() : null,
+          },
+        });
+        return { updated: updatedBooking, ptSessionsLeft: remainingPtSessions };
       });
 
       await auditService.log({
@@ -416,7 +474,11 @@ export class TrainerService {
         entityId: updated.id,
         outcome: AuditOutcome.SUCCESS,
         beforeJson: { status: booking.status },
-        afterJson: { status: updated.status, note: input.note ?? null },
+        afterJson: {
+          status: updated.status,
+          note: input.note ?? null,
+          ptSessionsLeft,
+        },
       });
 
       const formattedTime = booking.scheduledAt.toLocaleString('vi-VN');
@@ -478,6 +540,27 @@ export class TrainerService {
     }
     if (input.status === 'CANCELLED') {
       rec.cancelledAt = new Date();
+    }
+    if (input.status === 'COMPLETED') {
+      for (const m of membershipStore.values()) {
+        if (
+          m.memberId === rec.memberId &&
+          m.status === MembershipStatus.ACTIVE &&
+          PLAN_CATALOG.get(m.planId)?.type === PlanType.PT_PACK &&
+          (m.sessionsLeft ?? 0) > 0
+        ) {
+          m.sessionsLeft = Math.max(0, (m.sessionsLeft ?? 1) - 1);
+          if (m.sessionsLeft === 0) {
+            m.status = MembershipStatus.EXPIRED;
+            m.events.push({
+              type: SubscriptionEventType.EXPIRED,
+              reason: 'Đã sử dụng hết số buổi Gói PT 1:1',
+              at: new Date(),
+            });
+          }
+          break;
+        }
+      }
     }
 
     notificationService.createWithDedupe({
@@ -579,9 +662,10 @@ export class TrainerService {
 
       const clients = Array.from(clientMap.values());
       const userIds = clients.map((c) => c.userId);
-      const metricLogs =
+      const memberIds = clients.map((c) => c.memberId);
+      const [metricLogs, workoutRows] = await Promise.all([
         userIds.length > 0
-          ? await prisma.auditLog.findMany({
+          ? prisma.auditLog.findMany({
               where: {
                 entityType: 'BODY_METRIC',
                 action: 'BODY_METRIC_LOGGED',
@@ -590,7 +674,15 @@ export class TrainerService {
               orderBy: { createdAt: 'desc' },
               take: 100,
             })
-          : [];
+          : Promise.resolve([]),
+        memberIds.length > 0
+          ? prisma.workoutPlan.findMany({
+              where: { memberId: { in: memberIds }, trainerId: trainer.id },
+              orderBy: { createdAt: 'desc' },
+              take: 100,
+            })
+          : Promise.resolve([]),
+      ]);
 
       return clients.map((c) => {
         const metrics = metricLogs
@@ -608,7 +700,19 @@ export class TrainerService {
               note: typeof payload.note === 'string' ? payload.note : '',
             };
           });
-        return { ...c, recentMetrics: metrics };
+        const workoutPlans = workoutRows
+          .filter((w) => w.memberId === c.memberId)
+          .slice(0, 5)
+          .map((w) => ({
+            id: w.id,
+            title: w.title,
+            goal: w.goal,
+            schedule: w.schedule,
+            exercises: w.exercises,
+            notes: w.notes,
+            createdAt: w.createdAt,
+          }));
+        return { ...c, recentMetrics: metrics, workoutPlans };
       });
     }
 
@@ -643,6 +747,9 @@ export class TrainerService {
         completedPtCount: pts.filter((p) => p.status === 'COMPLETED').length,
         lastSessionAt: pts[0]?.scheduledAt ?? null,
         recentMetrics: progressStore.filter((m) => m.memberId === mid).slice(0, 5),
+        workoutPlans: workoutPlanStore
+          .filter((w) => w.memberId === mid && (w.trainerId === actor.id || w.trainerId === offlineTr?.id))
+          .slice(0, 5),
       };
     });
   }
@@ -652,7 +759,6 @@ export class TrainerService {
     input: LogClientProgressInput,
     actor: AuthenticatedUser
   ) {
-    const bmi = Number((input.weightKg / (1.76 * 1.76)).toFixed(1));
     const dateStr = new Date().toLocaleDateString('vi-VN');
     const note = input.note ? `[HLV ${actor.fullName}] ${input.note}` : `Đo bởi HLV ${actor.fullName}`;
 
@@ -664,6 +770,8 @@ export class TrainerService {
       if (!member) {
         throw new TrainerError('Không tìm thấy hồ sơ hội viên.', 404, 'MEMBER_NOT_FOUND');
       }
+      const heightM = (member.heightCm ?? 170) / 100;
+      const bmi = Number((input.weightKg / (heightM * heightM)).toFixed(1));
 
       if (actor.role === Role.TRAINER) {
         const trainer = await this.resolveTrainerDb(actor);
@@ -735,6 +843,7 @@ export class TrainerService {
       }
     }
 
+    const offlineBmi = Number((input.weightKg / (1.7 * 1.7)).toFixed(1));
     const rec = {
       id: `inb_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
       memberId: memberOrUserId,
@@ -742,10 +851,118 @@ export class TrainerService {
       weightKg: input.weightKg,
       bodyFatPct: input.bodyFatPct,
       muscleMassKg: input.muscleMassKg,
-      bmi,
+      bmi: offlineBmi,
       note,
     };
     progressStore.unshift(rec);
+    return rec;
+  }
+
+  async createWorkoutPlan(
+    memberOrUserId: string,
+    input: CreateWorkoutPlanInput,
+    actor: AuthenticatedUser
+  ) {
+    if (await isDatabaseReachable()) {
+      const trainer = await this.resolveTrainerDb(actor);
+      if (!trainer) {
+        throw new TrainerError('Không tìm thấy hồ sơ HLV.', 404, 'TRAINER_PROFILE_NOT_FOUND');
+      }
+      const member = await prisma.member.findFirst({
+        where: { OR: [{ id: memberOrUserId }, { userId: memberOrUserId }] },
+        include: { user: { select: { id: true, fullName: true } } },
+      });
+      if (!member) {
+        throw new TrainerError('Không tìm thấy hồ sơ hội viên.', 404, 'MEMBER_NOT_FOUND');
+      }
+      if (actor.role === Role.TRAINER) {
+        const [ptCount, classCount] = await Promise.all([
+          prisma.ptBooking.count({ where: { trainerId: trainer.id, memberId: member.id } }),
+          prisma.booking.count({
+            where: { memberId: member.id, classSession: { trainerId: trainer.id } },
+          }),
+        ]);
+        if (ptCount === 0 && classCount === 0) {
+          throw new TrainerError(
+            'HLV chỉ được giao giáo án cho học viên do mình phụ trách.',
+            403,
+            'FORBIDDEN_CLIENT_SCOPE'
+          );
+        }
+      }
+
+      const created = await prisma.workoutPlan.create({
+        data: {
+          memberId: member.id,
+          trainerId: trainer.id,
+          title: input.title,
+          goal: input.goal?.trim() || null,
+          schedule: input.schedule,
+          exercises: input.exercises,
+          notes: input.notes?.trim() || null,
+        },
+      });
+
+      notificationService.createWithDedupe({
+        userId: member.userId,
+        type: NotificationType.BOOKING_CONFIRMATION,
+        title: `HLV ${trainer.user.fullName} vừa giao giáo án mới`,
+        content: `Giáo án "${created.title}" (${created.schedule}) đã có trong mục Tiến độ tập của bạn.`,
+        dedupeKey: `workout_${created.id}`,
+      });
+
+      return {
+        id: created.id,
+        memberId: created.memberId,
+        trainerId: created.trainerId,
+        trainerName: trainer.user.fullName,
+        title: created.title,
+        goal: created.goal,
+        schedule: created.schedule,
+        exercises: created.exercises,
+        notes: created.notes,
+        createdAt: created.createdAt,
+      };
+    }
+
+    const offlineTr = findOfflineTrainerByUser(actor.id);
+    if (actor.role === Role.TRAINER) {
+      const hasPt = Array.from(ptBookingStore.values()).some(
+        (p) => p.memberId === memberOrUserId && (p.trainerId === offlineTr?.id || p.trainerId === actor.id)
+      );
+      const hasClass = Array.from(bookingStore.values()).some((b) => {
+        const s = classSessionStore.get(b.sessionId);
+        return b.memberId === memberOrUserId && s?.trainerId === actor.id;
+      });
+      if (!hasPt && !hasClass) {
+        throw new TrainerError(
+          'HLV chỉ được giao giáo án cho học viên do mình phụ trách.',
+          403,
+          'FORBIDDEN_CLIENT_SCOPE'
+        );
+      }
+    }
+
+    const rec = {
+      id: `wp_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      memberId: memberOrUserId,
+      trainerId: offlineTr?.id ?? actor.id,
+      trainerName: actor.fullName,
+      title: input.title,
+      goal: input.goal?.trim() || null,
+      schedule: input.schedule,
+      exercises: input.exercises,
+      notes: input.notes?.trim() || null,
+      createdAt: new Date(),
+    };
+    workoutPlanStore.unshift(rec);
+    notificationService.createWithDedupe({
+      userId: memberOrUserId,
+      type: NotificationType.BOOKING_CONFIRMATION,
+      title: `HLV ${actor.fullName} vừa giao giáo án mới`,
+      content: `Giáo án "${rec.title}" (${rec.schedule}) đã có trong mục Tiến độ tập của bạn.`,
+      dedupeKey: `workout_${rec.id}`,
+    });
     return rec;
   }
 
@@ -776,12 +993,16 @@ export class TrainerService {
           fullName: trainer.user.fullName,
           email: trainer.user.email,
           phone: trainer.user.phone,
+          avatarUrl: trainer.user.avatarUrl ?? null,
           role: trainer.user.role,
         },
         trainer: {
           id: trainer.id,
           specialty: trainer.specialty,
           bio: trainer.bio,
+          workStartHour: trainer.workStartHour,
+          workEndHour: trainer.workEndHour,
+          offDays: trainer.offDays,
           isActive: trainer.isActive,
           branch: { id: trainer.branch.id, code: trainer.branch.code, name: trainer.branch.name },
         },
@@ -808,12 +1029,16 @@ export class TrainerService {
         fullName: saved?.fullName ?? actor.fullName,
         email: actor.email,
         phone: saved?.phone ?? '0901000005',
+        avatarUrl: saved?.avatarUrl ?? null,
         role: actor.role,
       },
       trainer: {
         id: offlineTr?.id ?? actor.id,
         specialty: saved?.specialty ?? offlineTr?.spec ?? 'Strength & Conditioning',
         bio: saved?.bio ?? offlineTr?.bio ?? '',
+        workStartHour: saved?.workStartHour ?? 5,
+        workEndHour: saved?.workEndHour ?? 22,
+        offDays: saved?.offDays ?? [],
         isActive: true,
         branch: { id: 'branch_q1', code: 'Q1-MAIN', name: 'Gym Signature — Quận 1' },
       },
@@ -829,6 +1054,18 @@ export class TrainerService {
     const phoneClean = input.phone && input.phone.trim() !== '' ? input.phone.trim() : null;
     const specClean = input.specialty && input.specialty.trim() !== '' ? input.specialty.trim() : null;
     const bioClean = input.bio && input.bio.trim() !== '' ? input.bio.trim() : null;
+    const avatarUpdate =
+      input.avatarUrl !== undefined
+        ? input.avatarUrl && input.avatarUrl.trim() !== ''
+          ? input.avatarUrl.trim()
+          : null
+        : undefined;
+
+    const nextStart = input.workStartHour;
+    const nextEnd = input.workEndHour;
+    if (nextStart !== undefined && nextEnd !== undefined && nextEnd <= nextStart) {
+      throw new TrainerError('Giờ kết thúc ca làm phải lớn hơn giờ bắt đầu.', 400, 'INVALID_WORK_HOURS');
+    }
 
     if (await isDatabaseReachable()) {
       const trainer = await this.resolveTrainerDb(actor);
@@ -839,12 +1076,22 @@ export class TrainerService {
       const [updatedUser, updatedTrainer] = await prisma.$transaction([
         prisma.user.update({
           where: { id: actor.id },
-          data: { fullName: input.fullName, phone: phoneClean },
-          select: { id: true, fullName: true, email: true, phone: true, role: true },
+          data: {
+            fullName: input.fullName,
+            phone: phoneClean,
+            ...(avatarUpdate !== undefined ? { avatarUrl: avatarUpdate } : {}),
+          },
+          select: { id: true, fullName: true, email: true, phone: true, avatarUrl: true, role: true },
         }),
         prisma.trainer.update({
           where: { id: trainer.id },
-          data: { specialty: specClean, bio: bioClean },
+          data: {
+            specialty: specClean,
+            bio: bioClean,
+            ...(nextStart !== undefined ? { workStartHour: nextStart } : {}),
+            ...(nextEnd !== undefined ? { workEndHour: nextEnd } : {}),
+            ...(input.offDays !== undefined ? { offDays: input.offDays } : {}),
+          },
           include: { branch: { select: { id: true, code: true, name: true } } },
         }),
       ]);
@@ -866,18 +1113,36 @@ export class TrainerService {
           id: updatedTrainer.id,
           specialty: updatedTrainer.specialty,
           bio: updatedTrainer.bio,
+          workStartHour: updatedTrainer.workStartHour,
+          workEndHour: updatedTrainer.workEndHour,
+          offDays: updatedTrainer.offDays,
           isActive: updatedTrainer.isActive,
           branch: updatedTrainer.branch,
         },
       };
     }
 
+    const prevOverride = inMemoryTrainerOverrides.get(actor.id);
+    const nextAvatar = avatarUpdate !== undefined ? avatarUpdate : (prevOverride?.avatarUrl ?? null);
+    const resolvedStart = nextStart ?? prevOverride?.workStartHour ?? 5;
+    const resolvedEnd = nextEnd ?? prevOverride?.workEndHour ?? 22;
+    const resolvedOff = input.offDays ?? prevOverride?.offDays ?? [];
     inMemoryTrainerOverrides.set(actor.id, {
       fullName: input.fullName,
       phone: phoneClean,
       specialty: specClean,
       bio: bioClean,
+      avatarUrl: nextAvatar,
+      workStartHour: resolvedStart,
+      workEndHour: resolvedEnd,
+      offDays: resolvedOff,
     });
+    if (nextStart !== undefined || nextEnd !== undefined || input.offDays !== undefined) {
+      const trId = findOfflineTrainerByUser(actor.id)?.id ?? actor.id;
+      const sched = { workStartHour: resolvedStart, workEndHour: resolvedEnd, offDays: resolvedOff };
+      offlineTrainerScheduleStore.set(actor.id, sched);
+      offlineTrainerScheduleStore.set(trId, sched);
+    }
 
     return {
       user: {
@@ -885,12 +1150,16 @@ export class TrainerService {
         fullName: input.fullName,
         email: actor.email,
         phone: phoneClean,
+        avatarUrl: nextAvatar,
         role: actor.role,
       },
       trainer: {
         id: findOfflineTrainerByUser(actor.id)?.id ?? actor.id,
         specialty: specClean,
         bio: bioClean,
+        workStartHour: resolvedStart,
+        workEndHour: resolvedEnd,
+        offDays: resolvedOff,
         isActive: true,
         branch: { id: 'branch_q1', code: 'Q1-MAIN', name: 'Gym Signature — Quận 1' },
       },

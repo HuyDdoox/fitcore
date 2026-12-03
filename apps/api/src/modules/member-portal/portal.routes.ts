@@ -1,10 +1,16 @@
 import { z } from 'zod';
 import { Router, type Request, type Response } from 'express';
-import { AuditOutcome, Role } from '@gympilot/shared';
+import { AuditOutcome, MembershipStatus, NotificationType, PlanType, Role } from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
 import { authMiddleware } from '../../middlewares/auth.middleware.js';
+import { generateDynamicQrToken } from '../../utils/qr-token.js';
+import { membershipStore, PLAN_CATALOG } from '../payments/payment.service.js';
+import { classSessionStore } from '../classes/class.service.js';
+import { notificationService } from '../notifications/notification.routes.js';
+import { inMemoryReviews } from '../reviews/review.service.js';
+import { offlineTrainerScheduleStore, workoutPlanStore } from '../trainer/trainer.store.js';
 
 const BodyMetricSchema = z.object({
   weightKg: z.number().positive(),
@@ -24,7 +30,9 @@ const UpdateProfileSchema = z.object({
     .nullable(),
   gender: z.enum(['MALE', 'FEMALE', 'OTHER', '']).optional().nullable(),
   dateOfBirth: z.string().trim().optional().nullable(),
+  heightCm: z.coerce.number().min(100, 'Chiều cao tối thiểu 100cm.').max(250, 'Chiều cao tối đa 250cm.').optional().nullable(),
   notes: z.string().trim().max(300, 'Ghi chú sức khỏe tối đa 300 ký tự.').optional().nullable(),
+  avatarUrl: z.string().trim().max(500, 'URL ảnh đại diện tối đa 500 ký tự.').optional().nullable(),
 });
 
 const CreatePtBookingSchema = z.object({
@@ -65,13 +73,13 @@ export const TRAINERS = [
   {
     id: 't1',
     userId: 'usr_trn_q1',
-    name: 'TRẦN MINH KHÔI',
+    name: 'VÕ ĐỨC ANH',
     branchId: 'branch_q1',
     branchName: 'Gym Signature — Quận 1',
     spec: 'Strength & Hypertrophy • 8 năm KN',
     bio: 'Chuyên gia phát triển cơ bắp và tối ưu sức mạnh nền tảng.',
-    tags: ['TĂNG CƠ', 'THỂ HÌNH'],
-    price: 450000,
+    tags: ['TĂNG CƠ', 'PHỤC HỒI'],
+    price: 550000,
     rating: 4.9,
     reviewCount: 12,
     nextSlot: 'Hôm nay 17:00',
@@ -84,8 +92,8 @@ export const TRAINERS = [
     branchName: 'Gym Signature — Quận 1',
     spec: 'Fat Loss & Conditioning • 6 năm KN',
     bio: 'Đồng hành thiết kế lộ trình giảm mỡ bền vững và cải thiện thể lực.',
-    tags: ['GIẢM MỠ', 'CARDIO'],
-    price: 450000,
+    tags: ['GIẢM MỠ', 'YOGA'],
+    price: 500000,
     rating: 4.9,
     reviewCount: 9,
     nextSlot: 'Hôm nay 18:30',
@@ -99,7 +107,7 @@ export const TRAINERS = [
     spec: 'Boxing & Functional • 7 năm KN',
     bio: 'Huấn luyện Boxing đối kháng, phản xạ và phục hồi vận động.',
     tags: ['BOXING', 'PHỤC HỒI'],
-    price: 450000,
+    price: 500000,
     rating: 4.8,
     reviewCount: 7,
     nextSlot: 'Ngày mai 09:00',
@@ -120,64 +128,155 @@ const inMemoryProfileStore = new Map<
     phone: string | null;
     gender: string | null;
     dateOfBirth: string | null;
+    heightCm?: number | null;
     notes: string | null;
+    avatarUrl?: string | null;
   }
 >();
 
 function inferTags(specialty: string | null): string[] {
   const s = (specialty ?? '').toLowerCase();
   const tags: string[] = [];
-  if (s.includes('strength') || s.includes('cơ') || s.includes('hypertrophy')) tags.push('TĂNG CƠ');
-  if (s.includes('hiit') || s.includes('fat') || s.includes('cardio')) tags.push('GIẢM MỠ');
-  if (s.includes('boxing')) tags.push('BOXING');
-  if (s.includes('yoga') || s.includes('phục hồi')) tags.push('PHỤC HỒI');
+  if (
+    s.includes('strength') ||
+    s.includes('tăng cơ') ||
+    s.includes('powerlifting') ||
+    s.includes('hypertrophy') ||
+    s.includes('vóc dáng') ||
+    s.includes('glutes') ||
+    s.includes('thể hình')
+  ) {
+    tags.push('TĂNG CƠ');
+  }
+  if (
+    s.includes('hiit') ||
+    s.includes('fat') ||
+    s.includes('cardio') ||
+    s.includes('cycling') ||
+    s.includes('giảm mỡ') ||
+    s.includes('đốt mỡ') ||
+    s.includes('giảm cân') ||
+    s.includes('siết eo')
+  ) {
+    tags.push('GIẢM MỠ');
+  }
+  if (s.includes('yoga') || s.includes('pilates')) {
+    tags.push('YOGA');
+  }
+  if (s.includes('boxing') || s.includes('kickboxing') || s.includes('đối kháng')) {
+    tags.push('BOXING');
+  }
+  if (
+    s.includes('phục hồi') ||
+    s.includes('trị liệu') ||
+    s.includes('chấn thương') ||
+    s.includes('cột sống') ||
+    s.includes('rehab') ||
+    s.includes('mobility')
+  ) {
+    tags.push('PHỤC HỒI');
+  }
   return tags.length > 0 ? tags : ['TĂNG CƠ', 'GIẢM MỠ'];
+}
+
+function normalizeCategoryTag(categoryName: string | null | undefined): string | null {
+  const c = (categoryName ?? '').trim().toLowerCase();
+  if (!c) return null;
+  if (c.includes('yoga') || c.includes('pilates') || c.includes('mind')) return 'YOGA';
+  if (c.includes('boxing') || c.includes('kick')) return 'BOXING';
+  if (c.includes('hiit') || c.includes('cardio') || c.includes('cycling') || c.includes('giảm')) return 'GIẢM MỠ';
+  if (c.includes('strength') || c.includes('cơ') || c.includes('power')) return 'TĂNG CƠ';
+  if (c.includes('phục hồi') || c.includes('rehab') || c.includes('recovery')) return 'PHỤC HỒI';
+  return categoryName!.trim().toUpperCase();
 }
 
 export const portalRoutes: Router = Router();
 
 portalRoutes.get('/trainers', async (req: Request, res: Response) => {
-  const tag = typeof req.query.tag === 'string' ? req.query.tag : null;
+  const tag = typeof req.query.tag === 'string' ? req.query.tag.trim() : null;
+  const branchIdFilter =
+    typeof req.query.branchId === 'string' && req.query.branchId.trim() !== 'ALL'
+      ? req.query.branchId.trim()
+      : null;
 
   if (await isDatabaseReachable()) {
-    const [rows, ratingGroups] = await Promise.all([
+    const [rows, publishedReviews] = await Promise.all([
       prisma.trainer.findMany({
-        where: { isActive: true, deletedAt: null, branch: { status: 'ACTIVE' } },
-        include: { user: true, branch: true },
+        where: {
+          isActive: true,
+          deletedAt: null,
+          branch: { status: 'ACTIVE' },
+          ...(branchIdFilter ? { branchId: branchIdFilter } : {}),
+        },
+        include: {
+          user: true,
+          branch: true,
+          classSessions: {
+            where: { status: 'SCHEDULED' },
+            include: { gymClass: { include: { category: { select: { name: true } } } } },
+            take: 15,
+          },
+        },
         orderBy: { createdAt: 'asc' },
       }),
-      prisma.review.groupBy({
-        by: ['trainerId'],
+      prisma.review.findMany({
         where: { type: 'TRAINER', status: 'PUBLISHED', trainerId: { not: null } },
-        _avg: { rating: true },
-        _count: { rating: true },
+        include: { member: { include: { user: { select: { fullName: true } } } } },
+        orderBy: { createdAt: 'desc' },
+        take: 150,
       }),
     ]);
 
-    const ratingMap = new Map<string, { avg: number; count: number }>();
-    for (const g of ratingGroups) {
-      if (g.trainerId && g._avg.rating !== null) {
-        ratingMap.set(g.trainerId, {
-          avg: Number(g._avg.rating.toFixed(1)),
-          count: g._count.rating,
-        });
-      }
+    const reviewsByTrainer = new Map<
+      string,
+      Array<{ memberName: string; rating: number; title: string; content: string }>
+    >();
+    for (const r of publishedReviews) {
+      if (!r.trainerId) continue;
+      const list = reviewsByTrainer.get(r.trainerId) ?? [];
+      list.push({
+        memberName: r.member.user.fullName,
+        rating: r.rating,
+        title: r.title,
+        content: r.content,
+      });
+      reviewsByTrainer.set(r.trainerId, list);
     }
 
     const mapped = rows.map((t) => {
-      const stats = ratingMap.get(t.id);
+      const revs = reviewsByTrainer.get(t.id) ?? [];
+      const avgRating =
+        revs.length > 0
+          ? Number((revs.reduce((sum, x) => sum + x.rating, 0) / revs.length).toFixed(1))
+          : null;
+      const classesTaught = Array.from(new Set(t.classSessions.map((cs) => cs.gymClass.name)));
+      const mergedTags = Array.from(
+        new Set([
+          ...inferTags(t.specialty),
+          ...t.classSessions
+            .map((cs) => normalizeCategoryTag(cs.gymClass.category?.name))
+            .filter((c): c is string => Boolean(c)),
+        ])
+      );
       return {
         id: t.id,
         name: t.user.fullName.toUpperCase(),
+        avatarUrl: t.user.avatarUrl ?? null,
         branchId: t.branchId,
+        branchCode: t.branch.code,
         branchName: t.branch.name,
         spec: t.specialty ?? 'Personal Trainer',
         bio: t.bio ?? '',
-        tags: inferTags(t.specialty),
-        price: 450000,
-        rating: stats ? stats.avg : null,
-        reviewCount: stats ? stats.count : 0,
-        nextSlot: 'Linh hoạt theo lịch hẹn 1:1',
+        tags: mergedTags,
+        classesTaught,
+        price: t.pricePerSession ?? 450000,
+        rating: avgRating,
+        reviewCount: revs.length,
+        latestReview: revs[0] ?? null,
+        workStartHour: t.workStartHour,
+        workEndHour: t.workEndHour,
+        offDays: t.offDays,
+        nextSlot: `Nhận lịch ${String(t.workStartHour).padStart(2, '0')}:00–${String(t.workEndHour).padStart(2, '0')}:00`,
       };
     });
     const data = tag && tag !== 'TẤT CẢ' ? mapped.filter((t) => t.tags.includes(tag)) : mapped;
@@ -185,15 +284,277 @@ portalRoutes.get('/trainers', async (req: Request, res: Response) => {
     return;
   }
 
-  const data = tag && tag !== 'TẤT CẢ' ? TRAINERS.filter((t) => t.tags.includes(tag)) : TRAINERS;
+  const enrichedOffline = TRAINERS.filter(
+    (t) => !branchIdFilter || t.branchId === branchIdFilter
+  ).map((t) => {
+    const revs = inMemoryReviews.filter(
+      (r) => r.type === 'TRAINER' && r.status === 'PUBLISHED' && r.trainerId === t.id
+    );
+    const sessions = Array.from(classSessionStore.values()).filter(
+      (s) => s.trainerId === t.userId || s.trainerId === t.id
+    );
+    const classesTaught = Array.from(new Set(sessions.map((s) => s.name)));
+    const sched = offlineTrainerScheduleStore.get(t.id) ?? offlineTrainerScheduleStore.get(t.userId);
+    const workStartHour = sched?.workStartHour ?? 5;
+    const workEndHour = sched?.workEndHour ?? 22;
+    const offDays = sched?.offDays ?? [];
+    return {
+      ...t,
+      avatarUrl: null as string | null,
+      branchCode: 'Q1-MAIN',
+      classesTaught,
+      latestReview: revs[0]
+        ? {
+            memberName: revs[0].memberName,
+            rating: revs[0].rating,
+            title: revs[0].title,
+            content: revs[0].content,
+          }
+        : null,
+      workStartHour,
+      workEndHour,
+      offDays,
+    };
+  });
+  const data =
+    tag && tag !== 'TẤT CẢ' ? enrichedOffline.filter((t) => t.tags.includes(tag)) : enrichedOffline;
   res.status(200).json({ success: true, data });
+});
+
+portalRoutes.get('/trainers/:id', async (req: Request, res: Response) => {
+  const trainerIdParam = req.params.id;
+
+  if (await isDatabaseReachable()) {
+    const trainer = await prisma.trainer.findFirst({
+      where: {
+        OR: [{ id: trainerIdParam }, { userId: trainerIdParam }],
+        isActive: true,
+        deletedAt: null,
+      },
+      include: { user: true, branch: true },
+    });
+    if (!trainer) {
+      res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy huấn luyện viên.',
+        code: 'NOT_FOUND',
+      });
+      return;
+    }
+
+    const [reviews, upcomingSessions, allSessions, completedPtSessions] = await Promise.all([
+      prisma.review.findMany({
+        where: { trainerId: trainer.id, type: 'TRAINER', status: 'PUBLISHED' },
+        include: { member: { include: { user: { select: { fullName: true } } } } },
+        orderBy: { createdAt: 'desc' },
+        take: 30,
+      }),
+      prisma.classSession.findMany({
+        where: { trainerId: trainer.id, status: 'SCHEDULED', startsAt: { gte: new Date() } },
+        include: { gymClass: { include: { category: true } } },
+        orderBy: { startsAt: 'asc' },
+        take: 8,
+      }),
+      prisma.classSession.findMany({
+        where: { trainerId: trainer.id, status: 'SCHEDULED' },
+        include: { gymClass: { include: { category: true } } },
+        take: 25,
+      }),
+      prisma.ptBooking.count({
+        where: { trainerId: trainer.id, status: 'COMPLETED' },
+      }),
+    ]);
+
+    const classMap = new Map<
+      string,
+      { id: string; name: string; categoryName: string; durationMin: number }
+    >();
+    for (const s of allSessions) {
+      if (!classMap.has(s.gymClass.id)) {
+        classMap.set(s.gymClass.id, {
+          id: s.gymClass.id,
+          name: s.gymClass.name,
+          categoryName: s.gymClass.category?.name ?? 'FITNESS',
+          durationMin: s.gymClass.durationMin,
+        });
+      }
+    }
+    const classesTaught = Array.from(classMap.values());
+    const mergedTags = Array.from(
+      new Set([
+        ...inferTags(trainer.specialty),
+        ...classesTaught
+          .map((c) => normalizeCategoryTag(c.categoryName))
+          .filter((c): c is string => Boolean(c)),
+      ])
+    );
+    const avgRating =
+      reviews.length > 0
+        ? Number((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1))
+        : null;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        id: trainer.id,
+        userId: trainer.userId,
+        name: trainer.user.fullName.toUpperCase(),
+        avatarUrl: trainer.user.avatarUrl ?? null,
+        branchId: trainer.branchId,
+        branchCode: trainer.branch.code,
+        branchName: trainer.branch.name,
+        branchAddress: trainer.branch.address,
+        spec: trainer.specialty ?? 'Personal Trainer',
+        bio: trainer.bio ?? '',
+        tags: mergedTags,
+        classesTaught,
+        upcomingClassSessions: upcomingSessions.map((s) => ({
+          id: s.id,
+          className: s.gymClass.name,
+          categoryName: s.gymClass.category?.name ?? 'FITNESS',
+          room: s.room ?? 'Studio 01',
+          startsAt: s.startsAt,
+          bookedCount: s.bookedCount,
+          capacity: s.capacity,
+        })),
+        price: trainer.pricePerSession ?? 450000,
+        workStartHour: trainer.workStartHour,
+        workEndHour: trainer.workEndHour,
+        offDays: trainer.offDays,
+        nextSlot: `Nhận lịch ${String(trainer.workStartHour).padStart(2, '0')}:00–${String(trainer.workEndHour).padStart(2, '0')}:00`,
+        completedPtSessions,
+        rating: avgRating,
+        reviewCount: reviews.length,
+        reviews: reviews.map((r) => ({
+          id: r.id,
+          memberName: r.member.user.fullName,
+          verifiedBuyer: true,
+          rating: r.rating,
+          title: r.title,
+          content: r.content,
+          createdAt: r.createdAt,
+        })),
+      },
+    });
+    return;
+  }
+
+  const offlineTr = TRAINERS.find((t) => t.id === trainerIdParam || t.userId === trainerIdParam);
+  if (!offlineTr) {
+    res.status(404).json({
+      success: false,
+      message: 'Không tìm thấy huấn luyện viên.',
+      code: 'NOT_FOUND',
+    });
+    return;
+  }
+
+  const revs = inMemoryReviews.filter(
+    (r) => r.type === 'TRAINER' && r.status === 'PUBLISHED' && r.trainerId === offlineTr.id
+  );
+  const sessions = Array.from(classSessionStore.values()).filter(
+    (s) => s.trainerId === offlineTr.userId || s.trainerId === offlineTr.id
+  );
+  const sched =
+    offlineTrainerScheduleStore.get(offlineTr.id) ??
+    offlineTrainerScheduleStore.get(offlineTr.userId);
+  const workStartHour = sched?.workStartHour ?? 5;
+  const workEndHour = sched?.workEndHour ?? 22;
+  const offDays = sched?.offDays ?? [];
+
+  res.status(200).json({
+    success: true,
+    data: {
+      id: offlineTr.id,
+      userId: offlineTr.userId,
+      name: offlineTr.name,
+      avatarUrl: null,
+      branchId: offlineTr.branchId,
+      branchCode: 'Q1-MAIN',
+      branchName: offlineTr.branchName,
+      branchAddress: '128 Nguyễn Huệ, Quận 1, TP.HCM',
+      spec: offlineTr.spec,
+      bio: offlineTr.bio,
+      tags: offlineTr.tags,
+      classesTaught: Array.from(new Set(sessions.map((s) => s.name))).map((name, idx) => ({
+        id: `cls_off_${idx}`,
+        name,
+        categoryName: sessions.find((s) => s.name === name)?.category ?? 'FITNESS',
+        durationMin: 60,
+      })),
+      upcomingClassSessions: sessions.map((s) => ({
+        id: s.id,
+        className: s.name,
+        categoryName: s.category,
+        room: s.room,
+        startsAt: s.startsAt,
+        bookedCount: s.bookedCount,
+        capacity: s.capacity,
+      })),
+      price: offlineTr.price,
+      workStartHour,
+      workEndHour,
+      offDays,
+      nextSlot: `Nhận lịch ${String(workStartHour).padStart(2, '0')}:00–${String(workEndHour).padStart(2, '0')}:00`,
+      completedPtSessions: 12,
+      rating:
+        revs.length > 0
+          ? Number((revs.reduce((sum, r) => sum + r.rating, 0) / revs.length).toFixed(1))
+          : offlineTr.rating,
+      reviewCount: revs.length > 0 ? revs.length : offlineTr.reviewCount,
+      reviews: revs.map((r) => ({
+        id: r.id,
+        memberName: r.memberName,
+        verifiedBuyer: r.verifiedBuyer,
+        rating: r.rating,
+        title: r.title,
+        content: r.content,
+        createdAt: r.createdAt,
+      })),
+    },
+  });
+});
+
+portalRoutes.get('/qr-token', authMiddleware, async (req: Request, res: Response) => {
+  if (await isDatabaseReachable()) {
+    const member = await prisma.member.findUnique({
+      where: { userId: req.user!.id },
+      select: { qrToken: true },
+    });
+    if (!member) {
+      res.status(404).json({
+        success: false,
+        message: 'Tài khoản chưa có thẻ hội viên để phát hành mã QR.',
+        code: 'MEMBER_NOT_FOUND',
+      });
+      return;
+    }
+    const dynamic = generateDynamicQrToken(member.qrToken);
+    res.status(200).json({
+      success: true,
+      data: {
+        qrToken: member.qrToken,
+        ...dynamic,
+      },
+    });
+    return;
+  }
+
+  const base = 'QR-Q1-MEMBER-001';
+  res.status(200).json({
+    success: true,
+    data: {
+      qrToken: base,
+      ...generateDynamicQrToken(base),
+    },
+  });
 });
 
 portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: Response) => {
   if (await isDatabaseReachable()) {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.id },
-      select: { id: true, fullName: true, email: true, role: true },
+      select: { id: true, fullName: true, email: true, role: true, avatarUrl: true },
     });
     const member = await prisma.member.findUnique({
       where: { userId: req.user!.id },
@@ -202,8 +563,8 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
         memberships: {
           where: { status: 'ACTIVE' },
           include: { plan: true },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
+          orderBy: { endDate: 'desc' },
+          take: 10,
         },
         bookings: {
           where: { status: { in: ['BOOKED', 'WAITLISTED'] } },
@@ -224,10 +585,18 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
       },
     });
 
-    const activeMembership = member?.memberships[0] ?? null;
-    const daysLeft = activeMembership?.endDate
-      ? Math.max(0, Math.ceil((activeMembership.endDate.getTime() - Date.now()) / 86_400_000))
+    const activeGymMembership =
+      member?.memberships.find((m) => m.plan.type !== 'PT_PACK') ?? null;
+    const activePtPacks = (member?.memberships ?? []).filter(
+      (m) => m.plan.type === 'PT_PACK' && (m.sessionsLeft ?? 0) > 0
+    );
+    const activePtPrimary = activePtPacks[0] ?? null;
+    const totalPtSessionsLeft = activePtPacks.reduce((sum, m) => sum + (m.sessionsLeft ?? 0), 0);
+
+    const daysLeft = activeGymMembership?.endDate
+      ? Math.max(0, Math.ceil((activeGymMembership.endDate.getTime() - Date.now()) / 86_400_000))
       : null;
+    const dynamicQr = member?.qrToken ? generateDynamicQrToken(member.qrToken) : null;
 
     res.status(200).json({
       success: true,
@@ -235,17 +604,28 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
         user,
         memberId: member?.id ?? null,
         qrToken: member?.qrToken ?? null,
+        dynamicQrToken: dynamicQr?.dynamicQrToken ?? null,
+        qrExpiresAt: dynamicQr?.qrExpiresAt ?? null,
         homeBranch: member?.homeBranch ?? null,
-        activeMembership: activeMembership
+        activeMembership: activeGymMembership
           ? {
-              id: activeMembership.id,
-              planName: activeMembership.plan.name,
-              planType: activeMembership.plan.type,
-              status: activeMembership.status,
-              startDate: activeMembership.startDate,
-              endDate: activeMembership.endDate,
+              id: activeGymMembership.id,
+              planName: activeGymMembership.plan.name,
+              planType: activeGymMembership.plan.type,
+              status: activeGymMembership.status,
+              startDate: activeGymMembership.startDate,
+              endDate: activeGymMembership.endDate,
               daysLeft,
-              sessionsLeft: activeMembership.sessionsLeft,
+              sessionsLeft: activeGymMembership.sessionsLeft,
+            }
+          : null,
+        activePtMembership: activePtPrimary
+          ? {
+              id: activePtPrimary.id,
+              planName: activePtPrimary.plan.name,
+              sessionsLeft: totalPtSessionsLeft,
+              totalSessions: activePtPrimary.plan.totalSessions,
+              endDate: activePtPrimary.endDate,
             }
           : null,
         totalCheckIns: member?._count.checkIns ?? 0,
@@ -264,12 +644,15 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
     return;
   }
 
+  const dynOffline = generateDynamicQrToken('QR-Q1-MEMBER-001');
   res.status(200).json({
     success: true,
     data: {
       user: req.user,
       memberId: req.user!.id,
       qrToken: 'QR-Q1-MEMBER-001',
+      dynamicQrToken: dynOffline.dynamicQrToken,
+      qrExpiresAt: dynOffline.qrExpiresAt,
       homeBranch: { id: 'branch_q1', code: 'Q1-MAIN', name: 'Gym Signature — Quận 1' },
       activeMembership: {
         id: 'sub_demo',
@@ -279,6 +662,7 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
         daysLeft: 28,
         sessionsLeft: null,
       },
+      activePtMembership: null,
       totalCheckIns: 12,
       totalPtBookings: 0,
       availableVouchers: 2,
@@ -291,7 +675,7 @@ portalRoutes.get('/profile', authMiddleware, async (req: Request, res: Response)
   if (await isDatabaseReachable()) {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.id },
-      select: { id: true, fullName: true, email: true, phone: true, role: true, createdAt: true },
+      select: { id: true, fullName: true, email: true, phone: true, avatarUrl: true, role: true, createdAt: true },
     });
     if (!user) {
       res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.', code: 'NOT_FOUND' });
@@ -310,6 +694,8 @@ portalRoutes.get('/profile', authMiddleware, async (req: Request, res: Response)
       },
     });
 
+    const dynamicQr = member?.qrToken ? generateDynamicQrToken(member.qrToken) : null;
+
     res.status(200).json({
       success: true,
       data: {
@@ -318,8 +704,11 @@ portalRoutes.get('/profile', authMiddleware, async (req: Request, res: Response)
           ? {
               id: member.id,
               qrToken: member.qrToken,
+              dynamicQrToken: dynamicQr?.dynamicQrToken ?? member.qrToken,
+              qrExpiresAt: dynamicQr?.qrExpiresAt ?? null,
               dateOfBirth: member.dateOfBirth ? member.dateOfBirth.toISOString().slice(0, 10) : null,
               gender: member.gender,
+              heightCm: member.heightCm ?? null,
               notes: member.notes,
               status: member.status,
               joinedAt: member.joinedAt,
@@ -339,6 +728,7 @@ portalRoutes.get('/profile', authMiddleware, async (req: Request, res: Response)
   }
 
   const saved = inMemoryProfileStore.get(req.user!.id);
+  const dynOffline = generateDynamicQrToken('QR-Q1-MEMBER-001');
   res.status(200).json({
     success: true,
     data: {
@@ -347,13 +737,17 @@ portalRoutes.get('/profile', authMiddleware, async (req: Request, res: Response)
         fullName: saved?.fullName ?? req.user!.fullName,
         email: req.user!.email,
         phone: saved?.phone ?? '0901234567',
+        avatarUrl: saved?.avatarUrl ?? null,
         role: req.user!.role,
       },
       member: {
         id: req.user!.id,
         qrToken: 'QR-Q1-MEMBER-001',
+        dynamicQrToken: dynOffline.dynamicQrToken,
+        qrExpiresAt: dynOffline.qrExpiresAt,
         dateOfBirth: saved?.dateOfBirth ?? '1998-05-20',
         gender: saved?.gender ?? 'MALE',
+        heightCm: saved?.heightCm ?? null,
         notes: saved?.notes ?? '',
         status: 'ACTIVE',
         joinedAt: new Date().toISOString(),
@@ -392,14 +786,22 @@ portalRoutes.patch('/profile', authMiddleware, async (req: Request, res: Respons
     dobDate = parsedDate;
   }
 
+  const avatarUpdate =
+    parsed.data.avatarUrl !== undefined
+      ? parsed.data.avatarUrl && parsed.data.avatarUrl.trim() !== ''
+        ? parsed.data.avatarUrl.trim()
+        : null
+      : undefined;
+
   if (await isDatabaseReachable()) {
     const updatedUser = await prisma.user.update({
       where: { id: req.user!.id },
       data: {
         fullName: parsed.data.fullName,
         phone: phoneClean,
+        ...(avatarUpdate !== undefined ? { avatarUrl: avatarUpdate } : {}),
       },
-      select: { id: true, fullName: true, email: true, phone: true, role: true },
+      select: { id: true, fullName: true, email: true, phone: true, avatarUrl: true, role: true },
     });
 
     const existingMember = await prisma.member.findUnique({ where: { userId: req.user!.id } });
@@ -410,6 +812,7 @@ portalRoutes.patch('/profile', authMiddleware, async (req: Request, res: Respons
         data: {
           gender: genderClean,
           dateOfBirth: dobDate,
+          ...(parsed.data.heightCm !== undefined ? { heightCm: parsed.data.heightCm } : {}),
           notes: notesClean,
         },
         include: {
@@ -441,6 +844,7 @@ portalRoutes.patch('/profile', authMiddleware, async (req: Request, res: Respons
                 ? updatedMember.dateOfBirth.toISOString().slice(0, 10)
                 : null,
               gender: updatedMember.gender,
+              heightCm: updatedMember.heightCm ?? null,
               notes: updatedMember.notes,
               status: updatedMember.status,
               joinedAt: updatedMember.joinedAt,
@@ -452,12 +856,18 @@ portalRoutes.patch('/profile', authMiddleware, async (req: Request, res: Respons
     return;
   }
 
+  const prevProfile = inMemoryProfileStore.get(req.user!.id);
+  const nextAvatar = avatarUpdate !== undefined ? avatarUpdate : (prevProfile?.avatarUrl ?? null);
+  const nextHeight =
+    parsed.data.heightCm !== undefined ? parsed.data.heightCm : (prevProfile?.heightCm ?? null);
   inMemoryProfileStore.set(req.user!.id, {
     fullName: parsed.data.fullName,
     phone: phoneClean,
     gender: genderClean,
     dateOfBirth: dobDate ? dobDate.toISOString().slice(0, 10) : null,
+    heightCm: nextHeight,
     notes: notesClean,
+    avatarUrl: nextAvatar,
   });
 
   res.status(200).json({
@@ -468,6 +878,7 @@ portalRoutes.patch('/profile', authMiddleware, async (req: Request, res: Respons
         fullName: parsed.data.fullName,
         email: req.user!.email,
         phone: phoneClean,
+        avatarUrl: nextAvatar,
         role: req.user!.role,
       },
       member: {
@@ -475,6 +886,7 @@ portalRoutes.patch('/profile', authMiddleware, async (req: Request, res: Respons
         qrToken: 'QR-Q1-MEMBER-001',
         dateOfBirth: dobDate ? dobDate.toISOString().slice(0, 10) : null,
         gender: genderClean,
+        heightCm: nextHeight,
         notes: notesClean,
         status: 'ACTIVE',
       },
@@ -577,6 +989,61 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
       return;
     }
 
+    const activePtPack = await prisma.membership.findFirst({
+      where: {
+        memberId: member.id,
+        status: 'ACTIVE',
+        sessionsLeft: { gt: 0 },
+        plan: { type: 'PT_PACK' },
+        OR: [{ endDate: null }, { endDate: { gt: new Date() } }],
+      },
+      select: { id: true, sessionsLeft: true },
+    });
+    if (!activePtPack) {
+      res.status(422).json({
+        success: false,
+        message: 'Bạn cần đăng ký Gói PT 1:1 còn buổi hiệu lực để đặt lịch kèm riêng với HLV.',
+        code: 'PT_PACK_REQUIRED',
+      });
+      return;
+    }
+
+    // Check Trainer working hours & off-days
+    const schedHour = scheduledDate.getHours();
+    const schedDay = scheduledDate.getDay();
+    if (
+      trainer.offDays.includes(schedDay) ||
+      schedHour < trainer.workStartHour ||
+      schedHour >= trainer.workEndHour
+    ) {
+      res.status(422).json({
+        success: false,
+        message: `Khung giờ này nằm ngoài lịch làm việc của HLV (${String(trainer.workStartHour).padStart(2, '0')}:00–${String(trainer.workEndHour).padStart(2, '0')}:00) hoặc rơi vào ngày nghỉ của HLV.`,
+        code: 'OUTSIDE_TRAINER_HOURS',
+      });
+      return;
+    }
+
+    // Cross-conflict check against Trainer's scheduled Group Classes
+    const bookingEnd = new Date(scheduledDate.getTime() + parsed.data.durationMin * 60_000);
+    const classConflict = await prisma.classSession.findFirst({
+      where: {
+        trainerId: trainer.id,
+        status: 'SCHEDULED',
+        startsAt: { lt: bookingEnd },
+        endsAt: { gt: scheduledDate },
+      },
+      include: { gymClass: { select: { name: true } } },
+    });
+    if (classConflict) {
+      res.status(409).json({
+        success: false,
+        message: `HLV đang đứng lớp nhóm ${classConflict.gymClass.name} trong khung giờ này. Vui lòng chọn giờ khác.`,
+        code: 'PT_CLASS_CONFLICT',
+      });
+      return;
+    }
+
     const windowStart = new Date(scheduledDate.getTime() - 59 * 60_000);
     const windowEnd = new Date(scheduledDate.getTime() + 59 * 60_000);
     const conflict = await prisma.ptBooking.findFirst({
@@ -605,6 +1072,14 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
         note: parsed.data.note ?? null,
         status: 'PENDING',
       },
+    });
+
+    notificationService.createWithDedupe({
+      userId: trainer.userId,
+      type: NotificationType.BOOKING_CONFIRMATION,
+      title: `Yêu cầu đặt lịch PT 1:1 mới từ ${req.user!.fullName}`,
+      content: `Học viên ${req.user!.fullName} vừa đặt lịch PT lúc ${scheduledDate.toLocaleString('vi-VN')} (${parsed.data.durationMin} phút).`,
+      dedupeKey: `pt_req_trainer_${created.id}`,
     });
 
     await auditService.log({
@@ -649,6 +1124,65 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
     return;
   }
 
+  // Offline quota check: if member holds memberships in memory, require an ACTIVE PT_PACK with sessionsLeft > 0
+  const userMemberships = Array.from(membershipStore.values()).filter(
+    (m) => m.memberId === req.user!.id
+  );
+  if (userMemberships.length > 0) {
+    const hasActivePt = userMemberships.some(
+      (m) =>
+        m.status === MembershipStatus.ACTIVE &&
+        PLAN_CATALOG.get(m.planId)?.type === PlanType.PT_PACK &&
+        (m.sessionsLeft ?? 0) > 0 &&
+        (!m.endDate || m.endDate.getTime() > Date.now())
+    );
+    if (!hasActivePt) {
+      res.status(422).json({
+        success: false,
+        message: 'Bạn cần đăng ký Gói PT 1:1 còn buổi hiệu lực để đặt lịch kèm riêng với HLV.',
+        code: 'PT_PACK_REQUIRED',
+      });
+      return;
+    }
+  }
+
+  // Offline Trainer schedule override check
+  const offlineSched =
+    offlineTrainerScheduleStore.get(trainer.userId) ?? offlineTrainerScheduleStore.get(trainer.id);
+  if (offlineSched) {
+    const schedHour = scheduledDate.getHours();
+    const schedDay = scheduledDate.getDay();
+    if (
+      offlineSched.offDays.includes(schedDay) ||
+      schedHour < offlineSched.workStartHour ||
+      schedHour >= offlineSched.workEndHour
+    ) {
+      res.status(422).json({
+        success: false,
+        message: `Khung giờ này nằm ngoài lịch làm việc của HLV (${String(offlineSched.workStartHour).padStart(2, '0')}:00–${String(offlineSched.workEndHour).padStart(2, '0')}:00) hoặc rơi vào ngày nghỉ của HLV.`,
+        code: 'OUTSIDE_TRAINER_HOURS',
+      });
+      return;
+    }
+  }
+
+  // Offline Cross-Conflict check against Group Class Sessions
+  const bookingEnd = new Date(scheduledDate.getTime() + parsed.data.durationMin * 60_000);
+  for (const sess of classSessionStore.values()) {
+    if (
+      (sess.trainerId === trainer.userId || sess.trainerId === trainer.id) &&
+      sess.startsAt < bookingEnd &&
+      sess.endsAt > scheduledDate
+    ) {
+      res.status(409).json({
+        success: false,
+        message: `HLV đang đứng lớp nhóm ${sess.name} trong khung giờ này. Vui lòng chọn giờ khác.`,
+        code: 'PT_CLASS_CONFLICT',
+      });
+      return;
+    }
+  }
+
   for (const existing of ptBookingStore.values()) {
     if (
       existing.trainerId === trainer.id &&
@@ -680,6 +1214,13 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
     createdAt: new Date(),
   };
   ptBookingStore.set(rec.id, rec);
+  notificationService.createWithDedupe({
+    userId: trainer.userId,
+    type: NotificationType.BOOKING_CONFIRMATION,
+    title: `Yêu cầu đặt lịch PT 1:1 mới từ ${req.user!.fullName}`,
+    content: `Học viên ${req.user!.fullName} vừa đặt lịch PT lúc ${scheduledDate.toLocaleString('vi-VN')} (${parsed.data.durationMin} phút).`,
+    dedupeKey: `pt_req_trainer_${rec.id}`,
+  });
   res.status(201).json({ success: true, data: rec });
 });
 
@@ -689,7 +1230,7 @@ portalRoutes.patch('/pt-bookings/:id/cancel', authMiddleware, async (req: Reques
   if (await isDatabaseReachable()) {
     const existing = await prisma.ptBooking.findUnique({
       where: { id: bookingId },
-      include: { member: true },
+      include: { member: true, trainer: true },
     });
     if (!existing) {
       res.status(404).json({
@@ -731,6 +1272,14 @@ portalRoutes.patch('/pt-bookings/:id/cancel', authMiddleware, async (req: Reques
       outcome: AuditOutcome.SUCCESS,
     });
 
+    await notificationService.createWithDedupe({
+      userId: existing.trainer.userId,
+      type: NotificationType.BOOKING_CONFIRMATION,
+      title: `Học viên đã hủy lịch PT 1:1`,
+      content: `${req.user!.fullName} vừa hủy lịch PT lúc ${existing.scheduledAt.toLocaleString('vi-VN')}.`,
+      dedupeKey: `pt_cancel_trainer_${updated.id}`,
+    });
+
     res.status(200).json({ success: true, data: updated });
     return;
   }
@@ -763,6 +1312,16 @@ portalRoutes.patch('/pt-bookings/:id/cancel', authMiddleware, async (req: Reques
 
   rec.status = 'CANCELLED';
   rec.cancelledAt = new Date();
+  const offlineTrainer = TRAINERS.find((t) => t.id === rec.trainerId);
+  if (offlineTrainer) {
+    await notificationService.createWithDedupe({
+      userId: offlineTrainer.userId,
+      type: NotificationType.BOOKING_CONFIRMATION,
+      title: `Học viên đã hủy lịch PT 1:1`,
+      content: `${req.user!.fullName} vừa hủy lịch PT lúc ${new Date(rec.scheduledAt).toLocaleString('vi-VN')}.`,
+      dedupeKey: `pt_cancel_trainer_${rec.id}`,
+    });
+  }
   res.status(200).json({ success: true, data: rec });
 });
 
@@ -809,11 +1368,17 @@ portalRoutes.post('/progress', authMiddleware, async (req: Request, res: Respons
     return;
   }
 
-  const bmi = Number((parsed.data.weightKg / (1.76 * 1.76)).toFixed(1));
   const dateStr = new Date().toLocaleDateString('vi-VN');
   const note = parsed.data.note ?? '';
 
   if (await isDatabaseReachable()) {
+    const memberProfile = await prisma.member.findUnique({
+      where: { userId: req.user!.id },
+      select: { heightCm: true },
+    });
+    const heightM = (memberProfile?.heightCm ?? 170) / 100;
+    const bmi = Number((parsed.data.weightKg / (heightM * heightM)).toFixed(1));
+
     const created = await prisma.auditLog.create({
       data: {
         actorId: req.user!.id,
@@ -848,6 +1413,10 @@ portalRoutes.post('/progress', authMiddleware, async (req: Request, res: Respons
     return;
   }
 
+  const savedHeightCm = inMemoryProfileStore.get(req.user!.id)?.heightCm ?? 170;
+  const offlineHeightM = savedHeightCm / 100;
+  const bmi = Number((parsed.data.weightKg / (offlineHeightM * offlineHeightM)).toFixed(1));
+
   const rec: BodyMetricRecord = {
     id: `inb_${Date.now()}`,
     memberId: req.user!.id,
@@ -858,4 +1427,41 @@ portalRoutes.post('/progress', authMiddleware, async (req: Request, res: Respons
   };
   progressStore.unshift(rec);
   res.status(201).json({ success: true, data: rec });
+});
+
+portalRoutes.get('/workout-plans', authMiddleware, async (req: Request, res: Response) => {
+  if (await isDatabaseReachable()) {
+    const member = await prisma.member.findUnique({
+      where: { userId: req.user!.id },
+      select: { id: true },
+    });
+    if (!member) {
+      res.status(200).json({ success: true, data: [] });
+      return;
+    }
+    const rows = await prisma.workoutPlan.findMany({
+      where: { memberId: member.id },
+      include: { trainer: { include: { user: { select: { fullName: true } } } } },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    res.status(200).json({
+      success: true,
+      data: rows.map((w) => ({
+        id: w.id,
+        trainerId: w.trainerId,
+        trainerName: w.trainer.user.fullName,
+        title: w.title,
+        goal: w.goal,
+        schedule: w.schedule,
+        exercises: w.exercises,
+        notes: w.notes,
+        createdAt: w.createdAt,
+      })),
+    });
+    return;
+  }
+
+  const data = workoutPlanStore.filter((w) => w.memberId === req.user!.id);
+  res.status(200).json({ success: true, data });
 });

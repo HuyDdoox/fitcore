@@ -150,7 +150,15 @@ describe('Sprint 2A Strict QA: CORE-006, CORE-007, CORE-011 (8/8 Lock Scenarios)
     expect(confirm2.body.data.idempotent).toBe(true);
     expect(voucherStore.get('vch_gym20')!.usedCount).toBe(usedBefore + 1);
 
-    // 7. RBAC: RECEPTIONIST cannot refund (403); ACCOUNTANT can refund (200); BM can freeze (200)
+    // 7. RBAC: BM can freeze (200); RECEPTIONIST cannot refund (403); ACCOUNTANT can refund (200) & auto-revokes membership
+    const subId = confirm1.body.data.membership.id as string;
+    const freezeRes = await request(app)
+      .patch(`/api/payments/subscriptions/${subId}/freeze`)
+      .set('Authorization', `Bearer ${bmToken}`)
+      .send({ reason: 'Hội viên đi công tác 14 ngày' });
+    expect(freezeRes.status).toBe(200);
+    expect(freezeRes.body.data.status).toBe('FROZEN');
+
     const recRefund = await request(app)
       .post(`/api/payments/${paymentId}/refund`)
       .set('Authorization', `Bearer ${recToken}`)
@@ -163,14 +171,7 @@ describe('Sprint 2A Strict QA: CORE-006, CORE-007, CORE-011 (8/8 Lock Scenarios)
       .send({ reason: 'Hoàn tiền theo phê duyệt kế toán' });
     expect(accRefund.status).toBe(200);
     expect(accRefund.body.data.status).toBe('REFUNDED');
-
-    const subId = confirm1.body.data.membership.id as string;
-    const freezeRes = await request(app)
-      .patch(`/api/payments/subscriptions/${subId}/freeze`)
-      .set('Authorization', `Bearer ${bmToken}`)
-      .send({ reason: 'Hội viên đi công tác 14 ngày' });
-    expect(freezeRes.status).toBe(200);
-    expect(freezeRes.body.data.status).toBe('FROZEN');
+    expect(accRefund.body.data.membershipRevoked).toBe(true);
   });
 
   it('8. Concurrency / Race Condition: 2 users racing for last 1-use voucher FLASH1 -> exactly 1 wins, 1 gets 409', async () => {

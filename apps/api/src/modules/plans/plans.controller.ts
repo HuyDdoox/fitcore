@@ -46,7 +46,7 @@ export class PlansController {
         return;
       }
 
-      const plan = await plansService.createPlan(parsed.data);
+      const plan = await plansService.createPlan(parsed.data, req.user);
       res.status(201).json({
         success: true,
         message: 'Tạo gói tập mới thành công.',
@@ -70,7 +70,7 @@ export class PlansController {
         return;
       }
 
-      const plan = await plansService.updatePlan(id, parsed.data);
+      const plan = await plansService.updatePlan(id, parsed.data, req.user);
       res.status(200).json({
         success: true,
         message: 'Cập nhật gói tập thành công.',

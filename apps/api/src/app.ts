@@ -18,15 +18,20 @@ import { notificationRoutes } from './modules/notifications/notification.routes.
 import { bannerRoutes } from './modules/banners/banner.routes.js';
 import { bannerController } from './modules/banners/banner.controller.js';
 import { reviewRoutes } from './modules/reviews/review.routes.js';
+import { postRoutes } from './modules/posts/post.routes.js';
 import { trainerRoutes } from './modules/trainer/trainer.routes.js';
 import { staffRoutes } from './modules/staff/staff.routes.js';
 import { integrationRoutes } from './modules/integrations/integrations.routes.js';
+import { uploadRoutes, UPLOADS_ROOT_DIR } from './modules/uploads/upload.routes.js';
 import { authMiddleware } from './middlewares/auth.middleware.js';
 
 export const app: Express = express();
+app.set('trust proxy', 1);
 
 const allowedOrigins = [
-  env.CLIENT_URL,
+  ...env.CLIENT_URL.split(',')
+    .map((u) => u.trim().replace(/\/+$/, ''))
+    .filter(Boolean),
   'http://localhost:5173',
   'http://localhost:3000',
 ];
@@ -47,8 +52,17 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+app.use(
+  '/uploads',
+  express.static(UPLOADS_ROOT_DIR, {
+    setHeaders: (res) => {
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+    },
+  })
+);
 
 // Silence Chrome DevTools auto-discovery request (avoids 404 and CSP warning in console)
 app.get('/.well-known/appspecific/com.chrome.devtools.json', (_req: Request, res: Response) => {
@@ -128,9 +142,11 @@ app.use(`${API_PREFIX}`, portalRoutes);
 app.get(`${API_PREFIX}/home`, (req, res) => void bannerController.home(req, res));
 app.use(`${API_PREFIX}/banners`, bannerRoutes);
 app.use(`${API_PREFIX}/reviews`, reviewRoutes);
+app.use(`${API_PREFIX}/posts`, postRoutes);
 app.use(`${API_PREFIX}/trainer`, trainerRoutes);
 app.use(`${API_PREFIX}/staff`, staffRoutes);
 app.use(`${API_PREFIX}/integrations`, integrationRoutes);
+app.use(`${API_PREFIX}/uploads`, uploadRoutes);
 app.use(`${API_PREFIX}/audit-logs`, auditRoutes);
 
 // Backward compatible auth aliases

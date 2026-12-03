@@ -1,8 +1,10 @@
 import type { Request, Response } from 'express';
 import {
+  BatchWeeklyClassSessionSchema,
   CreateClassSessionSchema,
   CreateGymClassSchema,
   MarkAttendanceSchema,
+  UpdateClassSessionSchema,
 } from './class.schema.js';
 import { ClassError, classService } from './class.service.js';
 
@@ -66,6 +68,52 @@ export class ClassController {
     try {
       const data = await classService.createSession(parsed.data, req.user);
       res.status(201).json({ success: true, data });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  }
+
+  async createBatchWeekly(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
+      return;
+    }
+    const parsed = BatchWeeklyClassSessionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        message: parsed.error.issues[0]?.message || 'Dữ liệu tạo lịch lặp tuần không hợp lệ.',
+        code: 'VALIDATION_ERROR',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+    try {
+      const data = await classService.createBatchWeeklySessions(parsed.data, req.user);
+      res.status(201).json({ success: true, data });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  }
+
+  async updateSession(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
+      return;
+    }
+    const parsed = UpdateClassSessionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        message: parsed.error.issues[0]?.message || 'Dữ liệu cập nhật ca dạy không hợp lệ.',
+        code: 'VALIDATION_ERROR',
+        details: parsed.error.flatten().fieldErrors,
+      });
+      return;
+    }
+    try {
+      const data = await classService.updateSession(req.params.sessionId, parsed.data, req.user);
+      res.status(200).json({ success: true, data });
     } catch (err) {
       handleErr(res, err);
     }

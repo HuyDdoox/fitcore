@@ -8,6 +8,11 @@ import {
 import { VoucherError, voucherService } from './voucher.service.js';
 
 export class VoucherController {
+  async listPublic(_req: Request, res: Response): Promise<void> {
+    const data = await voucherService.listPublic();
+    res.status(200).json({ success: true, data });
+  }
+
   async wallet(req: Request, res: Response): Promise<void> {
     if (!req.user) {
       res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
@@ -15,6 +20,16 @@ export class VoucherController {
     }
     const data = await voucherService.getWallet(req.user.id);
     res.status(200).json({ success: true, data });
+  }
+
+  async memberWallet(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
+      return;
+    }
+    const all = await voucherService.getWallet(req.params.memberId);
+    const available = all.filter((mv) => mv.status === 'AVAILABLE' && mv.voucher);
+    res.status(200).json({ success: true, data: available });
   }
 
   async claim(req: Request, res: Response): Promise<void> {

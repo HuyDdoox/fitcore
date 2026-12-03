@@ -17,5 +17,8 @@ trainerRoutes.get('/clients', (req, res) => trainerController.clients(req, res))
 trainerRoutes.post('/clients/:memberId/progress', (req, res) =>
   trainerController.logClientProgress(req, res)
 );
+trainerRoutes.post('/clients/:memberId/workout-plans', (req, res) =>
+  trainerController.createWorkoutPlan(req, res)
+);
 trainerRoutes.get('/profile', (req, res) => trainerController.getProfile(req, res));
 trainerRoutes.patch('/profile', (req, res) => trainerController.updateProfile(req, res));

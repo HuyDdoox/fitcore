@@ -4,6 +4,7 @@ import {
   MembershipStatus,
   PaymentMethod,
   PaymentStatus,
+  PlanType,
   Role,
   SubscriptionEventType,
 } from '@gympilot/shared';
@@ -19,6 +20,7 @@ import type { CheckoutInput, PayosWebhookInput, SepayWebhookInput } from './paym
 export interface PlanCatalogEntry {
   id: string;
   name: string;
+  type: PlanType;
   price: number;
   durationDays: number | null;
   totalSessions: number | null;
@@ -53,7 +55,9 @@ export interface PaymentRecord {
   createdById: string;
   confirmedById: string | null;
   paidAt: Date | null;
+  note?: string | null;
   refundReason: string | null;
+  refundAmount?: number | null;
   createdAt: Date;
 }
 
@@ -67,11 +71,15 @@ export class PaymentError extends Error {
   }
 }
 
-const PLAN_CATALOG = new Map<string, PlanCatalogEntry>([
-  ['plan_basic', { id: 'plan_basic', name: '01 / BASIC', price: 599_000, durationDays: 30, totalSessions: null }],
-  ['plan_premium', { id: 'plan_premium', name: '02 / PREMIUM', price: 999_000, durationDays: 30, totalSessions: null }],
-  ['plan_vip', { id: 'plan_vip', name: '03 / VIP ELITE', price: 1_499_000, durationDays: 30, totalSessions: null }],
-  ['plan_12s', { id: 'plan_12s', name: 'Gói 12 Buổi', price: 1_800_000, durationDays: 90, totalSessions: 12 }],
+export const PLAN_CATALOG = new Map<string, PlanCatalogEntry>([
+  ['plan_day', { id: 'plan_day', name: 'Vé Tập Theo Ngày (Day Pass)', type: PlanType.DROP_IN, price: 150_000, durationDays: 1, totalSessions: 1 }],
+  ['plan_weekly', { id: 'plan_weekly', name: 'Gói Tập Theo Tuần (7 Ngày)', type: PlanType.WEEKLY, price: 490_000, durationDays: 7, totalSessions: null }],
+  ['plan_basic', { id: 'plan_basic', name: '01 / BASIC', type: PlanType.MONTHLY, price: 599_000, durationDays: 30, totalSessions: null }],
+  ['plan_premium', { id: 'plan_premium', name: '02 / PREMIUM', type: PlanType.MONTHLY, price: 999_000, durationDays: 30, totalSessions: null }],
+  ['plan_vip', { id: 'plan_vip', name: '03 / VIP ELITE', type: PlanType.MONTHLY, price: 1_499_000, durationDays: 30, totalSessions: null }],
+  ['plan_yearly', { id: 'plan_yearly', name: 'Diamond Theo Năm (365 Ngày)', type: PlanType.YEARLY, price: 12_900_000, durationDays: 365, totalSessions: null }],
+  ['plan_12s', { id: 'plan_12s', name: 'Gói 12 Buổi', type: PlanType.SESSION_PACK, price: 1_800_000, durationDays: 90, totalSessions: 12 }],
+  ['plan_pt12', { id: 'plan_pt12', name: 'PT 1:1 Master Coaching (12 Buổi)', type: PlanType.PT_PACK, price: 5_400_000, durationDays: 90, totalSessions: 12 }],
 ]);
 
 export const membershipStore = new Map<string, MembershipRecord>();
@@ -335,8 +343,32 @@ export class PaymentService {
 
       const paidAt = new Date();
       const plan = payment.membership.plan;
+
+      // Stacked Early Renewal: if member already has an ACTIVE gym membership in this branch,
+      // stack the new plan on top of the existing endDate instead of overwriting remaining days.
+      let effectiveStartDate = paidAt;
+      let eventType: 'ACTIVATED' | 'RENEWED' = 'ACTIVATED';
+      if (plan.durationDays && plan.type !== 'PT_PACK') {
+        const existingActive = await prisma.membership.findFirst({
+          where: {
+            memberId: payment.memberId,
+            branchId: payment.branchId,
+            id: { not: payment.membershipId },
+            status: 'ACTIVE',
+            endDate: { gt: paidAt },
+            plan: { type: { not: 'PT_PACK' } },
+          },
+          orderBy: { endDate: 'desc' },
+          select: { endDate: true },
+        });
+        if (existingActive?.endDate) {
+          effectiveStartDate = existingActive.endDate;
+          eventType = 'RENEWED';
+        }
+      }
+
       const endDate = plan.durationDays
-        ? new Date(paidAt.getTime() + plan.durationDays * 86_400_000)
+        ? new Date(effectiveStartDate.getTime() + plan.durationDays * 86_400_000)
         : null;
 
       const [updatedPayment, updatedMembership] = await prisma.$transaction([
@@ -348,11 +380,11 @@ export class PaymentService {
           where: { id: payment.membershipId },
           data: {
             status: 'ACTIVE',
-            startDate: paidAt,
+            startDate: effectiveStartDate,
             endDate,
             sessionsLeft: plan.totalSessions,
             events: {
-              create: { type: 'ACTIVATED', actorId: actor.id },
+              create: { type: eventType, actorId: actor.id },
             },
           },
         }),
@@ -447,13 +479,38 @@ export class PaymentService {
     payment.confirmedById = actor.id;
     payment.paidAt = paidAt;
 
+    let effectiveStartDate = paidAt;
+    let eventType: SubscriptionEventType = SubscriptionEventType.ACTIVATED;
+    if (plan.durationDays && plan.type !== PlanType.PT_PACK) {
+      let latestEnd: Date | null = null;
+      for (const existing of membershipStore.values()) {
+        if (
+          existing.id !== membership.id &&
+          existing.memberId === membership.memberId &&
+          existing.branchId === membership.branchId &&
+          existing.status === MembershipStatus.ACTIVE &&
+          existing.endDate &&
+          existing.endDate.getTime() > paidAt.getTime() &&
+          PLAN_CATALOG.get(existing.planId)?.type !== PlanType.PT_PACK
+        ) {
+          if (!latestEnd || existing.endDate.getTime() > latestEnd.getTime()) {
+            latestEnd = existing.endDate;
+          }
+        }
+      }
+      if (latestEnd) {
+        effectiveStartDate = latestEnd;
+        eventType = SubscriptionEventType.RENEWED;
+      }
+    }
+
     membership.status = MembershipStatus.ACTIVE;
-    membership.startDate = paidAt;
+    membership.startDate = effectiveStartDate;
     membership.endDate = plan.durationDays
-      ? new Date(paidAt.getTime() + plan.durationDays * 86_400_000)
+      ? new Date(effectiveStartDate.getTime() + plan.durationDays * 86_400_000)
       : null;
     membership.sessionsLeft = plan.totalSessions;
-    membership.events.push({ type: SubscriptionEventType.ACTIVATED, at: paidAt });
+    membership.events.push({ type: eventType, at: paidAt });
 
     await auditService.log({
       actorId: actor.id,
@@ -547,29 +604,65 @@ export class PaymentService {
     return { payment, membership };
   }
 
-  async refundPayment(paymentId: string, reason: string, actor: AuthenticatedUser) {
+  async refundPayment(
+    paymentId: string,
+    input: string | { reason: string; amount?: number; revokeMembership?: boolean },
+    actor: AuthenticatedUser
+  ) {
+    const reason = typeof input === 'string' ? input : input.reason;
+    const requestedAmount = typeof input === 'string' ? undefined : input.amount;
+    const requestedRevoke = typeof input === 'string' ? undefined : input.revokeMembership;
+
     if (await isDatabaseReachable()) {
       const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
       if (!payment) throw new PaymentError('Không tìm thấy giao dịch.', 404, 'NOT_FOUND');
       if (payment.status !== 'PAID') {
         throw new PaymentError('Chỉ có thể hoàn tiền cho giao dịch đã thanh toán (PAID).', 409, 'CONFLICT');
       }
-      const [updatedPayment] = await prisma.$transaction([
-        prisma.payment.update({
+      const refundAmount = requestedAmount ?? payment.finalAmount;
+      if (refundAmount <= 0 || refundAmount > payment.finalAmount) {
+        throw new PaymentError(
+          `Số tiền hoàn (${refundAmount.toLocaleString('vi-VN')}₫) không được vượt quá thực thu hóa đơn (${payment.finalAmount.toLocaleString('vi-VN')}₫).`,
+          422,
+          'INVALID_REFUND_AMOUNT'
+        );
+      }
+      const shouldRevoke = requestedRevoke ?? refundAmount >= payment.finalAmount;
+
+      const updatedPayment = await prisma.$transaction(async (tx) => {
+        const upPay = await tx.payment.update({
           where: { id: payment.id },
           data: { status: 'REFUNDED', note: reason },
-        }),
-        prisma.refund.create({
+        });
+        await tx.refund.create({
           data: {
             paymentId: payment.id,
-            amount: payment.finalAmount,
+            amount: refundAmount,
             reason,
             status: 'COMPLETED',
             processedById: actor.id,
             processedAt: new Date(),
           },
-        }),
-      ]);
+        });
+        if (shouldRevoke) {
+          const cancelled = await tx.membership.updateMany({
+            where: { id: payment.membershipId, status: { in: ['ACTIVE', 'FROZEN'] } },
+            data: { status: 'CANCELLED' },
+          });
+          if (cancelled.count > 0) {
+            await tx.subscriptionEvent.create({
+              data: {
+                membershipId: payment.membershipId,
+                type: 'CANCELLED',
+                reason: `Thu hồi gói do hoàn tiền: ${reason}`,
+                actorId: actor.id,
+              },
+            });
+          }
+        }
+        return upPay;
+      });
+
       await auditService.log({
         actorId: actor.id,
         actorRole: actor.role,
@@ -578,9 +671,14 @@ export class PaymentService {
         entityType: 'REFUND',
         entityId: payment.id,
         outcome: AuditOutcome.SUCCESS,
-        afterJson: { amount: payment.finalAmount, reason },
+        afterJson: {
+          amount: refundAmount,
+          isPartial: refundAmount < payment.finalAmount,
+          membershipRevoked: shouldRevoke,
+          reason,
+        },
       });
-      return updatedPayment;
+      return { ...updatedPayment, refundAmount, membershipRevoked: shouldRevoke };
     }
 
     const payment = paymentStore.get(paymentId);
@@ -591,8 +689,31 @@ export class PaymentService {
       throw new PaymentError('Chỉ có thể hoàn tiền cho giao dịch đã thanh toán (PAID).', 409, 'CONFLICT');
     }
 
+    const refundAmount = requestedAmount ?? payment.finalAmount;
+    if (refundAmount <= 0 || refundAmount > payment.finalAmount) {
+      throw new PaymentError(
+        `Số tiền hoàn (${refundAmount.toLocaleString('vi-VN')}₫) không được vượt quá thực thu hóa đơn (${payment.finalAmount.toLocaleString('vi-VN')}₫).`,
+        422,
+        'INVALID_REFUND_AMOUNT'
+      );
+    }
+    const shouldRevoke = requestedRevoke ?? refundAmount >= payment.finalAmount;
+
     payment.status = PaymentStatus.REFUNDED;
     payment.refundReason = reason;
+    payment.refundAmount = refundAmount;
+
+    if (shouldRevoke) {
+      const sub = membershipStore.get(payment.membershipId);
+      if (sub && (sub.status === MembershipStatus.ACTIVE || sub.status === MembershipStatus.FROZEN)) {
+        sub.status = MembershipStatus.CANCELLED;
+        sub.events.push({
+          type: SubscriptionEventType.CANCELLED,
+          reason: `Thu hồi gói do hoàn tiền: ${reason}`,
+          at: new Date(),
+        });
+      }
+    }
 
     await auditService.log({
       actorId: actor.id,
@@ -602,10 +723,15 @@ export class PaymentService {
       entityType: 'REFUND',
       entityId: payment.id,
       outcome: AuditOutcome.SUCCESS,
-      afterJson: { amount: payment.finalAmount, reason },
+      afterJson: {
+        amount: refundAmount,
+        isPartial: refundAmount < payment.finalAmount,
+        membershipRevoked: shouldRevoke,
+        reason,
+      },
     });
 
-    return payment;
+    return { ...payment, refundAmount, membershipRevoked: shouldRevoke };
   }
 
   async freezeSubscription(subId: string, reason: string, actor: AuthenticatedUser) {
@@ -668,7 +794,16 @@ export class PaymentService {
 
   async unfreezeSubscription(subId: string, reason: string, actor: AuthenticatedUser) {
     if (await isDatabaseReachable()) {
-      const sub = await prisma.membership.findUnique({ where: { id: subId } });
+      const sub = await prisma.membership.findUnique({
+        where: { id: subId },
+        include: {
+          events: {
+            where: { type: 'FROZEN' },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+          },
+        },
+      });
       if (!sub) throw new PaymentError('Không tìm thấy gói hội viên.', 404, 'NOT_FOUND');
       if (actor.role !== Role.SUPER_ADMIN && !actor.branchIds.includes(sub.branchId)) {
         throw new PaymentError(
@@ -680,10 +815,18 @@ export class PaymentService {
       if (sub.status !== 'FROZEN') {
         throw new PaymentError('Chỉ có thể mở lại gói đang ở trạng thái FROZEN.', 409, 'CONFLICT');
       }
+      const now = new Date();
+      const frozenAt = sub.events[0]?.createdAt ?? sub.updatedAt;
+      const frozenMs = Math.max(0, now.getTime() - frozenAt.getTime());
+      const compensatedEndDate = sub.endDate
+        ? new Date(sub.endDate.getTime() + frozenMs)
+        : null;
+
       const updated = await prisma.membership.update({
         where: { id: sub.id },
         data: {
           status: 'ACTIVE',
+          endDate: compensatedEndDate,
           events: { create: { type: 'UNFROZEN', reason, actorId: actor.id } },
         },
       });
@@ -695,7 +838,12 @@ export class PaymentService {
         entityType: 'MEMBERSHIP',
         entityId: sub.id,
         outcome: AuditOutcome.SUCCESS,
-        afterJson: { reason },
+        afterJson: {
+          reason,
+          compensatedDays: Math.round(frozenMs / 86_400_000),
+          previousEndDate: sub.endDate?.toISOString() ?? null,
+          newEndDate: compensatedEndDate?.toISOString() ?? null,
+        },
       });
       return updated;
     }
@@ -715,8 +863,17 @@ export class PaymentService {
       throw new PaymentError('Chỉ có thể mở lại gói đang ở trạng thái FROZEN.', 409, 'CONFLICT');
     }
 
+    const now = new Date();
+    const lastFrozen = [...sub.events]
+      .reverse()
+      .find((ev) => ev.type === SubscriptionEventType.FROZEN);
+    const frozenMs = lastFrozen ? Math.max(0, now.getTime() - lastFrozen.at.getTime()) : 0;
+    if (sub.endDate && frozenMs > 0) {
+      sub.endDate = new Date(sub.endDate.getTime() + frozenMs);
+    }
+
     sub.status = MembershipStatus.ACTIVE;
-    sub.events.push({ type: SubscriptionEventType.UNFROZEN, reason, at: new Date() });
+    sub.events.push({ type: SubscriptionEventType.UNFROZEN, reason, at: now });
 
     await auditService.log({
       actorId: actor.id,
@@ -832,6 +989,254 @@ export class PaymentService {
       status: payment.status,
       finalAmount: payment.finalAmount,
       paidAt: payment.paidAt,
+    };
+  }
+
+  // Customer clicks "Tôi đã quét mã QR chuyển khoản" -> strictly stays PENDING until Gym Staff confirms real money!
+  async reportQrScanned(paymentId: string, actor: AuthenticatedUser) {
+    const tag = '[KHÁCH ĐÃ QUÉT QR] Khách báo đã chuyển khoản VietQR — Chờ nhân viên Gym đối soát & duyệt tiền thật.';
+    if (await isDatabaseReachable()) {
+      const payment = await prisma.payment.findUnique({
+        where: { id: paymentId },
+        include: { member: { select: { userId: true } } },
+      });
+      if (!payment) {
+        throw new PaymentError('Không tìm thấy hóa đơn thanh toán.', 404, 'NOT_FOUND');
+      }
+      if (actor.role === Role.MEMBER && payment.member.userId !== actor.id) {
+        throw new PaymentError('Bạn không thể thao tác trên hóa đơn của người khác.', 403, 'FORBIDDEN');
+      }
+      if (payment.status !== 'PENDING') {
+        throw new PaymentError('Hóa đơn này đã được xử lý trước đó.', 409, 'CONFLICT');
+      }
+
+      const updated = await prisma.payment.update({
+        where: { id: payment.id },
+        data: { note: tag },
+      });
+
+      await auditService.log({
+        actorId: actor.id,
+        actorRole: actor.role,
+        branchId: payment.branchId,
+        action: 'PAYMENT_QR_SCANNED_REPORTED',
+        entityType: 'PAYMENT',
+        entityId: payment.id,
+        outcome: AuditOutcome.SUCCESS,
+        afterJson: { invoiceCode: payment.invoiceCode, status: 'PENDING' },
+      });
+
+      return {
+        id: updated.id,
+        invoiceCode: updated.invoiceCode,
+        status: updated.status,
+        qrReported: true,
+        note: updated.note,
+      };
+    }
+
+    const payment = paymentStore.get(paymentId);
+    if (!payment) {
+      throw new PaymentError('Không tìm thấy hóa đơn thanh toán.', 404, 'NOT_FOUND');
+    }
+    if (actor.role === Role.MEMBER && payment.memberId !== actor.id) {
+      throw new PaymentError('Bạn không thể thao tác trên hóa đơn của người khác.', 403, 'FORBIDDEN');
+    }
+    if (payment.status !== PaymentStatus.PENDING) {
+      throw new PaymentError('Hóa đơn này đã được xử lý trước đó.', 409, 'CONFLICT');
+    }
+    payment.note = tag;
+    return {
+      id: payment.id,
+      invoiceCode: payment.invoiceCode,
+      status: payment.status,
+      qrReported: true,
+      note: payment.note,
+    };
+  }
+
+  // Full 360-degree Invoice Detail (for Member own invoice & Staff/Accountant reconciliation + Bill Print)
+  async getDetail(paymentId: string, actor: AuthenticatedUser) {
+    if (await isDatabaseReachable()) {
+      const payment = await prisma.payment.findUnique({
+        where: { id: paymentId },
+        include: {
+          branch: { select: { id: true, code: true, name: true, address: true, phone: true } },
+          member: {
+            select: {
+              id: true,
+              userId: true,
+              qrToken: true,
+              user: { select: { fullName: true, email: true, phone: true } },
+            },
+          },
+          membership: {
+            include: {
+              plan: { select: { id: true, name: true, type: true, durationDays: true, totalSessions: true } },
+            },
+          },
+          appliedMemberVoucher: {
+            include: {
+              voucher: {
+                select: {
+                  code: true,
+                  discountType: true,
+                  discountValue: true,
+                  promotion: { select: { name: true } },
+                },
+              },
+            },
+          },
+          createdBy: { select: { fullName: true, role: true } },
+          confirmedBy: { select: { fullName: true, role: true } },
+          refunds: {
+            include: { processedBy: { select: { fullName: true } } },
+            orderBy: { createdAt: 'desc' },
+          },
+        },
+      });
+
+      if (!payment) {
+        throw new PaymentError('Không tìm thấy hóa đơn thanh toán.', 404, 'NOT_FOUND');
+      }
+      if (actor.role === Role.MEMBER && payment.member.userId !== actor.id) {
+        throw new PaymentError('Bạn không có quyền xem chi tiết hóa đơn của người khác.', 403, 'FORBIDDEN');
+      }
+      if (
+        (actor.role === Role.RECEPTIONIST || actor.role === Role.BRANCH_MANAGER) &&
+        !actor.branchIds.includes(payment.branchId)
+      ) {
+        throw new PaymentError('Không có quyền xem hóa đơn thuộc chi nhánh khác.', 403, 'FORBIDDEN_BRANCH_SCOPE');
+      }
+
+      return {
+        id: payment.id,
+        invoiceCode: payment.invoiceCode,
+        status: payment.status,
+        method: payment.method,
+        subtotalAmount: payment.subtotalAmount,
+        discountAmount: payment.discountAmount,
+        finalAmount: payment.finalAmount,
+        providerRef: payment.providerRef,
+        note: payment.note,
+        paidAt: payment.paidAt,
+        createdAt: payment.createdAt,
+        branch: payment.branch,
+        member: {
+          id: payment.member.id,
+          fullName: payment.member.user.fullName,
+          email: payment.member.user.email,
+          phone: payment.member.user.phone,
+          qrToken: payment.member.qrToken,
+        },
+        membership: {
+          id: payment.membership.id,
+          planName: payment.membership.plan.name,
+          planType: payment.membership.plan.type,
+          durationDays: payment.membership.plan.durationDays,
+          totalSessions: payment.membership.plan.totalSessions,
+          sessionsLeft: payment.membership.sessionsLeft,
+          startDate: payment.membership.startDate,
+          endDate: payment.membership.endDate,
+          status: payment.membership.status,
+        },
+        voucher: payment.appliedMemberVoucher
+          ? {
+              code: payment.appliedMemberVoucher.voucher.code,
+              campaignName: payment.appliedMemberVoucher.voucher.promotion.name,
+              discountType: payment.appliedMemberVoucher.voucher.discountType,
+              discountValue: payment.appliedMemberVoucher.voucher.discountValue,
+            }
+          : null,
+        createdByName: payment.createdBy.fullName,
+        confirmedByName: payment.confirmedBy?.fullName ?? null,
+        refunds: payment.refunds.map((rf) => ({
+          id: rf.id,
+          amount: rf.amount,
+          reason: rf.reason,
+          status: rf.status,
+          processedByName: rf.processedBy.fullName,
+          processedAt: rf.processedAt ?? rf.createdAt,
+        })),
+      };
+    }
+
+    const payment = paymentStore.get(paymentId);
+    if (!payment) {
+      throw new PaymentError('Không tìm thấy hóa đơn thanh toán.', 404, 'NOT_FOUND');
+    }
+    if (actor.role === Role.MEMBER && payment.memberId !== actor.id) {
+      throw new PaymentError('Bạn không có quyền xem chi tiết hóa đơn của người khác.', 403, 'FORBIDDEN');
+    }
+    if (
+      (actor.role === Role.RECEPTIONIST || actor.role === Role.BRANCH_MANAGER) &&
+      !actor.branchIds.includes(payment.branchId)
+    ) {
+      throw new PaymentError('Không có quyền xem hóa đơn thuộc chi nhánh khác.', 403, 'FORBIDDEN_BRANCH_SCOPE');
+    }
+
+    const sub = membershipStore.get(payment.membershipId);
+    const plan = sub ? PLAN_CATALOG.get(sub.planId) : undefined;
+    return {
+      id: payment.id,
+      invoiceCode: payment.invoiceCode,
+      status: payment.status,
+      method: payment.method,
+      subtotalAmount: payment.subtotalAmount,
+      discountAmount: payment.discountAmount,
+      finalAmount: payment.finalAmount,
+      providerRef: null,
+      note: payment.note ?? payment.refundReason ?? null,
+      paidAt: payment.paidAt,
+      createdAt: payment.createdAt,
+      branch: {
+        id: payment.branchId,
+        code: 'Q1-MAIN',
+        name: 'Gym Signature — Quận 1',
+        address: '128 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP.HCM',
+        phone: '028-3822-0001',
+      },
+      member: {
+        id: payment.memberId,
+        fullName: actor.fullName,
+        email: actor.email,
+        phone: null,
+        qrToken: 'QR-Q1-MEMBER-001',
+      },
+      membership: {
+        id: sub?.id ?? payment.membershipId,
+        planName: plan?.name ?? 'Gói hội viên FitCore',
+        planType: plan?.type ?? 'MONTHLY',
+        durationDays: plan?.durationDays ?? 30,
+        totalSessions: plan?.totalSessions ?? null,
+        sessionsLeft: sub?.sessionsLeft ?? null,
+        startDate: sub?.startDate ?? payment.createdAt,
+        endDate: sub?.endDate ?? null,
+        status: sub?.status ?? 'PENDING_PAYMENT',
+      },
+      voucher: payment.appliedMemberVoucherId
+        ? {
+            code: 'VOUCHER',
+            campaignName: 'Ưu đãi FitCore',
+            discountType: 'FIXED',
+            discountValue: payment.discountAmount,
+          }
+        : null,
+      createdByName: actor.fullName,
+      confirmedByName: payment.confirmedById ? 'Nhân viên FitCore' : null,
+      refunds:
+        payment.status === PaymentStatus.REFUNDED
+          ? [
+              {
+                id: `rf_${payment.id}`,
+                amount: payment.refundAmount ?? payment.finalAmount,
+                reason: payment.refundReason ?? 'Hoàn tiền theo yêu cầu',
+                status: 'COMPLETED',
+                processedByName: 'Kế toán FitCore',
+                processedAt: payment.createdAt,
+              },
+            ]
+          : [],
     };
   }
 
@@ -1149,11 +1554,14 @@ export class PaymentService {
     };
   }
 
-  async listPayments(actor: AuthenticatedUser) {
+  async listPayments(actor: AuthenticatedUser, branchId?: string) {
+    const reqBranch = branchId && branchId !== 'ALL' ? branchId.trim() : undefined;
+
     if (await isDatabaseReachable()) {
       const paymentInclude = {
         membership: { include: { plan: true } },
         member: { include: { user: { select: { fullName: true, email: true, phone: true } } } },
+        refunds: { select: { id: true, amount: true, reason: true } },
       };
       if (actor.role === Role.MEMBER) {
         const member = await prisma.member.findUnique({ where: { userId: actor.id }, select: { id: true } });
@@ -1164,14 +1572,18 @@ export class PaymentService {
           orderBy: { createdAt: 'desc' },
         });
       }
-      if (actor.role === Role.SUPER_ADMIN) {
+      if (actor.role === Role.SUPER_ADMIN || actor.role === Role.ACCOUNTANT) {
         return prisma.payment.findMany({
+          where: reqBranch ? { branchId: reqBranch } : undefined,
           include: paymentInclude,
           orderBy: { createdAt: 'desc' },
         });
       }
+      if (reqBranch && !actor.branchIds.includes(reqBranch)) {
+        return [];
+      }
       return prisma.payment.findMany({
-        where: { branchId: { in: actor.branchIds } },
+        where: { branchId: reqBranch ? reqBranch : { in: actor.branchIds } },
         include: paymentInclude,
         orderBy: { createdAt: 'desc' },
       });
@@ -1179,8 +1591,11 @@ export class PaymentService {
 
     return Array.from(paymentStore.values()).filter((p) => {
       if (actor.role === Role.MEMBER) return p.memberId === actor.id;
-      if (actor.role === Role.SUPER_ADMIN) return true;
-      return actor.branchIds.includes(p.branchId);
+      if (actor.role === Role.SUPER_ADMIN || actor.role === Role.ACCOUNTANT) {
+        return !reqBranch || p.branchId === reqBranch;
+      }
+      if (reqBranch && !actor.branchIds.includes(reqBranch)) return false;
+      return reqBranch ? p.branchId === reqBranch : actor.branchIds.includes(p.branchId);
     });
   }
 }

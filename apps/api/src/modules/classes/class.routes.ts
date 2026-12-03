@@ -25,6 +25,20 @@ classRoutes.post(
   (req, res) => void classController.createSession(req, res)
 );
 
+classRoutes.post(
+  '/sessions/batch-weekly',
+  authMiddleware,
+  roleMiddleware(Role.SUPER_ADMIN, Role.BRANCH_MANAGER),
+  (req, res) => void classController.createBatchWeekly(req, res)
+);
+
+classRoutes.patch(
+  '/sessions/:sessionId',
+  authMiddleware,
+  roleMiddleware(Role.SUPER_ADMIN, Role.BRANCH_MANAGER),
+  (req, res) => void classController.updateSession(req, res)
+);
+
 classRoutes.patch(
   '/sessions/:sessionId/cancel',
   authMiddleware,

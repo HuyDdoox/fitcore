@@ -4,6 +4,7 @@ import {
   PaymentWebhookSchema,
   PayosWebhookSchema,
   ReasonSchema,
+  RefundSchema,
   SepayWebhookSchema,
 } from './payment.schema.js';
 import { PaymentError, paymentService, VoucherError } from './payment.service.js';
@@ -39,7 +40,8 @@ export class PaymentController {
       res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
       return;
     }
-    const data = await paymentService.listPayments(req.user);
+    const branchId = typeof req.query.branchId === 'string' ? req.query.branchId : undefined;
+    const data = await paymentService.listPayments(req.user, branchId);
     res.status(200).json({ success: true, data });
   }
 
@@ -53,6 +55,32 @@ export class PaymentController {
       res.status(200).json({ success: true, data });
     } catch (err) {
       handleErr(res, err, 'Không thể kiểm tra trạng thái thanh toán.');
+    }
+  }
+
+  async detail(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
+      return;
+    }
+    try {
+      const data = await paymentService.getDetail(req.params.id, req.user);
+      res.status(200).json({ success: true, data });
+    } catch (err) {
+      handleErr(res, err, 'Không thể tải chi tiết hóa đơn.');
+    }
+  }
+
+  async reportQrScanned(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
+      return;
+    }
+    try {
+      const data = await paymentService.reportQrScanned(req.params.id, req.user);
+      res.status(200).json({ success: true, data });
+    } catch (err) {
+      handleErr(res, err, 'Không thể ghi nhận xác nhận quét mã QR.');
     }
   }
 
@@ -256,7 +284,7 @@ export class PaymentController {
       res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
       return;
     }
-    const parsed = ReasonSchema.safeParse(req.body);
+    const parsed = RefundSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
         success: false,
@@ -266,7 +294,7 @@ export class PaymentController {
       return;
     }
     try {
-      const data = await paymentService.refundPayment(req.params.id, parsed.data.reason, req.user);
+      const data = await paymentService.refundPayment(req.params.id, parsed.data, req.user);
       res.status(200).json({ success: true, data });
     } catch (err) {
       handleErr(res, err, 'Không thể hoàn tiền.');

@@ -21,6 +21,12 @@ export const ReasonSchema = z.object({
   reason: z.string().trim().min(5, 'Vui lòng nhập lý do tối thiểu 5 ký tự.'),
 });
 
+export const RefundSchema = z.object({
+  reason: z.string().trim().min(5, 'Vui lòng nhập lý do hoàn tiền tối thiểu 5 ký tự.'),
+  amount: z.coerce.number().positive('Số tiền hoàn phải lớn hơn 0.').optional(),
+  revokeMembership: z.boolean().optional(),
+});
+
 export const PaymentWebhookSchema = z.object({
   invoiceCode: z.string().trim().min(3, 'Thiếu mã hóa đơn invoiceCode.'),
   amount: z.coerce.number().positive('Số tiền thanh toán phải lớn hơn 0.'),
@@ -50,6 +56,7 @@ export const PayosWebhookSchema = z.object({
 
 export type CheckoutInput = z.infer<typeof CheckoutSchema>;
 export type ReasonInput = z.infer<typeof ReasonSchema>;
+export type RefundInput = z.infer<typeof RefundSchema>;
 export type PaymentWebhookInput = z.infer<typeof PaymentWebhookSchema>;
 export type SepayWebhookInput = z.infer<typeof SepayWebhookSchema>;
 export type PayosWebhookInput = z.infer<typeof PayosWebhookSchema>;

@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import {
+  CreateWorkoutPlanSchema,
   LogClientProgressSchema,
   UpdatePtBookingStatusSchema,
   UpdateTrainerProfileSchema,
@@ -110,6 +111,32 @@ export class TrainerController {
     }
     try {
       const data = await trainerService.logClientProgress(
+        req.params.memberId,
+        parsed.data,
+        req.user
+      );
+      res.status(201).json({ success: true, data });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  }
+
+  async createWorkoutPlan(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
+      return;
+    }
+    const parsed = CreateWorkoutPlanSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        message: parsed.error.issues[0]?.message || 'Nội dung giáo án không hợp lệ.',
+        code: 'VALIDATION_ERROR',
+      });
+      return;
+    }
+    try {
+      const data = await trainerService.createWorkoutPlan(
         req.params.memberId,
         parsed.data,
         req.user

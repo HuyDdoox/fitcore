@@ -18,6 +18,7 @@ export interface UserRecord {
   passwordHash: string;
   fullName: string;
   phone?: string | null;
+  avatarUrl?: string | null;
   role: Role;
   branchIds: string[];
   isActive: boolean;
@@ -157,6 +158,7 @@ function toSafeUserDto(user: UserRecord) {
     email: user.email,
     fullName: user.fullName,
     phone: user.phone ?? null,
+    avatarUrl: user.avatarUrl ?? null,
     role: user.role,
     branchIds: user.branchIds,
     isActive: user.isActive,
@@ -200,6 +202,7 @@ export class AuthService {
           passwordHash: dbUser.passwordHash,
           fullName: dbUser.fullName,
           phone: dbUser.phone,
+          avatarUrl: dbUser.avatarUrl,
           role: dbUser.role as Role,
           branchIds: dbUser.branchRoles.map((b) => b.branchId),
           isActive: dbUser.isActive,
@@ -485,6 +488,7 @@ export class AuthService {
           passwordHash: dbUser.passwordHash,
           fullName: dbUser.fullName,
           phone: dbUser.phone,
+          avatarUrl: dbUser.avatarUrl,
           role: dbUser.role as Role,
           branchIds: dbUser.branchRoles.map((b) => b.branchId),
           isActive: dbUser.isActive,
@@ -696,6 +700,7 @@ export class AuthService {
         passwordHash: dbUser.passwordHash,
         fullName: dbUser.fullName,
         phone: dbUser.phone,
+        avatarUrl: dbUser.avatarUrl,
         role: dbUser.role as Role,
         branchIds: dbUser.branchRoles.map((b) => b.branchId),
         isActive: dbUser.isActive,
