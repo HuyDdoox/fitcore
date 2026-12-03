@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Copy, Lock, QrCode } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Copy, FileText, Lock, QrCode } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { InvoiceDetailModal } from '@/components/invoices/InvoiceDetailModal';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -58,10 +59,13 @@ export default function CheckoutPage() {
   const [branchId, setBranchId] = useState('');
   const [selectedVoucherId, setSelectedVoucherId] = useState('');
   const [method, setMethod] = useState<'BANK_TRANSFER' | 'CASH'>('BANK_TRANSFER');
+  const [walletLoading, setWalletLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [simulating, setSimulating] = useState(false);
+  const [reportingQr, setReportingQr] = useState(false);
+  const [qrReported, setQrReported] = useState(false);
   const [payosLoading, setPayosLoading] = useState(false);
   const [result, setResult] = useState<CheckoutResult | null>(null);
+  const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null);
   const [bankCfg, setBankCfg] = useState<{
     activeGateway: 'SEPAY' | 'PAYOS';
     bankCode: string;
@@ -103,30 +107,28 @@ export default function CheckoutPage() {
     return () => window.clearInterval(timer);
   }, [result]);
 
-  const handleSimulateBankWebhook = async () => {
+  const handleReportQrScanned = async () => {
     if (!result) return;
-    setSimulating(true);
+    setReportingQr(true);
     try {
-      const res = await apiClient.post<ApiResponse<{ payment: { status: string } }>>(
-        `/payments/${result.payment.id}/simulate-webhook`
+      const res = await apiClient.post<ApiResponse<{ status: string; reported: boolean }>>(
+        `/payments/${result.payment.id}/report-qr-scanned`
       );
       if (res.data.success) {
-        setResult((prev) =>
-          prev ? { ...prev, payment: { ...prev.payment, status: 'PAID' } } : prev
-        );
-        toast.success(
-          'Ngân hàng đã báo có (PAID)!',
-          'Gói hội viên đã kích hoạt và sẵn sàng check-in QR.'
+        setQrReported(true);
+        toast.info(
+          'Đã ghi nhận bạn đã quét mã QR!',
+          'Hóa đơn đang ở trạng thái CHỜ DUYỆT. Nhân viên FitCore sẽ xác nhận tiền thật, kích hoạt gói và in bill cho bạn.'
         );
       }
     } catch (err) {
       toast.error(
-        'Giả lập thất bại',
+        'Không thể gửi thông báo quét QR',
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-          'Không thể giả lập báo có ngân hàng.'
+          'Vui lòng thử lại hoặc báo trực tiếp cho Lễ tân.'
       );
     } finally {
-      setSimulating(false);
+      setReportingQr(false);
     }
   };
 
@@ -169,7 +171,12 @@ export default function CheckoutPage() {
         if (res.data.success && res.data.data.length > 0) {
           setPlans(res.data.data);
           const match = queryPlanId ? res.data.data.find((p) => p.id === queryPlanId) : null;
-          setSelectedPlanId(match?.id ?? res.data.data[0].id);
+          const preferred =
+            match ??
+            res.data.data.find((p) => p.type === 'MONTHLY' && p.price >= 500_000) ??
+            res.data.data.find((p) => p.price >= 500_000) ??
+            res.data.data[0];
+          setSelectedPlanId(preferred.id);
         }
       })
       .catch(() => {});
@@ -185,6 +192,7 @@ export default function CheckoutPage() {
       .catch(() => {});
 
     if (user) {
+      setWalletLoading(true);
       void apiClient
         .get<ApiResponse<WalletItem[]>>('/vouchers/wallet')
         .then((res) => {
@@ -201,7 +209,8 @@ export default function CheckoutPage() {
             }
           }
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => setWalletLoading(false));
     }
   }, [user]);
 
@@ -233,10 +242,11 @@ export default function CheckoutPage() {
         idempotencyKey,
       });
       if (res.data.success) {
+        setQrReported(false);
         setResult(res.data.data);
         toast.success(
           'Tạo hóa đơn thành công',
-          `Mã HĐ ${res.data.data.payment.invoiceCode} — vui lòng hoàn tất thanh toán.`
+          `Mã HĐ ${res.data.data.payment.invoiceCode} — vui lòng quét QR hoặc thanh toán tại quầy để nhân viên duyệt.`
         );
       }
     } catch (err) {
@@ -302,7 +312,7 @@ export default function CheckoutPage() {
             result.payment.status === 'PAID' ? (
               <div className="border border-[#16A34A] bg-white p-8">
                 <div className="inline-flex items-center gap-2 bg-[#16A34A] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
-                  <Check className="h-4 w-4" /> THANH TOÁN THÀNH CÔNG (PAID)
+                  <Check className="h-4 w-4" /> THANH TOÁN THÀNH CÔNG
                 </div>
                 <h2 className="mt-4 text-2xl font-extrabold uppercase tracking-tight">
                   GÓI HỘI VIÊN ĐÃ ĐƯỢC KÍCH HOẠT!
@@ -319,12 +329,13 @@ export default function CheckoutPage() {
                   >
                     VÀO MEMBER PORTAL TẬP NGAY <ArrowRight className="h-4 w-4" />
                   </Link>
-                  <Link
-                    href="/member/billing"
-                    className="border border-[#0A0A0A] px-5 py-3.5 text-xs font-extrabold uppercase hover:bg-[#0A0A0A] hover:text-white"
+                  <button
+                    type="button"
+                    onClick={() => setDetailInvoiceId(result.payment.id)}
+                    className="inline-flex items-center gap-2 border border-[#0A0A0A] px-5 py-3.5 text-xs font-extrabold uppercase hover:bg-[#0A0A0A] hover:text-white"
                   >
-                    XEM BIÊN LAI
-                  </Link>
+                    <FileText className="h-4 w-4" /> XEM &amp; IN HÓA ĐƠN
+                  </button>
                 </div>
               </div>
             ) : (
@@ -332,7 +343,7 @@ export default function CheckoutPage() {
               <div className="flex items-center justify-between border-b border-[#E4E4E7] pb-4">
                 <div>
                   <p className="font-mono text-[11px] font-bold uppercase text-[#FF5500]">
-                    ● ĐANG CHỜ THANH TOÁN (TỰ ĐỘNG KIỂM TRA MỖI 3S)
+                    ● ĐANG CHỜ XÁC NHẬN THANH TOÁN
                   </p>
                   <h2 className="mt-1 text-lg font-extrabold uppercase">
                     {result.payment.method === 'BANK_TRANSFER'
@@ -385,8 +396,8 @@ export default function CheckoutPage() {
                       <p className="mt-1 font-mono text-sm font-extrabold">{transferContent}</p>
                     </div>
                     <p className="text-zinc-500">
-                      Hệ thống tự động lắng nghe báo có ngân hàng (Webhook SePay/PayOS) và kích hoạt
-                      gói ngay khi tiền về.
+                      Sau khi quét mã QR, vui lòng bấm xác nhận bên dưới để báo cho Lễ tân/Kế toán
+                      kiểm tra tiền thật, duyệt kích hoạt gói (PAID) và in bill chính thức.
                     </p>
                     {bankCfg.payosEnabled && (
                       <button
@@ -398,14 +409,29 @@ export default function CheckoutPage() {
                         {payosLoading ? 'ĐANG TẠO LINK PAYOS...' : 'MỞ TRANG THANH TOÁN PAYOS'}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      disabled={simulating}
-                      onClick={() => void handleSimulateBankWebhook()}
-                      className="w-full border border-[#16A34A] bg-[#16A34A]/10 py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-[#16A34A] transition hover:bg-[#16A34A] hover:text-white disabled:opacity-50"
-                    >
-                      {simulating ? 'ĐANG XÁC NHẬN...' : 'GIẢ LẬP NGÂN HÀNG BÁO CÓ (DEV TEST)'}
-                    </button>
+                    {qrReported ? (
+                      <div className="border border-[#FF5500] bg-orange-50 p-3 text-[#0A0A0A]">
+                        <p className="flex items-center gap-1.5 font-extrabold uppercase text-[#FF5500]">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          ĐÃ GỬI BÁO QUÉT QR — CHỜ NHÂN VIÊN DUYỆT TIỀN THẬT
+                        </p>
+                        <p className="mt-1 text-[11px] text-zinc-600">
+                          Hóa đơn vẫn ở trạng thái <strong>PENDING</strong> (chưa tính doanh thu)
+                          cho đến khi Lễ tân / Kế toán FitCore đối soát tài khoản và xác nhận PAID.
+                        </p>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={reportingQr}
+                        onClick={() => void handleReportQrScanned()}
+                        className="w-full border border-[#0A0A0A] bg-[#FF5500] py-3 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
+                      >
+                        {reportingQr
+                          ? 'ĐANG GỬI XÁC NHẬN...'
+                          : 'XÁC NHẬN ĐÃ CHUYỂN KHOẢN'}
+                      </button>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -422,15 +448,25 @@ export default function CheckoutPage() {
               )}
 
               <div className="mt-6 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDetailInvoiceId(result.payment.id)}
+                  className="inline-flex items-center gap-2 border border-[#0A0A0A] bg-white px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white"
+                >
+                  <FileText className="h-4 w-4" /> XEM CHI TIẾT HÓA ĐƠN
+                </button>
                 <Link
                   href="/member/billing"
                   className="inline-flex items-center gap-2 bg-[#0A0A0A] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#FF5500]"
                 >
-                  XEM LỊCH SỬ HÓA ĐƠN <ArrowRight className="h-4 w-4" />
+                  LỊCH SỬ HÓA ĐƠN <ArrowRight className="h-4 w-4" />
                 </Link>
                 <button
                   type="button"
-                  onClick={() => setResult(null)}
+                  onClick={() => {
+                    setQrReported(false);
+                    setResult(null);
+                  }}
                   className="border border-[#E4E4E7] px-5 py-3 text-xs font-bold uppercase text-zinc-600 hover:border-[#0A0A0A]"
                 >
                   TẠO ĐƠN KHÁC
@@ -503,7 +539,7 @@ export default function CheckoutPage() {
                     }`}
                   >
                     <p className="text-xs font-extrabold uppercase">TIỀN MẶT TẠI QUẦY</p>
-                    <p className="mt-1 text-xs text-zinc-500">Lễ tân xác nhận thu tiền (PAID)</p>
+                    <p className="mt-1 text-xs text-zinc-500">Thanh toán trực tiếp tại quầy Lễ tân</p>
                   </button>
                 </div>
               </div>
@@ -545,6 +581,12 @@ export default function CheckoutPage() {
                   </option>
                 ))}
               </select>
+              {currentWallet?.voucher && subtotal < currentWallet.voucher.minOrderAmount && (
+                <p className="mt-1.5 text-[11px] font-bold text-[#DC2626]">
+                  Mã {currentWallet.voucher.code} áp dụng cho gói từ{' '}
+                  {formatVnd(currentWallet.voucher.minOrderAmount)} trở lên.
+                </p>
+              )}
             </div>
 
             <div className="mt-4 space-y-2.5 text-sm tabular-nums">
@@ -565,7 +607,7 @@ export default function CheckoutPage() {
             {!result && (
               <button
                 type="button"
-                disabled={submitting || !currentPlan || !user}
+                disabled={submitting || walletLoading || !currentPlan || !user}
                 onClick={handleCheckout}
                 className="mt-6 flex w-full items-center justify-center gap-2 bg-[#FF5500] py-4 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
               >
@@ -576,6 +618,11 @@ export default function CheckoutPage() {
           </div>
         </div>
       </main>
+
+      <InvoiceDetailModal
+        paymentId={detailInvoiceId}
+        onClose={() => setDetailInvoiceId(null)}
+      />
 
       <PublicFooter />
     </div>
