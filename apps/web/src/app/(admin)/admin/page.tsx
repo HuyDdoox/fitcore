@@ -1,0 +1,252 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { Download, Search, User } from 'lucide-react';
+import type { ApiResponse } from '@gympilot/shared';
+import { useAdminBranchStore } from '@/lib/admin-branch-store';
+import { apiClient } from '@/lib/api';
+import { formatVnd } from '@/lib/utils';
+
+interface OverviewData {
+  branchScope: string;
+  kpis: {
+    totalRevenue: number;
+    paidTransactions: number;
+    activeSubscriptions: number;
+    totalCheckIns: number;
+    vouchersRedeemed: number;
+  };
+  planDistribution: Array<{ name: string; percent: number }>;
+  recentPayments?: Array<{
+    id: string;
+    invoiceCode: string;
+    memberName: string;
+    planName: string;
+    finalAmount: number;
+    method: string;
+    status: string;
+    createdAt: string;
+  }>;
+}
+
+export default function AdminOverviewPage() {
+  const { selectedBranchId } = useAdminBranchStore();
+  const [overview, setOverview] = useState<OverviewData | null>(null);
+  const [search, setSearch] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const query =
+      selectedBranchId && selectedBranchId !== 'ALL'
+        ? `?branchId=${encodeURIComponent(selectedBranchId)}`
+        : '';
+    void apiClient
+      .get<ApiResponse<OverviewData>>(`/reports/overview${query}`)
+      .then((res) => {
+        if (res.data.success) {
+          setOverview(res.data.data);
+          setErrorMsg(null);
+        }
+      })
+      .catch(() => {
+        setErrorMsg('Cần đăng nhập tài khoản Quản trị (SUPER_ADMIN / BRANCH_MANAGER / ACCOUNTANT) để xem số liệu.');
+      });
+  }, [selectedBranchId]);
+
+  const kpis = overview?.kpis;
+  const dist = overview?.planDistribution ?? [];
+  const payments = (overview?.recentPayments ?? []).filter(
+    (p) =>
+      !search ||
+      p.memberName.toLowerCase().includes(search.toLowerCase()) ||
+      p.invoiceCode.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const chartData = dist.map((d) => ({
+    name: d.name.slice(0, 14),
+    percent: d.percent,
+  }));
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
+            ADMIN PORTAL / TỔNG QUAN ĐIỀU HÀNH
+          </p>
+          <h1 className="text-xl font-extrabold uppercase tracking-tight">QUẢN TRỊ HỆ THỐNG</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 border border-[#0A0A0A] bg-white px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white"
+          >
+            <Download className="h-3.5 w-3.5" /> XUẤT BÁO CÁO
+          </button>
+          <div className="flex h-9 w-9 items-center justify-center bg-[#0A0A0A] text-white">
+            <User className="h-4 w-4" />
+          </div>
+        </div>
+      </header>
+
+      <main className="space-y-6 p-6">
+        {errorMsg && (
+          <div className="border border-[#FF5500] bg-[#FF5500]/10 p-4 text-xs font-bold text-[#0A0A0A]">
+            {errorMsg}
+          </div>
+        )}
+
+        {/* 4 Swiss KPI Cards */}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              GÓI ĐANG HOẠT ĐỘNG
+            </p>
+            <p className="mt-2 text-3xl font-extrabold tabular-nums">
+              {kpis ? kpis.activeSubscriptions : '—'}
+            </p>
+          </div>
+
+          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              TỔNG DOANH THU (PAID)
+            </p>
+            <p className="mt-2 text-3xl font-extrabold tabular-nums">
+              {kpis ? formatVnd(kpis.totalRevenue) : '—'}
+            </p>
+          </div>
+
+          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              LƯỢT CHECK-IN QR
+            </p>
+            <p className="mt-2 text-3xl font-extrabold tabular-nums">
+              {kpis ? kpis.totalCheckIns : '—'}
+            </p>
+          </div>
+
+          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              VOUCHER ĐÃ ĐỔI
+            </p>
+            <p className="mt-2 text-3xl font-extrabold tabular-nums">
+              {kpis ? kpis.vouchersRedeemed : '—'}
+            </p>
+          </div>
+        </div>
+
+        {/* Distribution Chart + Breakdown */}
+        <div className="grid gap-6 lg:grid-cols-12">
+          <div className="border border-[#E4E4E7] bg-white p-6 lg:col-span-8">
+            <h2 className="text-base font-extrabold uppercase tracking-tight">
+              PHÂN BỔ GÓI HỘI VIÊN (%) — DỮ LIỆU THẬT
+            </h2>
+            <div className="mt-4 h-60 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" vertical={false} />
+                  <XAxis dataKey="name" stroke="#71717A" fontSize={12} />
+                  <YAxis stroke="#71717A" fontSize={12} />
+                  <Tooltip />
+                  <Bar dataKey="percent" name="Tỷ trọng (%)" fill="#FF5500" radius={[0, 0, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between border border-[#E4E4E7] bg-white p-6 lg:col-span-4">
+            <h2 className="text-base font-extrabold uppercase tracking-tight">CƠ CẤU GÓI TẬP</h2>
+            <div className="my-4 space-y-4">
+              {dist.map((item, idx) => (
+                <div key={item.name}>
+                  <div className="flex justify-between text-xs font-extrabold uppercase">
+                    <span>{item.name}</span>
+                    <span className="tabular-nums">{item.percent}%</span>
+                  </div>
+                  <div className="mt-1.5 h-3 w-full bg-[#F5F5F7]">
+                    <div
+                      className={`h-full ${idx % 2 === 0 ? 'bg-[#0A0A0A]' : 'bg-[#FF5500]'}`}
+                      style={{ width: `${item.percent}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-zinc-500">
+              Phạm vi chi nhánh: <strong>{overview?.branchScope ?? 'ALL'}</strong>
+            </p>
+          </div>
+        </div>
+
+        {/* Recent Transactions Table */}
+        <div id="members" className="border border-[#E4E4E7] bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] px-6 py-4">
+            <h2 className="text-base font-extrabold uppercase tracking-tight">
+              GIAO DỊCH GẦN NHẤT
+            </h2>
+            <div className="flex items-center border border-[#E4E4E7] bg-[#F5F5F7] px-3 py-2 text-xs">
+              <Search className="mr-2 h-3.5 w-3.5 text-zinc-400" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm mã HĐ / hội viên..."
+                className="w-44 bg-transparent outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] uppercase text-zinc-600">
+                <tr>
+                  <th className="px-6 py-3">MÃ HÓA ĐƠN</th>
+                  <th className="px-6 py-3">HỘI VIÊN</th>
+                  <th className="px-6 py-3">GÓI TẬP</th>
+                  <th className="px-6 py-3">SỐ TIỀN</th>
+                  <th className="px-6 py-3">TRẠNG THÁI</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
+                {payments.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-6 text-center text-zinc-500">
+                      Chưa có giao dịch nào.
+                    </td>
+                  </tr>
+                ) : (
+                  payments.map((row) => (
+                    <tr key={row.id} className="hover:bg-[#F5F5F7]/60">
+                      <td className="px-6 py-3.5 font-mono font-bold">{row.invoiceCode}</td>
+                      <td className="px-6 py-3.5 font-bold">{row.memberName}</td>
+                      <td className="px-6 py-3.5 font-semibold">{row.planName}</td>
+                      <td className="px-6 py-3.5 font-bold">{formatVnd(row.finalAmount)}</td>
+                      <td className="px-6 py-3.5">
+                        <span
+                          className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
+                            row.status === 'PAID' ? 'bg-[#16A34A]' : 'bg-[#FF5500]'
+                          }`}
+                        >
+                          {row.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
