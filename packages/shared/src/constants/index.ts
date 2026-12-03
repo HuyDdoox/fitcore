@@ -23,10 +23,13 @@ export const MemberStatus = {
 export type MemberStatus = (typeof MemberStatus)[keyof typeof MemberStatus];
 
 export const PlanType = {
+  DROP_IN: 'DROP_IN',
+  WEEKLY: 'WEEKLY',
   MONTHLY: 'MONTHLY',
   QUARTERLY: 'QUARTERLY',
+  YEARLY: 'YEARLY',
   SESSION_PACK: 'SESSION_PACK',
-  DROP_IN: 'DROP_IN',
+  PT_PACK: 'PT_PACK',
 } as const;
 export type PlanType = (typeof PlanType)[keyof typeof PlanType];
 
@@ -103,6 +106,27 @@ export const DiscountType = {
   FIXED: 'FIXED',
 } as const;
 export type DiscountType = (typeof DiscountType)[keyof typeof DiscountType];
+
+export const VoucherAudience = {
+  PUBLIC: 'PUBLIC',
+  MEMBER_ONLY: 'MEMBER_ONLY',
+} as const;
+export type VoucherAudience = (typeof VoucherAudience)[keyof typeof VoucherAudience];
+
+export const ReviewStatus = {
+  PENDING: 'PENDING',
+  PUBLISHED: 'PUBLISHED',
+  HIDDEN: 'HIDDEN',
+} as const;
+export type ReviewStatus = (typeof ReviewStatus)[keyof typeof ReviewStatus];
+
+export const PostCategory = {
+  WORKOUT_GUIDE: 'WORKOUT_GUIDE',
+  NUTRITION: 'NUTRITION',
+  BEGINNER: 'BEGINNER',
+  MOTIVATION: 'MOTIVATION',
+} as const;
+export type PostCategory = (typeof PostCategory)[keyof typeof PostCategory];
 
 export const MemberVoucherStatus = {
   AVAILABLE: 'AVAILABLE',

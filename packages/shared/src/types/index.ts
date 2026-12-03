@@ -47,6 +47,7 @@ export interface UserDto {
   email: string;
   fullName: string;
   phone?: string | null;
+  avatarUrl?: string | null;
   role: Role;
   branchIds: string[];
   isActive: boolean;

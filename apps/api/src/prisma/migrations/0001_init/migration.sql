@@ -8,7 +8,7 @@ CREATE TYPE "BranchStatus" AS ENUM ('ACTIVE', 'INACTIVE');
 CREATE TYPE "MemberStatus" AS ENUM ('ACTIVE', 'PAUSED', 'EXPIRED', 'CANCELLED');
 
 -- CreateEnum
-CREATE TYPE "PlanType" AS ENUM ('MONTHLY', 'QUARTERLY', 'SESSION_PACK', 'DROP_IN');
+CREATE TYPE "PlanType" AS ENUM ('MONTHLY', 'QUARTERLY', 'SESSION_PACK', 'DROP_IN', 'PT_PACK');
 
 -- CreateEnum
 CREATE TYPE "MembershipStatus" AS ENUM ('PENDING_PAYMENT', 'ACTIVE', 'FROZEN', 'EXPIRED', 'CANCELLED');
@@ -93,6 +93,7 @@ CREATE TABLE "User" (
     "passwordHash" TEXT NOT NULL,
     "fullName" TEXT NOT NULL,
     "phone" TEXT,
+    "avatarUrl" TEXT,
     "role" "Role" NOT NULL,
     "isActive" BOOLEAN NOT NULL DEFAULT true,
     "refreshTokenHash" TEXT,
@@ -121,6 +122,7 @@ CREATE TABLE "Member" (
     "homeBranchId" TEXT NOT NULL,
     "dateOfBirth" TIMESTAMP(3),
     "gender" TEXT,
+    "heightCm" DOUBLE PRECISION,
     "notes" TEXT,
     "status" "MemberStatus" NOT NULL DEFAULT 'ACTIVE',
     "qrToken" TEXT NOT NULL,
@@ -138,12 +140,31 @@ CREATE TABLE "Trainer" (
     "branchId" TEXT NOT NULL,
     "specialty" TEXT,
     "bio" TEXT,
+    "workStartHour" INTEGER NOT NULL DEFAULT 5,
+    "workEndHour" INTEGER NOT NULL DEFAULT 22,
+    "offDays" INTEGER[] DEFAULT ARRAY[]::INTEGER[],
     "isActive" BOOLEAN NOT NULL DEFAULT true,
     "deletedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "Trainer_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "WorkoutPlan" (
+    "id" TEXT NOT NULL,
+    "memberId" TEXT NOT NULL,
+    "trainerId" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "goal" TEXT,
+    "schedule" TEXT NOT NULL,
+    "exercises" TEXT NOT NULL,
+    "notes" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "WorkoutPlan_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable

@@ -38,14 +38,14 @@ async function main(): Promise<void> {
     },
   });
 
-  // 2. Demo accounts for all 6 roles (ADR-008)
+  // 2. Demo accounts for all 6 roles (ADR-008) — clean realistic Vietnamese names
   const usersSpec: Array<{ email: string; fullName: string; role: Role; branchIds: string[] }> = [
-    { email: 'superadmin@gym.vn', fullName: 'Nguyễn Minh Quân (Super Admin)', role: Role.SUPER_ADMIN, branchIds: [branchMain.id, branchQ7.id] },
-    { email: 'manager.q1@gym.vn', fullName: 'Trần Hoàng Nam (Branch Manager Q1)', role: Role.BRANCH_MANAGER, branchIds: [branchMain.id] },
-    { email: 'reception.q1@gym.vn', fullName: 'Lê Thu Hà (Receptionist Q1)', role: Role.RECEPTIONIST, branchIds: [branchMain.id] },
-    { email: 'accountant@gym.vn', fullName: 'Phạm Bảo Châu (Accountant)', role: Role.ACCOUNTANT, branchIds: [branchMain.id, branchQ7.id] },
-    { email: 'trainer.q1@gym.vn', fullName: 'Võ Đức Anh (Trainer Q1)', role: Role.TRAINER, branchIds: [branchMain.id] },
-    { email: 'member@gym.vn', fullName: 'Đỗ Gia Hân (Member)', role: Role.MEMBER, branchIds: [branchMain.id] },
+    { email: 'superadmin@gym.vn', fullName: 'Nguyễn Minh Quân', role: Role.SUPER_ADMIN, branchIds: [branchMain.id] },
+    { email: 'manager.q1@gym.vn', fullName: 'Trần Hoàng Nam', role: Role.BRANCH_MANAGER, branchIds: [branchMain.id] },
+    { email: 'reception.q1@gym.vn', fullName: 'Lê Thu Hà', role: Role.RECEPTIONIST, branchIds: [branchMain.id] },
+    { email: 'accountant@gym.vn', fullName: 'Phạm Bảo Châu', role: Role.ACCOUNTANT, branchIds: [branchMain.id] },
+    { email: 'trainer.q1@gym.vn', fullName: 'Võ Đức Anh', role: Role.TRAINER, branchIds: [branchMain.id] },
+    { email: 'member@gym.vn', fullName: 'Đỗ Gia Hân', role: Role.MEMBER, branchIds: [branchMain.id] },
   ];
 
   const userMap = new Map<string, string>();
@@ -76,12 +76,17 @@ async function main(): Promise<void> {
   const trainerUserId = userMap.get('trainer.q1@gym.vn')!;
   await prisma.trainer.upsert({
     where: { userId: trainerUserId },
-    update: {},
+    update: {
+      specialty: 'Tăng Cơ & Thể Lực (NASM-CPT)',
+      bio: '8 năm huấn luyện sức mạnh, chỉnh form Squat/Deadlift chuẩn y khoa và tối ưu tăng cơ giảm mỡ.',
+      pricePerSession: 550000,
+    },
     create: {
       userId: trainerUserId,
       branchId: branchMain.id,
-      specialty: 'Strength & HIIT Conditioning',
-      bio: '8 năm kinh nghiệm huấn luyện thể lực & phục hồi vận động.',
+      specialty: 'Tăng Cơ & Thể Lực (NASM-CPT)',
+      bio: '8 năm huấn luyện sức mạnh, chỉnh form Squat/Deadlift chuẩn y khoa và tối ưu tăng cơ giảm mỡ.',
+      pricePerSession: 550000,
     },
   });
 
@@ -143,8 +148,27 @@ async function main(): Promise<void> {
       ],
     });
   } else {
-    const first = await prisma.plan.findFirst();
+    const first = await prisma.plan.findFirst({ where: { type: PlanType.MONTHLY } }) ?? await prisma.plan.findFirst();
     monthlyPlanId = first?.id ?? '';
+  }
+
+  // Ensure dedicated PT 1:1 Master Coaching Plan exists (PlanType.PT_PACK)
+  let ptPackPlan = await prisma.plan.findFirst({
+    where: { type: PlanType.PT_PACK, deletedAt: null },
+  });
+  if (!ptPackPlan) {
+    ptPackPlan = await prisma.plan.create({
+      data: {
+        branchId: branchMain.id,
+        name: 'PT 1:1 Master Coaching (12 Buổi)',
+        type: PlanType.PT_PACK,
+        price: 5400000,
+        durationDays: 90,
+        totalSessions: 12,
+        isActive: true,
+        description: 'Gói tập kèm riêng 1:1 cùng HLV cá nhân FitCore — tự động trừ buổi khi hoàn thành.',
+      },
+    });
   }
 
   // 4. Promotion & Voucher (Replaces Loyalty Points — ADR-004)
@@ -226,6 +250,31 @@ async function main(): Promise<void> {
     });
   }
 
+  // Ensure demo member also has an ACTIVE PT_PACK subscription (10 sessions left)
+  if (ptPackPlan) {
+    const existingPtSub = await prisma.membership.findFirst({
+      where: {
+        memberId: member.id,
+        status: MembershipStatus.ACTIVE,
+        plan: { type: PlanType.PT_PACK },
+      },
+    });
+    if (!existingPtSub) {
+      await prisma.membership.create({
+        data: {
+          memberId: member.id,
+          planId: ptPackPlan.id,
+          branchId: branchMain.id,
+          priceSnapshot: ptPackPlan.price,
+          startDate: now,
+          endDate: in90Days,
+          sessionsLeft: 10,
+          status: MembershipStatus.ACTIVE,
+        },
+      });
+    }
+  }
+
   // 6. Extra Voucher (20% off) assigned to demo member
   const voucher20 = await prisma.voucher.upsert({
     where: { code: 'FITCORE20' },
@@ -257,43 +306,133 @@ async function main(): Promise<void> {
     });
   }
 
-  // 7. Extra Trainers for rich PT Directory
+  // 7. Extra Trainers for rich PT Directory (9 PTs total in Q1-MAIN)
   const extraTrainers = [
     {
       email: 'trainer.lananh@gym.vn',
       fullName: 'Nguyễn Lan Anh',
+      avatarUrl: '/images/trainers/pt-lan-anh.jpg',
       branchId: branchMain.id,
-      specialty: 'Fat Loss & HIIT Conditioning',
-      bio: '6 năm kinh nghiệm huấn luyện giảm mỡ và cải thiện tim mạch.',
+      specialty: 'Giảm Mỡ, Yoga & Pilates (ACE)',
+      bio: '6 năm huấn luyện giảm mỡ bền vững, cải thiện cột sống cổ vai gáy và nâng cao sức bền tim mạch.',
+      pricePerSession: 500000,
+      workStartHour: 6,
+      workEndHour: 20,
     },
     {
       email: 'trainer.ducthinh@gym.vn',
       fullName: 'Lê Đức Thịnh',
-      branchId: branchQ7.id,
-      specialty: 'Boxing & Phục hồi chức năng',
-      bio: '7 năm kinh nghiệm Boxing chuyên sâu & phục hồi vận động.',
+      avatarUrl: '/images/trainers/pt-duc-thinh.jpg',
+      branchId: branchMain.id,
+      specialty: 'Boxing & Phục Hồi Vận Động (ISSA)',
+      bio: '7 năm huấn luyện Boxing đối kháng, rèn phản xạ linh hoạt và phục hồi chức năng khớp sau tập.',
+      pricePerSession: 500000,
+      workStartHour: 7,
+      workEndHour: 21,
+    },
+    {
+      email: 'trainer.minhtuan@gym.vn',
+      fullName: 'Phạm Minh Tuấn',
+      avatarUrl: '/images/trainers/pt-minh-tuan.jpg',
+      branchId: branchMain.id,
+      specialty: 'Powerlifting & Tăng Cơ (CSCS)',
+      bio: '9 năm huấn luyện nâng tạ chuyên sâu, thiết kế chu kỳ tăng cơ nạc và tối ưu sức mạnh nền tảng.',
+      pricePerSession: 650000,
+      workStartHour: 6,
+      workEndHour: 20,
+    },
+    {
+      email: 'trainer.khanhvy@gym.vn',
+      fullName: 'Trần Khánh Vy',
+      avatarUrl: '/images/trainers/pt-khanh-vy.jpg',
+      branchId: branchMain.id,
+      specialty: 'Độ Vóc Dáng Nữ & Glutes (NASM)',
+      bio: '5 năm huấn luyện siết gọn vòng eo, phát triển cơ mông đùi cân đối và tư vấn dinh dưỡng nữ giới.',
+      pricePerSession: 450000,
+      workStartHour: 7,
+      workEndHour: 21,
+    },
+    {
+      email: 'trainer.quochuy@gym.vn',
+      fullName: 'Đặng Quốc Huy',
+      avatarUrl: '/images/trainers/pt-quoc-huy.jpg',
+      branchId: branchMain.id,
+      specialty: 'Kickboxing & Đốt Mỡ HIIT (ISSA)',
+      bio: '6 năm huấn luyện Kickboxing thực chiến kết hợp bài tập thể lực cường độ cao đốt mỡ vượt trội.',
+      pricePerSession: 500000,
+      workStartHour: 8,
+      workEndHour: 22,
+    },
+    {
+      email: 'trainer.maiphuong@gym.vn',
+      fullName: 'Hoàng Mai Phương',
+      avatarUrl: '/images/trainers/pt-mai-phuong.jpg',
+      branchId: branchMain.id,
+      specialty: 'Yoga Trị Liệu & Pilates (RYT-500)',
+      bio: '7 năm huấn luyện Yoga trị liệu cổ vai gáy, cân bằng khung chậu và mở biên độ khớp linh hoạt.',
+      pricePerSession: 550000,
+      workStartHour: 6,
+      workEndHour: 19,
+    },
+    {
+      email: 'trainer.giabao@gym.vn',
+      fullName: 'Ngô Gia Bảo',
+      avatarUrl: '/images/trainers/pt-gia-bao.jpg',
+      branchId: branchMain.id,
+      specialty: 'Phục Hồi Chấn Thương (NASM-CES)',
+      bio: '8 năm huấn luyện phục hồi chấn thương khớp gối, vai, lưng dưới và chỉnh sai lệch tư thế đứng.',
+      pricePerSession: 600000,
+      workStartHour: 7,
+      workEndHour: 20,
+    },
+    {
+      email: 'trainer.thanhthao@gym.vn',
+      fullName: 'Bùi Thanh Thảo',
+      avatarUrl: '/images/trainers/pt-thanh-thao.jpg',
+      branchId: branchMain.id,
+      specialty: 'Cycling & Cardio Phục Hồi (ACE)',
+      bio: '4 năm huấn luyện đạp xe trong nhà, tăng sức bền tim mạch và đồng hành giảm cân cho người mới.',
+      pricePerSession: 400000,
+      workStartHour: 6,
+      workEndHour: 21,
     },
   ];
   for (const tSpec of extraTrainers) {
     const tu = await prisma.user.upsert({
       where: { email: tSpec.email },
-      update: { fullName: tSpec.fullName },
+      update: { fullName: tSpec.fullName, avatarUrl: tSpec.avatarUrl },
       create: {
         email: tSpec.email,
         passwordHash,
         fullName: tSpec.fullName,
+        avatarUrl: tSpec.avatarUrl,
         role: Role.TRAINER,
         isActive: true,
       },
     });
+    await prisma.userBranchRole.upsert({
+      where: { userId_branchId: { userId: tu.id, branchId: tSpec.branchId } },
+      update: { role: Role.TRAINER },
+      create: { userId: tu.id, branchId: tSpec.branchId, role: Role.TRAINER },
+    });
     await prisma.trainer.upsert({
       where: { userId: tu.id },
-      update: {},
+      update: {
+        branchId: tSpec.branchId,
+        specialty: tSpec.specialty,
+        bio: tSpec.bio,
+        pricePerSession: tSpec.pricePerSession,
+        workStartHour: tSpec.workStartHour,
+        workEndHour: tSpec.workEndHour,
+      },
       create: {
         userId: tu.id,
         branchId: tSpec.branchId,
         specialty: tSpec.specialty,
         bio: tSpec.bio,
+        pricePerSession: tSpec.pricePerSession,
+        workStartHour: tSpec.workStartHour,
+        workEndHour: tSpec.workEndHour,
       },
     });
   }
@@ -453,7 +592,7 @@ async function main(): Promise<void> {
           sortOrder: 1,
           tabLabel: 'KHÔNG GIAN HIỆN ĐẠI',
           iconKey: 'layers',
-          badgeText: '0PX SWISS',
+          badgeText: 'SIGNATURE',
           studioTag: 'FITCORE STUDIO',
           headlineWhite: 'NÂNG TẦM SỨC KHỎE',
           headlineOrange: 'KIẾN TẠO VÓC DÁNG',

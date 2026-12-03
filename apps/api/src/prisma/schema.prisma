@@ -34,10 +34,13 @@ enum MemberStatus {
 }
 
 enum PlanType {
+  DROP_IN
+  WEEKLY
   MONTHLY
   QUARTERLY
+  YEARLY
   SESSION_PACK
-  DROP_IN
+  PT_PACK
 }
 
 enum MembershipStatus {
@@ -103,6 +106,11 @@ enum DiscountType {
   FIXED
 }
 
+enum VoucherAudience {
+  PUBLIC
+  MEMBER_ONLY
+}
+
 enum MemberVoucherStatus {
   AVAILABLE
   USED
@@ -165,6 +173,7 @@ model User {
   passwordHash     String
   fullName         String
   phone            String?
+  avatarUrl        String?
   role             Role
   isActive         Boolean   @default(true)
   refreshTokenHash String?
@@ -206,6 +215,7 @@ model Member {
   homeBranch   Branch       @relation(fields: [homeBranchId], references: [id], onDelete: Restrict)
   dateOfBirth  DateTime?
   gender       String?
+  heightCm     Float?
   notes        String?
   status       MemberStatus @default(ACTIVE)
   qrToken      String       @unique @default(cuid())
@@ -221,28 +231,52 @@ model Member {
   ptBookings         PtBooking[]
   checkIns           CheckIn[]
   reviews            Review[]
+  workoutPlans       WorkoutPlan[]
 
   @@index([homeBranchId, status])
 }
 
 model Trainer {
-  id        String    @id @default(cuid())
-  userId    String    @unique
-  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
-  branchId  String
-  branch    Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  specialty String?
-  bio       String?
-  isActive  Boolean   @default(true)
-  deletedAt DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  branchId      String
+  branch        Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  specialty       String?
+  bio             String?
+  pricePerSession Int       @default(450000)
+  workStartHour   Int       @default(5)
+  workEndHour   Int       @default(22)
+  offDays       Int[]     @default([])
+  isActive      Boolean   @default(true)
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   classSessions ClassSession[]
   ptBookings    PtBooking[]
   reviews       Review[]
+  workoutPlans  WorkoutPlan[]
 
   @@index([branchId, isActive])
+}
+
+model WorkoutPlan {
+  id        String   @id @default(cuid())
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  trainerId String
+  trainer   Trainer  @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  title     String
+  goal      String?
+  schedule  String
+  exercises String
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([memberId, createdAt])
+  @@index([trainerId, createdAt])
 }
 
 // ============================================================================
@@ -386,7 +420,9 @@ model Voucher {
   id                String       @id @default(cuid())
   promotionId       String
   promotion         Promotion    @relation(fields: [promotionId], references: [id], onDelete: Restrict)
-  code              String       @unique
+  code              String          @unique
+  audience          VoucherAudience @default(PUBLIC)
+  description       String?
   discountType      DiscountType
   discountValue     Int
   maxDiscountAmount Int?
@@ -463,6 +499,7 @@ model GymClass {
   category        ClassCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   name            String
   description     String?
+  imageUrl        String?
   capacity        Int
   durationMin     Int            @default(60)
   requiresSession Boolean        @default(false)
@@ -618,6 +655,7 @@ enum ReviewType {
 }
 
 enum ReviewStatus {
+  PENDING
   PUBLISHED
   HIDDEN
 }
@@ -632,7 +670,7 @@ model Review {
   rating     Int
   title      String
   content    String
-  status     ReviewStatus @default(PUBLISHED)
+  status     ReviewStatus @default(PENDING)
   isFeatured Boolean      @default(false)
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
@@ -640,6 +678,38 @@ model Review {
   @@index([status, rating, isFeatured, createdAt])
   @@index([type, status])
   @@index([trainerId, status])
+}
+
+// ============================================================================
+// G2. OFFICIAL GYM COMMUNITY ARTICLES & KNOWLEDGE HUB
+// ============================================================================
+
+enum PostCategory {
+  WORKOUT_GUIDE
+  NUTRITION
+  BEGINNER
+  MOTIVATION
+}
+
+model CommunityPost {
+  id          String       @id @default(cuid())
+  title       String
+  summary     String
+  content     String
+  category    PostCategory
+  imageUrl    String?
+  authorName  String
+  authorRole  String       @default("Ban Huấn Luyện FitCore")
+  readTimeMin Int          @default(5)
+  ctaLabel    String?
+  ctaHref     String?
+  isFeatured  Boolean      @default(false)
+  isPublished Boolean      @default(true)
+  deletedAt   DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([isPublished, category, isFeatured, createdAt])
 }
 
 // ============================================================================
