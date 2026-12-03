@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
+import { uploadImageFile } from '@/lib/upload';
 
 type DataSource = 'BRANCHES' | 'PLANS' | 'TRAINERS' | 'CLASSES';
 type SortMode = 'ADMIN_SETUP' | 'TOP_POPULAR';
@@ -31,7 +32,7 @@ const EMPTY_FORM = {
   sortOrder: 5,
   tabLabel: '',
   iconKey: 'layers',
-  badgeText: '0PX SWISS',
+  badgeText: 'SIGNATURE',
   studioTag: 'FITCORE STUDIO',
   headlineWhite: '',
   headlineOrange: '',
@@ -49,6 +50,23 @@ export default function AdminBannersPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  const handleBannerFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const url = await uploadImageFile(file, 'banners');
+      setForm((prev) => ({ ...prev, imageUrl: url }));
+      toast.success('Đã tải ảnh Banner lên máy chủ!', 'Bấm LƯU BANNER để áp dụng ngay.');
+    } catch (err) {
+      toast.error('Tải ảnh thất bại', err instanceof Error ? err.message : 'Vui lòng thử lại.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
 
   const loadBanners = async () => {
     try {
@@ -229,13 +247,40 @@ export default function AdminBannersPage() {
                 </div>
               </div>
               <div className="sm:col-span-2">
-                <label className="block font-bold text-zinc-600">Đường dẫn ảnh Banner (URL hoặc /images/banners/...)</label>
-                <input
-                  value={form.imageUrl}
-                  onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                  placeholder="/images/banners/01-space.jpg hoặc https://..."
-                  className="mt-1 w-full border border-[#E4E4E7] px-3 py-2 font-mono"
-                />
+                <label className="block font-bold text-zinc-600">
+                  Ảnh Banner (Tải trực tiếp từ máy ≤ 2MB hoặc nhập URL)
+                </label>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <input
+                    value={form.imageUrl}
+                    onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                    placeholder="/images/banners/01-space.jpg hoặc https://..."
+                    className="min-w-0 flex-1 border border-[#E4E4E7] px-3 py-2 font-mono"
+                  />
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 bg-[#0A0A0A] px-3.5 py-2 text-[11px] font-extrabold uppercase text-white transition hover:bg-[#FF5500]">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>{uploadingImage ? 'ĐANG TẢI...' : 'TẢI ẢNH TỪ MÁY'}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={uploadingImage}
+                      onChange={(e) => void handleBannerFileUpload(e)}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                {form.imageUrl && (
+                  <div className="mt-2 flex items-center gap-3 border border-[#E4E4E7] bg-[#F5F5F7] p-2">
+                    <img
+                      src={form.imageUrl}
+                      alt="Xem trước Banner"
+                      className="h-12 w-24 border border-[#0A0A0A] object-cover"
+                    />
+                    <span className="truncate font-mono text-[10px] text-zinc-600">
+                      {form.imageUrl}
+                    </span>
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block font-bold text-zinc-600">Tiêu chí load dữ liệu</label>

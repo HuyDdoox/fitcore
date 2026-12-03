@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, FileSpreadsheet, RotateCcw, Search, ShieldCheck } from 'lucide-react';
+import { Award, Download, FileSpreadsheet, RotateCcw, Search, ShieldCheck } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
@@ -55,6 +55,29 @@ interface AuditLogItem {
   createdAt: string;
 }
 
+interface TrainerCommissionReport {
+  branchScope: string;
+  totals: {
+    totalCompletedSessions: number;
+    totalConfirmedSessions: number;
+    totalGrossRevenue: number;
+    totalCommissionAmount: number;
+    commissionRate: number;
+  };
+  items: Array<{
+    trainerId: string;
+    trainerName: string;
+    branchName: string;
+    specialty: string;
+    completedSessions: number;
+    confirmedSessions: number;
+    unitSessionPrice: number;
+    grossRevenue: number;
+    commissionRate: number;
+    commissionAmount: number;
+  }>;
+}
+
 export default function AdminFinancePage() {
   const { selectedBranchId } = useAdminBranchStore();
   const [from, setFrom] = useState('');
@@ -62,9 +85,11 @@ export default function AdminFinancePage() {
   const [method, setMethod] = useState('ALL');
   const [auditSearch, setAuditSearch] = useState('');
   const [report, setReport] = useState<FinanceReportData | null>(null);
+  const [commissions, setCommissions] = useState<TrainerCommissionReport | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [exportingComm, setExportingComm] = useState(false);
 
   const loadFinance = useCallback(async () => {
     setLoading(true);
@@ -79,15 +104,26 @@ export default function AdminFinancePage() {
       if (selectedBranchId && selectedBranchId !== 'ALL') auditParams.set('branchId', selectedBranchId);
       if (auditSearch.trim()) auditParams.set('action', auditSearch.trim());
 
-      const [finRes, audRes] = await Promise.all([
+      const commParams = new URLSearchParams();
+      if (selectedBranchId && selectedBranchId !== 'ALL') commParams.set('branchId', selectedBranchId);
+      if (from) commParams.set('from', from);
+      if (to) commParams.set('to', to);
+
+      const [finRes, audRes, commRes] = await Promise.all([
         apiClient.get<ApiResponse<FinanceReportData>>(
           `/reports/finance${params.toString() ? `?${params.toString()}` : ''}`
         ),
         apiClient.get<ApiResponse<AuditLogItem[]>>(`/audit-logs?${auditParams.toString()}`),
+        apiClient
+          .get<ApiResponse<TrainerCommissionReport>>(
+            `/reports/trainer-commissions${commParams.toString() ? `?${commParams.toString()}` : ''}`
+          )
+          .catch(() => null),
       ]);
 
       if (finRes.data.success) setReport(finRes.data.data);
       if (audRes.data.success) setAuditLogs(audRes.data.data);
+      if (commRes?.data.success) setCommissions(commRes.data.data);
     } catch {
       toast.error(
         'Không thể tải báo cáo tài chính',
@@ -106,6 +142,7 @@ export default function AdminFinancePage() {
     setExporting(true);
     try {
       const params = new URLSearchParams();
+      if (selectedBranchId && selectedBranchId !== 'ALL') params.set('branchId', selectedBranchId);
       if (from) params.set('from', from);
       if (to) params.set('to', to);
       if (method !== 'ALL') params.set('method', method);
@@ -127,6 +164,34 @@ export default function AdminFinancePage() {
       toast.error('Xuất CSV thất bại', 'Không thể tải báo cáo CSV lúc này.');
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleExportCommissionsCsv = async () => {
+    setExportingComm(true);
+    try {
+      const params = new URLSearchParams();
+      if (selectedBranchId && selectedBranchId !== 'ALL') params.set('branchId', selectedBranchId);
+      if (from) params.set('from', from);
+      if (to) params.set('to', to);
+
+      const res = await apiClient.get<Blob>(
+        `/reports/export-commissions-csv${params.toString() ? `?${params.toString()}` : ''}`,
+        { responseType: 'blob' }
+      );
+      const url = window.URL.createObjectURL(res.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `fitcore-pt-commissions-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Đã xuất bảng lương hoa hồng PT', 'File CSV UTF-8 BOM sẵn sàng mở bằng Excel.');
+    } catch {
+      toast.error('Xuất CSV hoa hồng thất bại', 'Không thể tải báo cáo hoa hồng PT lúc này.');
+    } finally {
+      setExportingComm(false);
     }
   };
 
@@ -317,6 +382,87 @@ export default function AdminFinancePage() {
             </div>
           </section>
         </div>
+
+        {/* Trainer PT 1:1 Commission Reconciliation Table (35%) */}
+        <section className="border border-[#E4E4E7] bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] px-6 py-4">
+            <div className="flex items-center gap-2 text-sm font-extrabold uppercase">
+              <Award className="h-4 w-4 text-[#FF5500]" />
+              <span>BẢNG ĐỐI SOÁT HOA HỒNG DẠY PT 1:1 CỦA HLV (35%)</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
+              {commissions && (
+                <>
+                  <span className="border border-[#E4E4E7] bg-[#F5F5F7] px-3 py-1 font-mono">
+                    {commissions.totals.totalCompletedSessions} BUỔI HOÀN THÀNH
+                  </span>
+                  <span className="bg-[#0A0A0A] px-3 py-1 font-mono text-[#FF5500]">
+                    TỔNG HOA HỒNG: {formatVnd(commissions.totals.totalCommissionAmount)}
+                  </span>
+                </>
+              )}
+              <button
+                type="button"
+                disabled={exportingComm}
+                onClick={() => void handleExportCommissionsCsv()}
+                className="inline-flex items-center gap-1.5 border border-[#0A0A0A] bg-white px-3 py-1.5 text-[11px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>{exportingComm ? 'ĐANG XUẤT...' : 'XUẤT EXCEL HOA HỒNG PT'}</span>
+              </button>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
+                <tr>
+                  <th className="px-5 py-3">HUẤN LUYỆN VIÊN</th>
+                  <th className="px-5 py-3">CHI NHÁNH</th>
+                  <th className="px-5 py-3 text-right">BUỔI HOÀN THÀNH</th>
+                  <th className="px-5 py-3 text-right">ĐƠN GIÁ / BUỔI</th>
+                  <th className="px-5 py-3 text-right">DOANH THU PT</th>
+                  <th className="px-5 py-3 text-right">HOA HỒNG HLV (35%)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
+                {(commissions?.items ?? []).length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-6 text-center text-zinc-500">
+                      Chưa có dữ liệu hoa hồng PT trong kỳ lọc.
+                    </td>
+                  </tr>
+                ) : (
+                  commissions!.items.map((item) => (
+                    <tr key={item.trainerId} className="hover:bg-[#F5F5F7]/60">
+                      <td className="px-5 py-3">
+                        <p className="font-bold uppercase">{item.trainerName}</p>
+                        <p className="text-[11px] text-zinc-500">{item.specialty}</p>
+                      </td>
+                      <td className="px-5 py-3 text-zinc-600">{item.branchName}</td>
+                      <td className="px-5 py-3 text-right font-mono font-bold">
+                        {item.completedSessions}
+                        {item.confirmedSessions > 0 && (
+                          <span className="ml-1 text-[10px] font-normal text-zinc-400">
+                            (+{item.confirmedSessions} sắp dạy)
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3 text-right font-mono">
+                        {formatVnd(item.unitSessionPrice)}
+                      </td>
+                      <td className="px-5 py-3 text-right font-mono font-bold">
+                        {formatVnd(item.grossRevenue)}
+                      </td>
+                      <td className="px-5 py-3 text-right font-mono font-extrabold text-[#FF5500]">
+                        {formatVnd(item.commissionAmount)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
         {/* Refund History Table */}
         <section className="border border-[#E4E4E7] bg-white">

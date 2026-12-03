@@ -12,6 +12,8 @@ interface AdminVoucherApi {
   id: string;
   code: string;
   campaignName: string;
+  audience?: 'PUBLIC' | 'MEMBER_ONLY';
+  description?: string | null;
   discountType: 'PERCENT' | 'FIXED';
   discountValue: number;
   minOrderAmount: number;
@@ -41,6 +43,8 @@ export default function AdminVouchersPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [code, setCode] = useState('');
   const [campaignName, setCampaignName] = useState('');
+  const [audience, setAudience] = useState<'PUBLIC' | 'MEMBER_ONLY'>('PUBLIC');
+  const [description, setDescription] = useState('');
   const [discountType, setDiscountType] = useState<'PERCENT' | 'FIXED'>('PERCENT');
   const [discountValue, setDiscountValue] = useState('15');
   const [minOrderAmount, setMinOrderAmount] = useState('500000');
@@ -108,6 +112,8 @@ export default function AdminVouchersPage() {
       await apiClient.post('/vouchers/admin', {
         code: code.trim().toUpperCase(),
         campaignName: campaignName.trim(),
+        audience,
+        description: description.trim() || null,
         discountType,
         discountValue: Number(discountValue),
         minOrderAmount: Number(minOrderAmount) || 0,
@@ -119,6 +125,8 @@ export default function AdminVouchersPage() {
       setShowCreate(false);
       setCode('');
       setCampaignName('');
+      setAudience('PUBLIC');
+      setDescription('');
       await refetch();
     } catch (err) {
       const msg =
@@ -156,7 +164,7 @@ export default function AdminVouchersPage() {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
-            ADMIN PORTAL / VOUCHER &amp; KHUYẾN MÃI (COM-008/009)
+            ADMIN PORTAL / VOUCHER &amp; KHUYẾN MÃI
           </p>
           <h1 className="text-xl font-extrabold uppercase tracking-tight">
             {canManage ? 'QUẢN LÝ VOUCHER & KHUYẾN MÃI' : 'ĐỐI SOÁT VOUCHER & HIỆU QUẢ ƯU ĐÃI'}
@@ -283,8 +291,24 @@ export default function AdminVouchersPage() {
                     const low = v.isActive && pct >= 80;
                     return (
                       <tr key={v.id} className="hover:bg-[#F5F5F7]/60">
-                        <td className="px-6 py-4 font-mono font-extrabold">{v.code}</td>
-                        <td className="px-6 py-4 font-medium">{v.campaignName}</td>
+                        <td className="px-6 py-4 font-mono font-extrabold">
+                          <p>{v.code}</p>
+                          <span
+                            className={`mt-1 inline-block px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${
+                              v.audience === 'MEMBER_ONLY'
+                                ? 'bg-[#0A0A0A] text-[#FF5500]'
+                                : 'bg-[#F5F5F7] text-zinc-700'
+                            }`}
+                          >
+                            {v.audience === 'MEMBER_ONLY' ? 'HỘI VIÊN ONLY' : 'ƯU ĐÃI CHUNG'}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 font-medium">
+                          <p>{v.campaignName}</p>
+                          {v.description && (
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{v.description}</p>
+                          )}
+                        </td>
                         <td className="px-6 py-4 font-bold">
                           {v.discountType === 'PERCENT'
                             ? `Giảm ${v.discountValue}%`
@@ -385,6 +409,32 @@ export default function AdminVouchersPage() {
                   placeholder="VD: Ưu đãi khai trương quý mới"
                   className="w-full border border-[#E4E4E7] px-3 py-2 outline-none"
                 />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-bold uppercase text-zinc-600">
+                    Đối tượng áp dụng
+                  </label>
+                  <select
+                    value={audience}
+                    onChange={(e) => setAudience(e.target.value as 'PUBLIC' | 'MEMBER_ONLY')}
+                    className="w-full border border-[#E4E4E7] bg-white px-3 py-2"
+                  >
+                    <option value="PUBLIC">PUBLIC — Ưu đãi chung mọi khách</option>
+                    <option value="MEMBER_ONLY">MEMBER_ONLY — Riêng Hội viên</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold uppercase text-zinc-600">
+                    Mô tả ngắn ưu đãi
+                  </label>
+                  <input
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="VD: Giảm cho khách gia hạn gói Quý..."
+                    className="w-full border border-[#E4E4E7] px-3 py-2 outline-none"
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div>

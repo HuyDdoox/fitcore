@@ -1,12 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, CreditCard, QrCode, RotateCcw, Search, X, XCircle } from 'lucide-react';
+import { Check, CreditCard, FileText, QrCode, RotateCcw, Search, X, XCircle } from 'lucide-react';
 import { Role, type ApiResponse } from '@gympilot/shared';
+import { InvoiceDetailModal } from '@/components/invoices/InvoiceDetailModal';
+import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
+
+const PAGE_SIZE = 15;
 
 interface PaymentItem {
   id: string;
@@ -16,6 +20,7 @@ interface PaymentItem {
   finalAmount: number;
   method: string;
   status: string;
+  note?: string | null;
   createdAt: string;
   membership?: { plan?: { name: string } };
   member?: { user?: { fullName: string; email: string; phone?: string | null } };
@@ -39,6 +44,7 @@ interface BranchOption {
 
 export default function AdminPaymentsCheckInPage() {
   const { user } = useAuthStore();
+  const { selectedBranchId } = useAdminBranchStore();
   const canCheckIn =
     user?.role === Role.RECEPTIONIST ||
     user?.role === Role.BRANCH_MANAGER ||
@@ -51,20 +57,31 @@ export default function AdminPaymentsCheckInPage() {
   const [qrToken, setQrToken] = useState('');
   const [branchId, setBranchId] = useState('');
 
-  // Payment filters
+  // Payment filters & pagination
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [methodFilter, setMethodFilter] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
 
-  // Refund modal state (replaces window.prompt)
+  // Refund modal state (supports partial/full refund + auto membership revocation)
   const [refundTarget, setRefundTarget] = useState<PaymentItem | null>(null);
   const [refundReason, setRefundReason] = useState('');
+  const [refundAmount, setRefundAmount] = useState('');
+  const [revokeMembership, setRevokeMembership] = useState(true);
   const [refunding, setRefunding] = useState(false);
+
+  // 360° Invoice Detail & Print Bill Modal
+  const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null);
+  const [detailPrintMode, setDetailPrintMode] = useState<'A4' | 'K80'>('A4');
 
   const loadAll = useCallback(async () => {
     try {
+      const payQuery =
+        selectedBranchId && selectedBranchId !== 'ALL'
+          ? `/payments?branchId=${encodeURIComponent(selectedBranchId)}`
+          : '/payments';
       const [payRes, brRes] = await Promise.all([
-        apiClient.get<ApiResponse<PaymentItem[]>>('/payments'),
+        apiClient.get<ApiResponse<PaymentItem[]>>(payQuery),
         apiClient.get<ApiResponse<BranchOption[]>>('/branches'),
       ]);
       if (payRes.data.success) setPayments(payRes.data.data);
@@ -80,11 +97,15 @@ export default function AdminPaymentsCheckInPage() {
     } catch {
       toast.error('Không thể tải dữ liệu thanh toán', 'Vui lòng kiểm tra phiên đăng nhập.');
     }
-  }, [canCheckIn]);
+  }, [canCheckIn, selectedBranchId]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, methodFilter, search, selectedBranchId]);
 
   const filteredPayments = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -102,11 +123,23 @@ export default function AdminPaymentsCheckInPage() {
     });
   }, [payments, statusFilter, methodFilter, search]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredPayments.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedPayments = useMemo(
+    () => filteredPayments.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredPayments, safePage]
+  );
+
   const handleConfirm = async (id: string) => {
     try {
       await apiClient.post(`/payments/${id}/confirm`);
-      toast.success('Đã duyệt thanh toán PAID', 'Gói hội viên đã được kích hoạt tự động.');
+      toast.success(
+        'Đã duyệt thu tiền thật (PAID)!',
+        'Gói hội viên đã kích hoạt — mở sẵn biên lai để in bill cho khách.'
+      );
       await loadAll();
+      setDetailPrintMode('K80');
+      setDetailInvoiceId(id);
     } catch (err) {
       toast.error(
         'Xác nhận thất bại',
@@ -137,17 +170,30 @@ export default function AdminPaymentsCheckInPage() {
       toast.error('Lý do quá ngắn', 'Vui lòng nhập lý do hoàn tiền tối thiểu 5 ký tự để ghi AuditLog.');
       return;
     }
+    const parsedAmount = Number(refundAmount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > refundTarget.finalAmount) {
+      toast.error(
+        'Số tiền hoàn không hợp lệ',
+        `Số tiền hoàn phải > 0 và không vượt quá ${formatVnd(refundTarget.finalAmount)}.`
+      );
+      return;
+    }
     setRefunding(true);
     try {
       await apiClient.post(`/payments/${refundTarget.id}/refund`, {
         reason: refundReason.trim(),
+        amount: parsedAmount,
+        revokeMembership,
       });
       toast.success(
         'Hoàn tiền thành công',
-        `Hóa đơn ${refundTarget.invoiceCode} đã chuyển sang REFUNDED và ghi nhận AuditLog.`
+        `Đã hoàn ${formatVnd(parsedAmount)} cho hóa đơn ${refundTarget.invoiceCode}${
+          revokeMembership ? ' và thu hồi gói tập.' : '.'
+        }`
       );
       setRefundTarget(null);
       setRefundReason('');
+      setRefundAmount('');
       await loadAll();
     } catch (err) {
       toast.error(
@@ -347,16 +393,35 @@ export default function AdminPaymentsCheckInPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
-                {filteredPayments.length === 0 ? (
+                {pagedPayments.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-5 py-8 text-center text-zinc-500">
                       Chưa có hóa đơn nào khớp bộ lọc.
                     </td>
                   </tr>
                 ) : (
-                  filteredPayments.map((p) => (
+                  pagedPayments.map((p) => {
+                    const qrReported =
+                      p.status === 'PENDING' && Boolean(p.note?.includes('[KHÁCH ĐÃ QUÉT QR]'));
+                    return (
                     <tr key={p.id} className="hover:bg-[#F5F5F7]/60">
-                      <td className="px-5 py-3.5 font-mono font-bold">{p.invoiceCode}</td>
+                      <td className="px-5 py-3.5 font-mono font-bold">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDetailPrintMode('A4');
+                            setDetailInvoiceId(p.id);
+                          }}
+                          className="text-left underline-offset-2 hover:text-[#FF5500] hover:underline"
+                        >
+                          {p.invoiceCode}
+                        </button>
+                        {qrReported && (
+                          <span className="mt-1 block w-fit border border-[#FF5500] bg-orange-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#FF5500]">
+                            KHÁCH BÁO ĐÃ QUÉT QR
+                          </span>
+                        )}
+                      </td>
                       <td className="px-5 py-3.5 font-bold">
                         {p.member?.user?.fullName ?? 'Hội viên'}
                       </td>
@@ -383,7 +448,17 @@ export default function AdminPaymentsCheckInPage() {
                         </span>
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDetailPrintMode('A4');
+                              setDetailInvoiceId(p.id);
+                            }}
+                            className="inline-flex items-center gap-1 border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#0A0A0A] hover:border-[#0A0A0A]"
+                          >
+                            <FileText className="h-3 w-3" /> CHI TIẾT
+                          </button>
                           {p.status === 'PENDING' && (
                             <>
                               <button
@@ -391,7 +466,7 @@ export default function AdminPaymentsCheckInPage() {
                                 onClick={() => void handleConfirm(p.id)}
                                 className="inline-flex items-center gap-1 bg-[#16A34A] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-white"
                               >
-                                <Check className="h-3 w-3" /> DUYỆT PAID
+                                <Check className="h-3 w-3" /> DUYỆT PAID &amp; IN BILL
                               </button>
                               <button
                                 type="button"
@@ -408,6 +483,8 @@ export default function AdminPaymentsCheckInPage() {
                               onClick={() => {
                                 setRefundTarget(p);
                                 setRefundReason('');
+                                setRefundAmount(String(p.finalAmount));
+                                setRevokeMembership(true);
                               }}
                               className="inline-flex items-center gap-1 border border-[#0A0A0A] px-2.5 py-1.5 text-[10px] font-extrabold uppercase hover:bg-[#0A0A0A] hover:text-white"
                             >
@@ -417,11 +494,39 @@ export default function AdminPaymentsCheckInPage() {
                         </div>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
+
+          {filteredPayments.length > PAGE_SIZE && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E4E4E7] bg-[#F5F5F7] px-5 py-3 text-xs">
+              <span className="font-mono text-zinc-600">
+                Trang <strong>{safePage}</strong> / {totalPages} • Hiển thị {pagedPayments.length} /{' '}
+                {filteredPayments.length} hóa đơn
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="border border-[#0A0A0A] bg-white px-3 py-1.5 text-[11px] font-extrabold uppercase text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white disabled:opacity-40"
+                >
+                  ← TRANG TRƯỚC
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="border border-[#0A0A0A] bg-white px-3 py-1.5 text-[11px] font-extrabold uppercase text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white disabled:opacity-40"
+                >
+                  TRANG SAU →
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </main>
 
@@ -432,7 +537,7 @@ export default function AdminPaymentsCheckInPage() {
             <div className="flex items-center justify-between bg-[#0A0A0A] px-5 py-4 text-white">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
-                  XỬ LÝ HOÀN TIỀN (GHI AUDITLOG)
+                  XÁC NHẬN HOÀN TIỀN GIAO DỊCH
                 </p>
                 <h3 className="font-mono text-base font-extrabold">{refundTarget.invoiceCode}</h3>
               </div>
@@ -448,14 +553,50 @@ export default function AdminPaymentsCheckInPage() {
 
             <form onSubmit={(e) => void handleRefundSubmit(e)} className="space-y-4 p-5 text-xs">
               <div className="border border-[#E4E4E7] bg-[#F5F5F7] p-3">
-                <p className="text-zinc-500">Số tiền hoàn lại cho khách</p>
-                <p className="mt-1 text-xl font-extrabold tabular-nums text-[#DC2626]">
+                <p className="text-zinc-500">Giá trị gốc hóa đơn đã thu</p>
+                <p className="mt-1 text-xl font-extrabold tabular-nums text-[#0A0A0A]">
                   {formatVnd(refundTarget.finalAmount)}
                 </p>
                 <p className="mt-0.5 text-zinc-600">
                   Hội viên: <strong>{refundTarget.member?.user?.fullName ?? 'Hội viên'}</strong>
                 </p>
               </div>
+
+              <div>
+                <label className="mb-1.5 block font-bold uppercase text-zinc-600">
+                  Số tiền hoàn lại (VND — hỗ trợ hoàn 1 phần hoặc toàn phần) *
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1000}
+                  max={refundTarget.finalAmount}
+                  step={1000}
+                  value={refundAmount}
+                  onChange={(e) => setRefundAmount(e.target.value)}
+                  className="w-full border border-[#E4E4E7] px-3 py-2.5 font-mono text-sm font-extrabold text-[#DC2626] outline-none focus:border-[#0A0A0A]"
+                />
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  Tối đa: {formatVnd(refundTarget.finalAmount)}
+                </p>
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-2.5 border border-[#E4E4E7] bg-red-50/60 p-3 text-zinc-800">
+                <input
+                  type="checkbox"
+                  checked={revokeMembership}
+                  onChange={(e) => setRevokeMembership(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                />
+                <span>
+                  <strong className="uppercase text-[#DC2626]">
+                    Thu hồi ngay gói tập của hội viên (CANCELLED)
+                  </strong>
+                  <span className="block text-[11px] text-zinc-600">
+                    Ngăn hội viên tiếp tục check-in sau khi đã hoàn tiền. Bỏ chọn nếu chỉ hoàn 1 phần phí chênh lệch.
+                  </span>
+                </span>
+              </label>
 
               <div>
                 <label className="mb-1.5 block font-bold uppercase text-zinc-600">
@@ -492,6 +633,11 @@ export default function AdminPaymentsCheckInPage() {
           </div>
         </div>
       )}
+      <InvoiceDetailModal
+        paymentId={detailInvoiceId}
+        defaultPrintMode={detailPrintMode}
+        onClose={() => setDetailInvoiceId(null)}
+      />
     </div>
   );
 }
