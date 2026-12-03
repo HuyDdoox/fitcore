@@ -1,0 +1,28 @@
+import { z } from 'zod';
+export { RegisterOwnerSchema, LoginSchema, RefreshTokenSchema } from '@gympilot/shared';
+
+export const RegisterMemberSchema = z.object({
+  fullName: z.string().min(2, 'Họ và tên phải có ít nhất 2 ký tự.').max(100),
+  email: z.string().email('Email không đúng định dạng.'),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[0-9+\-\s]{8,15}$/, 'Số điện thoại không hợp lệ.')
+    .optional()
+    .or(z.literal('')),
+  password: z.string().min(8, 'Mật khẩu phải có ít nhất 8 ký tự.'),
+});
+
+export const ForgotPasswordSchema = z.object({
+  email: z.string().email('Email không đúng định dạng'),
+});
+
+export const ResetPasswordSchema = z.object({
+  resetToken: z.string().min(1, 'Mã xác thực không được để trống'),
+  newPassword: z.string().min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự'),
+});
+
+export const ChangePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại.'),
+  newPassword: z.string().min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự.'),
+});

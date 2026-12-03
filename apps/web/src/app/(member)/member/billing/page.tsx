@@ -1,0 +1,247 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { Copy, CreditCard, Plus, QrCode, X } from 'lucide-react';
+import type { ApiResponse } from '@gympilot/shared';
+import { apiClient } from '@/lib/api';
+import { toast } from '@/lib/toast';
+import { formatVnd } from '@/lib/utils';
+
+interface MemberPaymentItem {
+  id: string;
+  invoiceCode: string;
+  subtotalAmount: number;
+  discountAmount: number;
+  finalAmount: number;
+  method: string;
+  status: string;
+  paidAt: string | null;
+  createdAt: string;
+  membership?: { plan?: { name: string } };
+}
+
+function buildVietQrUrl(amount: number, memo: string): string {
+  const params = new URLSearchParams({
+    amount: String(amount),
+    addInfo: memo,
+    accountName: 'FITCORE STUDIO',
+  });
+  return `https://img.vietqr.io/image/MB-0901000001-compact2.png?${params.toString()}`;
+}
+
+export default function MemberBillingPage() {
+  const [payments, setPayments] = useState<MemberPaymentItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [qrInvoice, setQrInvoice] = useState<MemberPaymentItem | null>(null);
+
+  useEffect(() => {
+    void apiClient
+      .get<ApiResponse<MemberPaymentItem[]>>('/payments')
+      .then((res) => {
+        if (res.data.success) setPayments(res.data.data);
+      })
+      .catch(() => {
+        toast.error('Không thể tải lịch sử hóa đơn', 'Vui lòng thử tải lại trang.');
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const totalPaid = payments
+    .filter((p) => p.status === 'PAID')
+    .reduce((sum, p) => sum + p.finalAmount, 0);
+  const pendingCount = payments.filter((p) => p.status === 'PENDING').length;
+  const totalSaved = payments
+    .filter((p) => p.status === 'PAID')
+    .reduce((sum, p) => sum + p.discountAmount, 0);
+
+  const copyMemo = (memo: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(memo);
+      toast.success('Đã sao chép mã hóa đơn', memo);
+    }
+  };
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            MEMBER PORTAL / HÓA ĐƠN &amp; THANH TOÁN
+          </p>
+          <h1 className="text-2xl font-extrabold uppercase tracking-tight">HÓA ĐƠN CỦA TÔI</h1>
+        </div>
+        <Link
+          href="/checkout"
+          className="inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00]"
+        >
+          <Plus className="h-4 w-4" /> MUA / GIA HẠN GÓI
+        </Link>
+      </header>
+
+      <main className="space-y-6 p-6">
+        {/* 3 Summary KPI Cards */}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#16A34A] bg-white p-5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              TỔNG ĐÃ THANH TOÁN
+            </p>
+            <p className="mt-2 text-2xl font-extrabold tabular-nums">{formatVnd(totalPaid)}</p>
+          </div>
+
+          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              HÓA ĐƠN CHỜ DUYỆT (PENDING)
+            </p>
+            <p className="mt-2 text-2xl font-extrabold tabular-nums">{pendingCount}</p>
+          </div>
+
+          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#0A0A0A] bg-white p-5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              TIẾT KIỆM TỪ VÍ VOUCHER
+            </p>
+            <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#16A34A]">
+              {formatVnd(totalSaved)}
+            </p>
+          </div>
+        </div>
+
+        {/* Invoice History Table */}
+        <div className="border border-[#E4E4E7] bg-white">
+          <div className="flex items-center gap-2 border-b border-[#E4E4E7] px-6 py-4 text-sm font-extrabold uppercase">
+            <CreditCard className="h-4 w-4 text-[#FF5500]" />
+            <span>LỊCH SỬ HÓA ĐƠN ({payments.length})</span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
+                <tr>
+                  <th className="px-5 py-3">MÃ HÓA ĐƠN</th>
+                  <th className="px-5 py-3">GÓI TẬP</th>
+                  <th className="px-5 py-3">TẠM TÍNH</th>
+                  <th className="px-5 py-3">GIẢM VOUCHER</th>
+                  <th className="px-5 py-3">THÀNH TIỀN</th>
+                  <th className="px-5 py-3">TRẠNG THÁI</th>
+                  <th className="px-5 py-3 text-right">THAO TÁC</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
+                {loading ? (
+                  <tr>
+                    <td colSpan={7} className="px-5 py-8 text-center text-zinc-500">
+                      Đang tải lịch sử hóa đơn...
+                    </td>
+                  </tr>
+                ) : payments.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-5 py-8 text-center text-zinc-500">
+                      Bạn chưa có hóa đơn nào.{' '}
+                      <Link href="/memberships" className="font-bold text-[#FF5500]">
+                        Chọn gói tập ngay →
+                      </Link>
+                    </td>
+                  </tr>
+                ) : (
+                  payments.map((p) => (
+                    <tr key={p.id} className="hover:bg-[#F5F5F7]/60">
+                      <td className="px-5 py-3.5 font-mono font-bold">
+                        <p>{p.invoiceCode}</p>
+                        <p className="text-[10px] font-normal text-zinc-400">
+                          {new Date(p.createdAt).toLocaleString('vi-VN')}
+                        </p>
+                      </td>
+                      <td className="px-5 py-3.5 font-semibold">
+                        {p.membership?.plan?.name ?? 'Gói hội viên'}
+                      </td>
+                      <td className="px-5 py-3.5">{formatVnd(p.subtotalAmount)}</td>
+                      <td className="px-5 py-3.5 font-bold text-[#16A34A]">
+                        {p.discountAmount > 0 ? `- ${formatVnd(p.discountAmount)}` : '—'}
+                      </td>
+                      <td className="px-5 py-3.5 font-extrabold text-[#FF5500]">
+                        {formatVnd(p.finalAmount)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
+                            p.status === 'PAID'
+                              ? 'bg-[#16A34A]'
+                              : p.status === 'PENDING'
+                                ? 'bg-[#FF5500]'
+                                : 'bg-zinc-500'
+                          }`}
+                        >
+                          {p.status}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        {p.status === 'PENDING' && p.method === 'BANK_TRANSFER' ? (
+                          <button
+                            type="button"
+                            onClick={() => setQrInvoice(p)}
+                            className="inline-flex items-center gap-1.5 border border-[#0A0A0A] px-3 py-1.5 text-[10px] font-extrabold uppercase hover:bg-[#0A0A0A] hover:text-white"
+                          >
+                            <QrCode className="h-3.5 w-3.5" /> XEM VIETQR
+                          </button>
+                        ) : (
+                          <span className="text-zinc-400">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+
+      {/* VietQR Modal for Pending Invoices */}
+      {qrInvoice && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={() => setQrInvoice(null)}
+        >
+          <div
+            className="w-full max-w-md border border-[#262626] bg-[#0A0A0A] text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#262626] bg-[#161616] px-5 py-4">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase text-[#FF5500]">
+                  CHUYỂN KHOẢN VIETQR
+                </p>
+                <h2 className="text-sm font-extrabold uppercase">{qrInvoice.invoiceCode}</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrInvoice(null)}
+                className="flex h-8 w-8 items-center justify-center border border-[#262626] text-zinc-400 hover:border-white hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex flex-col items-center p-6 text-center">
+              <img
+                src={buildVietQrUrl(qrInvoice.finalAmount, qrInvoice.invoiceCode)}
+                alt={`VietQR ${qrInvoice.invoiceCode}`}
+                className="w-60 border border-[#262626] bg-white"
+              />
+              <p className="mt-4 font-mono text-lg font-extrabold text-[#FF5500]">
+                {formatVnd(qrInvoice.finalAmount)}
+              </p>
+              <button
+                type="button"
+                onClick={() => copyMemo(qrInvoice.invoiceCode)}
+                className="mt-3 inline-flex items-center gap-2 border border-[#262626] bg-[#161616] px-4 py-2 font-mono text-xs font-bold hover:border-[#FF5500]"
+              >
+                <Copy className="h-3.5 w-3.5 text-[#FF5500]" />
+                {qrInvoice.invoiceCode}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

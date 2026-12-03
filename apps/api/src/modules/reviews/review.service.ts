@@ -1,0 +1,315 @@
+import { AuditOutcome } from '@gympilot/shared';
+import { prisma } from '../../prisma/client.js';
+import { isDatabaseReachable } from '../auth/auth.service.js';
+import { auditService } from '../audit-logs/audit.service.js';
+import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
+import type { CreateReviewInput, ModerateReviewInput } from './review.schema.js';
+
+export type ReviewTypeValue = 'SERVICE' | 'TRAINER';
+export type ReviewStatusValue = 'PUBLISHED' | 'HIDDEN';
+
+export interface ReviewRecord {
+  id: string;
+  memberId: string;
+  memberName: string;
+  verifiedBuyer: boolean;
+  type: ReviewTypeValue;
+  trainerId: string | null;
+  trainerName: string | null;
+  rating: number;
+  title: string;
+  content: string;
+  status: ReviewStatusValue;
+  isFeatured: boolean;
+  createdAt: Date;
+}
+
+export class ReviewError extends Error {
+  constructor(
+    public override message: string,
+    public statusCode: number,
+    public code: string
+  ) {
+    super(message);
+  }
+}
+
+const now = new Date();
+
+export const inMemoryReviews: ReviewRecord[] = [
+  {
+    id: 'rev_01',
+    memberId: 'usr_mem_01',
+    memberName: 'Đỗ Gia Hân',
+    verifiedBuyer: true,
+    type: 'SERVICE',
+    trainerId: null,
+    trainerName: null,
+    rating: 5,
+    title: 'Không gian kiến trúc cực chất, check-in QR chưa tới 1 giây',
+    content:
+      'Phòng tập luôn sạch bóng, dàn tạ Olympic và máy nhập khẩu cực kỳ đầm tay. Giờ cao điểm vẫn thoải mái không phải chờ đợi lâu.',
+    status: 'PUBLISHED',
+    isFeatured: true,
+    createdAt: now,
+  },
+  {
+    id: 'rev_02',
+    memberId: 'usr_mem_01',
+    memberName: 'Đỗ Gia Hân',
+    verifiedBuyer: true,
+    type: 'TRAINER',
+    trainerId: 't1',
+    trainerName: 'Võ Đức Anh',
+    rating: 5,
+    title: 'HLV chỉnh kỹ thuật rất sát, giảm 4kg mỡ sau 2 tháng',
+    content:
+      'Mình từng bị đau lưng dưới khi deadlift nhưng được HLV chỉnh lại form chuẩn từng nhịp thở và theo dõi chỉ số InBody định kỳ cực kỳ yên tâm.',
+    status: 'PUBLISHED',
+    isFeatured: true,
+    createdAt: now,
+  },
+];
+
+// For offline unit tests: only usr_mem_01 & usr_sa_01 are verified buyers
+const VERIFIED_TEST_BUYERS = new Set(['usr_mem_01', 'usr_sa_01']);
+
+export class ReviewService {
+  async listPublic(type?: string): Promise<ReviewRecord[]> {
+    const filterType = type === 'SERVICE' || type === 'TRAINER' ? type : undefined;
+
+    if (await isDatabaseReachable()) {
+      const rows = await prisma.review.findMany({
+        where: {
+          status: 'PUBLISHED',
+          ...(filterType ? { type: filterType } : {}),
+        },
+        include: {
+          member: { include: { user: { select: { fullName: true } } } },
+          trainer: { include: { user: { select: { fullName: true } } } },
+        },
+        orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
+        take: 50,
+      });
+
+      return rows.map((r) => ({
+        id: r.id,
+        memberId: r.memberId,
+        memberName: r.member.user.fullName,
+        verifiedBuyer: true,
+        type: r.type as ReviewTypeValue,
+        trainerId: r.trainerId,
+        trainerName: r.trainer?.user.fullName ?? null,
+        rating: r.rating,
+        title: r.title,
+        content: r.content,
+        status: r.status as ReviewStatusValue,
+        isFeatured: r.isFeatured,
+        createdAt: r.createdAt,
+      }));
+    }
+
+    return inMemoryReviews
+      .filter((r) => r.status === 'PUBLISHED' && (!filterType || r.type === filterType))
+      .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+  }
+
+  async listAdmin(): Promise<ReviewRecord[]> {
+    if (await isDatabaseReachable()) {
+      const rows = await prisma.review.findMany({
+        include: {
+          member: { include: { user: { select: { fullName: true } } } },
+          trainer: { include: { user: { select: { fullName: true } } } },
+        },
+        orderBy: [{ createdAt: 'desc' }],
+        take: 100,
+      });
+
+      return rows.map((r) => ({
+        id: r.id,
+        memberId: r.memberId,
+        memberName: r.member.user.fullName,
+        verifiedBuyer: true,
+        type: r.type as ReviewTypeValue,
+        trainerId: r.trainerId,
+        trainerName: r.trainer?.user.fullName ?? null,
+        rating: r.rating,
+        title: r.title,
+        content: r.content,
+        status: r.status as ReviewStatusValue,
+        isFeatured: r.isFeatured,
+        createdAt: r.createdAt,
+      }));
+    }
+
+    return [...inMemoryReviews].sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+    );
+  }
+
+  async listFeaturedForHome(): Promise<ReviewRecord[]> {
+    if (await isDatabaseReachable()) {
+      const rows = await prisma.review.findMany({
+        where: { status: 'PUBLISHED', rating: { gte: 4 } },
+        include: {
+          member: { include: { user: { select: { fullName: true } } } },
+          trainer: { include: { user: { select: { fullName: true } } } },
+        },
+        orderBy: [{ isFeatured: 'desc' }, { rating: 'desc' }, { createdAt: 'desc' }],
+        take: 10,
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        memberId: r.memberId,
+        memberName: r.member.user.fullName,
+        verifiedBuyer: true,
+        type: r.type as ReviewTypeValue,
+        trainerId: r.trainerId,
+        trainerName: r.trainer?.user.fullName ?? null,
+        rating: r.rating,
+        title: r.title,
+        content: r.content,
+        status: r.status as ReviewStatusValue,
+        isFeatured: r.isFeatured,
+        createdAt: r.createdAt,
+      }));
+    }
+
+    return inMemoryReviews.filter((r) => r.status === 'PUBLISHED' && r.rating >= 4);
+  }
+
+  async create(input: CreateReviewInput, actor: AuthenticatedUser): Promise<ReviewRecord> {
+    if (await isDatabaseReachable()) {
+      const member = await prisma.member.findUnique({
+        where: { userId: actor.id },
+        include: {
+          user: { select: { fullName: true } },
+          memberships: {
+            where: { status: { in: ['ACTIVE', 'FROZEN', 'EXPIRED'] } },
+            take: 1,
+          },
+        },
+      });
+
+      if (!member || member.memberships.length === 0) {
+        throw new ReviewError(
+          'Chỉ hội viên đã mua và kích hoạt gói tập mới có thể đăng bài đánh giá.',
+          403,
+          'VERIFIED_BUYER_REQUIRED'
+        );
+      }
+
+      let trainerId: string | null = null;
+      let trainerName: string | null = null;
+      if (input.type === 'TRAINER' && input.trainerId) {
+        const trainer = await prisma.trainer.findUnique({
+          where: { id: input.trainerId },
+          include: { user: { select: { fullName: true } } },
+        });
+        if (!trainer) {
+          throw new ReviewError('Không tìm thấy Huấn luyện viên đã chọn.', 404, 'NOT_FOUND');
+        }
+        trainerId = trainer.id;
+        trainerName = trainer.user.fullName;
+      }
+
+      const created = await prisma.review.create({
+        data: {
+          memberId: member.id,
+          type: input.type,
+          trainerId,
+          rating: input.rating,
+          title: input.title.trim(),
+          content: input.content.trim(),
+          status: 'PUBLISHED',
+          isFeatured: input.rating >= 5,
+        },
+      });
+
+      return {
+        id: created.id,
+        memberId: created.memberId,
+        memberName: member.user.fullName,
+        verifiedBuyer: true,
+        type: created.type as ReviewTypeValue,
+        trainerId: created.trainerId,
+        trainerName,
+        rating: created.rating,
+        title: created.title,
+        content: created.content,
+        status: created.status as ReviewStatusValue,
+        isFeatured: created.isFeatured,
+        createdAt: created.createdAt,
+      };
+    }
+
+    if (!VERIFIED_TEST_BUYERS.has(actor.id)) {
+      throw new ReviewError(
+        'Chỉ hội viên đã mua và kích hoạt gói tập mới có thể đăng bài đánh giá.',
+        403,
+        'VERIFIED_BUYER_REQUIRED'
+      );
+    }
+
+    const record: ReviewRecord = {
+      id: `rev_${Date.now()}`,
+      memberId: actor.id,
+      memberName: actor.email,
+      verifiedBuyer: true,
+      type: input.type,
+      trainerId: input.type === 'TRAINER' ? input.trainerId ?? null : null,
+      trainerName: input.type === 'TRAINER' ? 'HLV FitCore' : null,
+      rating: input.rating,
+      title: input.title.trim(),
+      content: input.content.trim(),
+      status: 'PUBLISHED',
+      isFeatured: input.rating >= 5,
+      createdAt: new Date(),
+    };
+    inMemoryReviews.unshift(record);
+    return record;
+  }
+
+  async moderate(
+    id: string,
+    input: ModerateReviewInput,
+    actor: AuthenticatedUser
+  ): Promise<{ id: string; status: ReviewStatusValue; isFeatured: boolean }> {
+    if (await isDatabaseReachable()) {
+      const existing = await prisma.review.findUnique({ where: { id } });
+      if (!existing) throw new ReviewError('Không tìm thấy bài đánh giá.', 404, 'NOT_FOUND');
+
+      const updated = await prisma.review.update({
+        where: { id },
+        data: {
+          status: input.status,
+          isFeatured: input.isFeatured,
+        },
+      });
+
+      await auditService.log({
+        actorId: actor.id,
+        actorRole: actor.role,
+        action: 'REVIEW_MODERATED',
+        entityType: 'REVIEW',
+        entityId: updated.id,
+        outcome: AuditOutcome.SUCCESS,
+        afterJson: { status: updated.status, isFeatured: updated.isFeatured },
+      });
+
+      return {
+        id: updated.id,
+        status: updated.status as ReviewStatusValue,
+        isFeatured: updated.isFeatured,
+      };
+    }
+
+    const item = inMemoryReviews.find((r) => r.id === id);
+    if (!item) throw new ReviewError('Không tìm thấy bài đánh giá.', 404, 'NOT_FOUND');
+    if (input.status) item.status = input.status;
+    if (input.isFeatured !== undefined) item.isFeatured = input.isFeatured;
+    return { id: item.id, status: item.status, isFeatured: item.isFeatured };
+  }
+}
+
+export const reviewService = new ReviewService();

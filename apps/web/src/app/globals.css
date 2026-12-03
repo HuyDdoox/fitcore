@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@keyframes fitcore-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-fitcore-marquee {
+  display: flex;
+  width: max-content;
+  animation: fitcore-marquee 36s linear infinite;
+}
+
+.animate-fitcore-marquee:hover {
+  animation-play-state: paused;
+}
+
+:root {
+  --radius: 0rem;
+  --obsidian: #0A0A0A;
+  --graphite: #161616;
+  --ember: #FF5500;
+  --ember-hover: #E04B00;
+  --alabaster: #F5F5F7;
+  --pure-white: #FFFFFF;
+  --border-dark: #262626;
+  --border-light: #E4E4E7;
+  --status-active: #16A34A;
+  --status-error: #DC2626;
+}
+
+@layer base {
+  * {
+    border-radius: 0px !important;
+  }
+
+  body {
+    @apply antialiased selection:bg-[#FF5500] selection:text-white;
+  }
+}
