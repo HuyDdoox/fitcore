@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Bell, Check, QrCode, User } from 'lucide-react';
+import { Bell, Check, CheckCheck, QrCode, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
@@ -10,6 +10,8 @@ import { toast } from '@/lib/toast';
 interface PortalMeData {
   user: { id: string; fullName: string; email: string; role: string } | null;
   qrToken: string | null;
+  dynamicQrToken?: string | null;
+  qrExpiresAt?: string | null;
   homeBranch: { id: string; code: string; name: string } | null;
   activeMembership: {
     id: string;
@@ -18,6 +20,13 @@ interface PortalMeData {
     status: string;
     daysLeft: number | null;
     sessionsLeft: number | null;
+  } | null;
+  activePtMembership?: {
+    id: string;
+    planName: string;
+    sessionsLeft: number;
+    totalSessions: number | null;
+    endDate: string | null;
   } | null;
   totalCheckIns: number;
   availableVouchers: number;
@@ -73,11 +82,27 @@ export default function MemberOverviewPage() {
     }
   };
 
+  const handleMarkAllRead = async () => {
+    try {
+      const res = await apiClient.patch<ApiResponse<{ updatedCount: number }>>(
+        '/notifications/read-all'
+      );
+      if (res.data.success) {
+        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+        toast.success('Đã đọc tất cả thông báo');
+      }
+    } catch {
+      toast.error('Không thể cập nhật thông báo');
+    }
+  };
+
   const displayName = me?.user?.fullName?.toUpperCase() ?? 'HỘI VIÊN FITCORE';
   const active = me?.activeMembership;
+  const activePt = me?.activePtMembership;
   const unreadCount = notifications.filter((n) => !n.isRead).length;
-  const qrUrl = me?.qrToken
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=4&data=${encodeURIComponent(me.qrToken)}`
+  const activeQr = me?.dynamicQrToken ?? me?.qrToken ?? null;
+  const qrUrl = activeQr
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=4&data=${encodeURIComponent(activeQr)}`
     : '';
 
   return (
@@ -128,6 +153,14 @@ export default function MemberOverviewPage() {
                 Gia hạn →
               </Link>
             </div>
+            {activePt && (
+              <div className="mt-2.5 flex items-center justify-between border border-[#0A0A0A] bg-[#0A0A0A] px-2.5 py-1 text-[10px] font-extrabold uppercase text-white">
+                <span className="truncate">{activePt.planName}</span>
+                <span className="shrink-0 font-mono text-[#FF5500]">
+                  PT 1:1: CÒN {activePt.sessionsLeft} BUỔI
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
@@ -185,7 +218,9 @@ export default function MemberOverviewPage() {
                 <QrCode className="h-14 w-14 shrink-0 text-[#0A0A0A]" />
               )}
               <div className="overflow-hidden text-left text-xs">
-                <p className="truncate font-mono font-bold">{me?.qrToken ?? '—'}</p>
+                <p className="truncate font-mono font-bold">
+                  {me?.dynamicQrToken ? 'QR ĐỘNG 60S ĐANG BẬT' : me?.qrToken ?? '—'}
+                </p>
                 <p className="truncate text-zinc-500">{me?.homeBranch?.name ?? 'FitCore Studio'}</p>
               </div>
             </div>
@@ -195,14 +230,23 @@ export default function MemberOverviewPage() {
         {/* Bottom 2-Column Notifications & Upcoming Bookings */}
         <div className="grid gap-6 lg:grid-cols-12">
           <div className="border border-[#E4E4E7] bg-white p-6 lg:col-span-7">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-extrabold uppercase tracking-tight">
                 THÔNG BÁO MỚI NHẤT
               </h2>
               {unreadCount > 0 && (
-                <span className="bg-[#FF5500] px-2 py-0.5 text-[10px] font-extrabold uppercase text-white">
-                  {unreadCount} CHƯA ĐỌC
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="bg-[#FF5500] px-2 py-0.5 text-[10px] font-extrabold uppercase text-white">
+                    {unreadCount} CHƯA ĐỌC
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleMarkAllRead()}
+                    className="inline-flex items-center gap-1 border border-[#0A0A0A] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                  >
+                    <CheckCheck className="h-3 w-3" /> ĐỌC TẤT CẢ
+                  </button>
+                </div>
               )}
             </div>
             <div className="mt-4 divide-y divide-[#E4E4E7]">

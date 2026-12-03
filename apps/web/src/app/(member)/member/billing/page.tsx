@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Copy, CreditCard, Plus, QrCode, X } from 'lucide-react';
+import { Copy, CreditCard, FileText, Plus, QrCode, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { InvoiceDetailModal } from '@/components/invoices/InvoiceDetailModal';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
@@ -21,30 +22,51 @@ interface MemberPaymentItem {
   membership?: { plan?: { name: string } };
 }
 
-function buildVietQrUrl(amount: number, memo: string): string {
-  const params = new URLSearchParams({
-    amount: String(amount),
-    addInfo: memo,
-    accountName: 'FITCORE STUDIO',
-  });
-  return `https://img.vietqr.io/image/MB-0901000001-compact2.png?${params.toString()}`;
+interface PublicPaymentConfig {
+  bankShortName: string;
+  accountNo: string;
+  accountName: string;
+}
+
+const DEFAULT_BANK_CFG: PublicPaymentConfig = {
+  bankShortName: 'MBBank',
+  accountNo: '0901000001',
+  accountName: 'CONG TY TNHH FITCORE VIET NAM',
+};
+
+function toSepayTransferContent(invoiceCode: string): string {
+  return invoiceCode.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+}
+
+function buildSepayVietQrUrl(cfg: PublicPaymentConfig, amount: number, invoiceCode: string): string {
+  const des = toSepayTransferContent(invoiceCode);
+  return `https://qr.sepay.vn/img?acc=${encodeURIComponent(cfg.accountNo)}&bank=${encodeURIComponent(cfg.bankShortName)}&amount=${amount}&des=${encodeURIComponent(des)}&template=compact`;
 }
 
 export default function MemberBillingPage() {
   const [payments, setPayments] = useState<MemberPaymentItem[]>([]);
+  const [bankCfg, setBankCfg] = useState<PublicPaymentConfig>(DEFAULT_BANK_CFG);
   const [loading, setLoading] = useState(true);
   const [qrInvoice, setQrInvoice] = useState<MemberPaymentItem | null>(null);
+  const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null);
 
   useEffect(() => {
-    void apiClient
-      .get<ApiResponse<MemberPaymentItem[]>>('/payments')
-      .then((res) => {
-        if (res.data.success) setPayments(res.data.data);
-      })
-      .catch(() => {
-        toast.error('Không thể tải lịch sử hóa đơn', 'Vui lòng thử tải lại trang.');
-      })
-      .finally(() => setLoading(false));
+    void Promise.all([
+      apiClient
+        .get<ApiResponse<MemberPaymentItem[]>>('/payments')
+        .then((res) => {
+          if (res.data.success) setPayments(res.data.data);
+        })
+        .catch(() => {
+          toast.error('Không thể tải lịch sử hóa đơn', 'Vui lòng thử tải lại trang.');
+        }),
+      apiClient
+        .get<ApiResponse<PublicPaymentConfig>>('/integrations/public-payment-config')
+        .then((res) => {
+          if (res.data.success && res.data.data) setBankCfg(res.data.data);
+        })
+        .catch(() => {}),
+    ]).finally(() => setLoading(false));
   }, []);
 
   const totalPaid = payments
@@ -175,17 +197,24 @@ export default function MemberBillingPage() {
                         </span>
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        {p.status === 'PENDING' && p.method === 'BANK_TRANSFER' ? (
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setQrInvoice(p)}
-                            className="inline-flex items-center gap-1.5 border border-[#0A0A0A] px-3 py-1.5 text-[10px] font-extrabold uppercase hover:bg-[#0A0A0A] hover:text-white"
+                            onClick={() => setDetailInvoiceId(p.id)}
+                            className="inline-flex items-center gap-1.5 border border-[#0A0A0A] bg-white px-3 py-1.5 text-[10px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
                           >
-                            <QrCode className="h-3.5 w-3.5" /> XEM VIETQR
+                            <FileText className="h-3.5 w-3.5" /> CHI TIẾT / IN
                           </button>
-                        ) : (
-                          <span className="text-zinc-400">—</span>
-                        )}
+                          {p.status === 'PENDING' && p.method === 'BANK_TRANSFER' && (
+                            <button
+                              type="button"
+                              onClick={() => setQrInvoice(p)}
+                              className="inline-flex items-center gap-1.5 bg-[#FF5500] px-3 py-1.5 text-[10px] font-extrabold uppercase text-white hover:bg-[#E04B00]"
+                            >
+                              <QrCode className="h-3.5 w-3.5" /> VIETQR
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -223,25 +252,35 @@ export default function MemberBillingPage() {
             </div>
             <div className="flex flex-col items-center p-6 text-center">
               <img
-                src={buildVietQrUrl(qrInvoice.finalAmount, qrInvoice.invoiceCode)}
+                src={buildSepayVietQrUrl(bankCfg, qrInvoice.finalAmount, qrInvoice.invoiceCode)}
                 alt={`VietQR ${qrInvoice.invoiceCode}`}
                 className="w-60 border border-[#262626] bg-white"
               />
-              <p className="mt-4 font-mono text-lg font-extrabold text-[#FF5500]">
+              <p className="mt-3 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                {bankCfg.bankShortName} • <span className="font-mono text-white">{bankCfg.accountNo}</span>
+              </p>
+              <p className="text-[11px] font-semibold uppercase text-zinc-400">
+                {bankCfg.accountName}
+              </p>
+              <p className="mt-3 font-mono text-lg font-extrabold text-[#FF5500]">
                 {formatVnd(qrInvoice.finalAmount)}
               </p>
               <button
                 type="button"
-                onClick={() => copyMemo(qrInvoice.invoiceCode)}
+                onClick={() => copyMemo(toSepayTransferContent(qrInvoice.invoiceCode))}
                 className="mt-3 inline-flex items-center gap-2 border border-[#262626] bg-[#161616] px-4 py-2 font-mono text-xs font-bold hover:border-[#FF5500]"
               >
                 <Copy className="h-3.5 w-3.5 text-[#FF5500]" />
-                {qrInvoice.invoiceCode}
+                {toSepayTransferContent(qrInvoice.invoiceCode)}
               </button>
             </div>
           </div>
         </div>
       )}
+      <InvoiceDetailModal
+        paymentId={detailInvoiceId}
+        onClose={() => setDetailInvoiceId(null)}
+      />
     </div>
   );
 }

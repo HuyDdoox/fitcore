@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   BarChart3,
@@ -9,11 +9,13 @@ import {
   CreditCard,
   Home,
   LogOut,
+  Menu,
   MessageSquare,
   Package,
   Ticket,
   User,
   Users,
+  X,
 } from 'lucide-react';
 import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
 import { useAuthStore } from '@/lib/auth-store';
@@ -39,6 +41,11 @@ export default function MemberLayout({
   const pathname = usePathname();
   const router = useRouter();
   const { user, initialized, logout } = useAuthStore();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (initialized && !user) {
@@ -102,7 +109,84 @@ export default function MemberLayout({
       </aside>
 
       {/* Main Alabaster Canvas (#F5F5F7) */}
-      <div className="flex min-w-0 flex-1 flex-col pb-16 lg:pb-0">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col pb-16 lg:pb-0">
+        {/* Mobile Topbar with Full Drawer Trigger (< 1024px) */}
+        <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#262626] bg-[#0A0A0A] px-4 py-3 text-white lg:hidden print:hidden">
+          <FitCoreLogo href="/" />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Mở menu hội viên"
+              className="inline-flex items-center gap-1.5 border border-[#262626] bg-[#161616] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-white hover:border-[#FF5500]"
+            >
+              <Menu className="h-4 w-4 text-[#FF5500]" />
+              <span>MENU</span>
+            </button>
+          </div>
+        </div>
+
+        {children}
+      </div>
+
+      {/* Mobile Full Slide-Over Drawer (Exposes all 9 member links + Logout) */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex bg-black/75 backdrop-blur-sm lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            className="flex h-full w-72 max-w-[85vw] flex-col border-r border-[#262626] bg-[#0A0A0A] text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#262626] px-5 py-4">
+              <FitCoreLogo href="/" />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Đóng menu"
+                className="flex h-8 w-8 items-center justify-center border border-[#262626] text-zinc-400 hover:border-white hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="border-b border-[#262626] px-5 py-3 text-xs">
+              <p className="truncate font-extrabold uppercase text-white">{user.fullName}</p>
+              <p className="truncate font-mono text-[11px] text-zinc-400">{user.email}</p>
+            </div>
+            <nav className="flex-1 overflow-y-auto py-3">
+              {MEMBER_NAV.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex items-center gap-3 border-l-[3px] px-5 py-3 text-sm font-medium transition ${
+                      active
+                        ? 'border-[#FF5500] bg-[#161616] text-[#FF5500]'
+                        : 'border-transparent text-zinc-300 hover:bg-[#161616] hover:text-white'
+                    }`}
+                  >
+                    <item.icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="border-t border-[#262626] p-4">
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="flex w-full items-center justify-center gap-2 border border-[#FF5500] bg-[#FF5500] py-2.5 text-xs font-extrabold uppercase tracking-wider text-white"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>ĐĂNG XUẤT</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Mobile Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#262626] bg-[#0A0A0A] text-white lg:hidden">

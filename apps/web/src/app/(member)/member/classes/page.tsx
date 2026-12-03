@@ -13,6 +13,8 @@ interface ApiSession {
   branchId: string;
   category: string;
   name: string;
+  description?: string | null;
+  imageUrl?: string | null;
   room: string;
   trainerName: string;
   startsAt: string;
@@ -34,6 +36,8 @@ interface UiClass {
   dateLabel: string;
   time: string;
   name: string;
+  description: string | null;
+  imageUrl: string | null;
   room: string;
   trainer: string;
   left: number;
@@ -70,6 +74,8 @@ export default function MemberClassesPage() {
         dateLabel: fmtDate(s.startsAt),
         time: `${fmtTime(s.startsAt)} – ${fmtTime(s.endsAt)}`,
         name: s.name,
+        description: s.description ?? null,
+        imageUrl: s.imageUrl ?? null,
         room: s.room,
         trainer: s.trainerName,
         left: Math.max(0, s.capacity - s.bookedCount),
@@ -183,6 +189,21 @@ export default function MemberClassesPage() {
       </header>
 
       <main className="space-y-5 p-6">
+        {/* Free-Gym Notice Banner */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-[#0A0A0A] border-l-[4px] border-l-[#16A34A] bg-white px-5 py-3.5 text-xs">
+          <p className="text-zinc-700">
+            <strong className="uppercase text-[#0A0A0A]">TẬP TỰ DO KHÔNG CẦN ĐẶT LỚP:</strong> Khi
+            đã có gói Hội viên, bạn có thể quét thẻ QR tại quầy để tập tự do khu máy &amp; tạ bất cứ
+            lúc nào. Đặt lớp nhóm bên dưới là quyền lợi cộng thêm hoàn toàn linh hoạt.
+          </p>
+          <Link
+            href="/member/qr"
+            className="shrink-0 bg-[#0A0A0A] px-3.5 py-2 text-[11px] font-extrabold uppercase text-white hover:bg-[#FF5500]"
+          >
+            MỞ THẺ QR TẬP TỰ DO →
+          </Link>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
             {categories.map((tab) => (
@@ -222,29 +243,41 @@ export default function MemberClassesPage() {
               const isBusy = busyId === cls.id;
               return (
                 <div key={cls.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-14 w-24 shrink-0 flex-col items-center justify-center bg-[#0A0A0A] px-2 text-center">
-                      <span className="text-[11px] font-extrabold uppercase text-[#FF5500]">
-                        {cls.cat}
-                      </span>
-                      <span className="mt-0.5 font-mono text-[10px] text-zinc-400">
-                        {cls.dateLabel}
-                      </span>
+                  <div className="flex min-w-0 flex-1 items-center gap-4">
+                    <div className="relative h-20 w-32 shrink-0 overflow-hidden border border-[#0A0A0A] bg-[#0A0A0A]">
+                      {cls.imageUrl ? (
+                        <img
+                          src={cls.imageUrl}
+                          alt={cls.name}
+                          className="h-full w-full object-cover opacity-85"
+                        />
+                      ) : null}
+                      <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/85 via-black/25 to-transparent p-2">
+                        <span className="w-fit bg-[#FF5500] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-white">
+                          {cls.cat}
+                        </span>
+                        <span className="font-mono text-[10px] font-bold text-white">
+                          {cls.dateLabel}
+                        </span>
+                      </div>
                     </div>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm font-extrabold uppercase tracking-tight">
-                        <span className="font-mono text-zinc-500">{cls.time}</span> | {cls.name}
+                        <span className="font-mono text-[#FF5500]">{cls.time}</span> | {cls.name}
                       </p>
-                      <p className="mt-0.5 text-xs text-zinc-500">
-                        {cls.room} – {cls.trainer} • Hủy miễn phí trước 4 tiếng
+                      <p className="mt-0.5 text-xs font-semibold text-zinc-700">
+                        {cls.room} • HLV {cls.trainer} • Hủy miễn phí trước 4 tiếng
                       </p>
+                      {cls.description && (
+                        <p className="mt-1 line-clamp-2 text-xs text-zinc-500">{cls.description}</p>
+                      )}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-5">
                     <div className="w-36 text-right">
                       <p className="text-xs font-semibold tabular-nums text-zinc-600">
-                        {isFull ? 'Hết chỗ (Waitlist FIFO)' : `Còn ${cls.left}/${cls.cap} chỗ`}
+                        {isFull ? 'Hết chỗ — Danh sách chờ' : `Còn ${cls.left}/${cls.cap} chỗ`}
                       </p>
                       <div className="mt-1.5 h-1.5 w-full bg-[#E4E4E7]">
                         <div style={{ width: `${fillPct}%` }} className="h-full bg-[#FF5500]" />

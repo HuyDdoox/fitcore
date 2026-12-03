@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bell, Plus, User } from 'lucide-react';
+import { Bell, ClipboardList, Plus, User } from 'lucide-react';
 import {
   CartesianGrid,
   Line,
@@ -24,8 +24,21 @@ interface BodyMetric {
   note: string;
 }
 
+interface WorkoutPlanItem {
+  id: string;
+  trainerId: string;
+  trainerName: string;
+  title: string;
+  goal: string | null;
+  schedule: string;
+  exercises: string;
+  notes: string | null;
+  createdAt: string;
+}
+
 export default function MemberProgressPage() {
   const [records, setRecords] = useState<BodyMetric[]>([]);
+  const [workoutPlans, setWorkoutPlans] = useState<WorkoutPlanItem[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [weightKg, setWeightKg] = useState('68.0');
   const [bodyFatPct, setBodyFatPct] = useState('15.8');
@@ -39,6 +52,13 @@ export default function MemberProgressPage() {
       .get<ApiResponse<BodyMetric[]>>('/portal/progress')
       .then((res) => {
         if (res.data.success) setRecords(res.data.data);
+      })
+      .catch(() => {});
+
+    void apiClient
+      .get<ApiResponse<WorkoutPlanItem[]>>('/portal/workout-plans')
+      .then((res) => {
+        if (res.data.success) setWorkoutPlans(res.data.data);
       })
       .catch(() => {});
   }, []);
@@ -205,6 +225,64 @@ export default function MemberProgressPage() {
             </ResponsiveContainer>
           </div>
         </div>
+
+        {/* Trainer Prescribed Workout Plans */}
+        <section className="border border-[#0A0A0A] bg-white p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-3">
+            <div className="flex items-center gap-2">
+              <ClipboardList className="h-4 w-4 text-[#FF5500]" />
+              <h2 className="text-sm font-extrabold uppercase tracking-tight">
+                GIÁO ÁN TẬP LUYỆN TỪ HUẤN LUYỆN VIÊN ({workoutPlans.length})
+              </h2>
+            </div>
+            <span className="font-mono text-[10px] font-bold uppercase text-zinc-500">
+              ĐỒNG BỘ TRỰC TIẾP TỪ TRAINER PORTAL
+            </span>
+          </div>
+
+          {workoutPlans.length === 0 ? (
+            <p className="mt-4 text-xs text-zinc-500">
+              Bạn chưa được giao giáo án cá nhân hóa nào. Khi Huấn luyện viên giao giáo án mới, nội dung bài tập sẽ xuất hiện ngay tại đây.
+            </p>
+          ) : (
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
+              {workoutPlans.map((wp) => (
+                <div key={wp.id} className="border border-[#E4E4E7] bg-[#F5F5F7] p-4 text-xs">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#E4E4E7] pb-2.5">
+                    <div>
+                      <h3 className="text-sm font-extrabold uppercase text-[#0A0A0A]">{wp.title}</h3>
+                      <p className="mt-0.5 text-[11px] font-semibold text-zinc-500">
+                        HLV: <strong className="text-[#0A0A0A]">{wp.trainerName}</strong> •{' '}
+                        {new Date(wp.createdAt).toLocaleDateString('vi-VN')}
+                      </p>
+                    </div>
+                    <span className="bg-[#0A0A0A] px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase text-[#FF5500]">
+                      {wp.schedule}
+                    </span>
+                  </div>
+                  {wp.goal && (
+                    <p className="mt-2 font-bold text-[#0A0A0A]">
+                      Mục tiêu: <span className="font-medium text-zinc-700">{wp.goal}</span>
+                    </p>
+                  )}
+                  <div className="mt-2.5 border border-[#E4E4E7] bg-white p-3">
+                    <p className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-zinc-400">
+                      BÀI TẬP CHI TIẾT
+                    </p>
+                    <p className="whitespace-pre-line leading-relaxed text-[#0A0A0A]">
+                      {wp.exercises}
+                    </p>
+                  </div>
+                  {wp.notes && (
+                    <p className="mt-2 text-[11px] text-zinc-600">
+                      <strong>Dinh dưỡng &amp; Lưu ý:</strong> {wp.notes}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* InBody History Table */}
         <div className="border border-[#E4E4E7] bg-white">

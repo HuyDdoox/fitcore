@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, Search, Star, User, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
@@ -12,14 +12,32 @@ import { formatVnd } from '@/lib/utils';
 interface ApiTrainer {
   id: string;
   name: string;
+  avatarUrl?: string | null;
   branchName?: string;
   spec: string;
   bio?: string;
   tags: string[];
+  classesTaught?: string[];
+  latestReview?: {
+    memberName: string;
+    rating: number;
+    title: string;
+    content: string;
+  } | null;
   nextSlot: string;
   price: number;
   rating: number | null;
   reviewCount?: number;
+}
+
+interface MemberOverviewPtQuota {
+  activePtMembership: {
+    id: string;
+    planName: string;
+    sessionsLeft: number;
+    totalSessions: number | null;
+    endDate: string | null;
+  } | null;
 }
 
 interface PtBookingItem {
@@ -68,11 +86,28 @@ export default function MemberTrainersPage() {
     retry: false,
   });
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || trainers.length === 0) return;
+    const presetId = new URLSearchParams(window.location.search).get('trainerId');
+    if (!presetId) return;
+    const match = trainers.find((t) => t.id === presetId);
+    if (match) setSelectedTrainer(match);
+  }, [trainers]);
+
   const { data: ptBookings = [], refetch: refetchBookings } = useQuery({
     queryKey: ['member-pt-bookings'],
     queryFn: async () => {
       const res = await apiClient.get<ApiResponse<PtBookingItem[]>>('/portal/pt-bookings');
       return res.data.success ? res.data.data : [];
+    },
+    retry: false,
+  });
+
+  const { data: ptQuota } = useQuery({
+    queryKey: ['member-pt-quota'],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiResponse<MemberOverviewPtQuota>>('/portal/member-overview');
+      return res.data.success ? res.data.data.activePtMembership : null;
     },
     retry: false,
   });
@@ -170,9 +205,43 @@ export default function MemberTrainersPage() {
       </header>
 
       <main className="space-y-6 p-6">
+        {/* PT 1:1 Session Pack Quota Banner */}
+        <div
+          className={`flex flex-wrap items-center justify-between gap-4 border p-4 text-xs ${
+            ptQuota && ptQuota.sessionsLeft > 0
+              ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+              : 'border-[#FF5500] bg-orange-50 text-[#0A0A0A]'
+          }`}
+        >
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
+              GÓI HUẤN LUYỆN CÁ NHÂN PT 1:1
+            </p>
+            {ptQuota && ptQuota.sessionsLeft > 0 ? (
+              <p className="mt-1 font-bold">
+                {ptQuota.planName} • Còn{' '}
+                <span className="font-mono text-base font-extrabold text-[#FF5500]">
+                  {ptQuota.sessionsLeft}
+                </span>{' '}
+                buổi hiệu lực (trừ tự động khi HLV hoàn thành ca dạy)
+              </p>
+            ) : (
+              <p className="mt-1 font-bold">
+                Bạn chưa có Gói PT 1:1 còn buổi hiệu lực. Đăng ký Gói PT 1:1 để đặt lịch tập kèm riêng cùng HLV!
+              </p>
+            )}
+          </div>
+          <Link
+            href="/memberships"
+            className="bg-[#FF5500] px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+          >
+            {ptQuota && ptQuota.sessionsLeft > 0 ? 'MUA THÊM BUỔI PT' : 'ĐĂNG KÝ GÓI PT 1:1 →'}
+          </Link>
+        </div>
+
         {/* Specialty Filter Tabs */}
         <div className="flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
-          {['TẤT CẢ', 'TĂNG CƠ', 'GIẢM MỠ', 'BOXING', 'PHỤC HỒI'].map((tab) => (
+          {['TẤT CẢ', 'TĂNG CƠ', 'GIẢM MỠ', 'YOGA', 'BOXING', 'PHỤC HỒI'].map((tab) => (
             <button
               key={tab}
               type="button"
@@ -201,45 +270,81 @@ export default function MemberTrainersPage() {
             {visible.map((t) => (
               <div key={t.id} className="flex flex-col justify-between border border-[#E4E4E7] bg-white">
                 <div>
-                  <div className="relative flex h-40 items-end justify-between bg-[#0A0A0A] p-4 text-white">
-                    <span className="border-l-[3px] border-[#FF5500] pl-2.5 text-xs font-bold uppercase tracking-wider text-zinc-300">
+                  <div className="relative flex h-52 items-end justify-between overflow-hidden bg-[#0A0A0A] p-4 text-white">
+                    {t.avatarUrl && (
+                      <img
+                        src={t.avatarUrl}
+                        alt={t.name}
+                        className="absolute inset-0 h-full w-full object-cover object-top opacity-85"
+                      />
+                    )}
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/25 to-transparent" />
+                    <span className="relative z-10 border-l-[3px] border-[#FF5500] bg-black/70 pl-2.5 pr-2 py-0.5 text-xs font-bold uppercase tracking-wider text-zinc-200">
                       {t.branchName ?? 'FITCORE COACH'}
                     </span>
-                    <span className="inline-flex items-center gap-1 bg-[#161616] px-2.5 py-1 text-xs font-bold">
+                    <span className="relative z-10 inline-flex items-center gap-1 bg-[#161616]/90 px-2.5 py-1 text-xs font-bold tabular-nums">
                       <Star className="h-3.5 w-3.5 fill-[#FF5500] text-[#FF5500]" />
-                      {t.rating !== null ? `${t.rating} (${t.reviewCount ?? 0})` : 'Mới'}
+                      {t.rating !== null ? `${t.rating.toFixed(1)} (${t.reviewCount ?? 0})` : 'Mới'}
                     </span>
                   </div>
 
                   <div className="p-5">
-                    <h2 className="text-lg font-extrabold uppercase tracking-tight">{t.name}</h2>
-                    <p className="mt-0.5 text-xs text-zinc-500">{t.spec}</p>
-                    {t.bio && <p className="mt-2 line-clamp-2 text-xs text-zinc-600">{t.bio}</p>}
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {t.tags.map((tag) => (
+                    <h2 className="h-7 truncate text-lg font-extrabold uppercase tracking-tight">
+                      {t.name}
+                    </h2>
+                    <p className="mt-0.5 h-5 truncate text-xs text-zinc-500">{t.spec}</p>
+                    <p className="mt-2 h-10 line-clamp-2 text-xs leading-5 text-zinc-600">
+                      {t.bio || 'Huấn luyện viên cá nhân FitCore đạt chứng chỉ quốc tế.'}
+                    </p>
+                    <div className="mt-3 flex h-6 items-center gap-1.5 overflow-hidden">
+                      {t.tags.slice(0, 4).map((tag) => (
                         <span
                           key={tag}
-                          className="bg-[#F5F5F7] px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-700"
+                          className="shrink-0 bg-[#F5F5F7] px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-700"
                         >
                           {tag}
                         </span>
                       ))}
                     </div>
-                    <p className="mt-4 text-xs text-zinc-600">
+                    <p className="mt-2 h-5 truncate text-[11px] text-zinc-600">
+                      <span className="font-bold text-[#0A0A0A]">Môn giảng dạy:</span>{' '}
+                      {(t.classesTaught ?? []).length > 0
+                        ? t.classesTaught!.join(', ')
+                        : 'Kèm riêng 1:1 cá nhân hóa'}
+                    </p>
+                    <div className="mt-3 flex h-[60px] flex-col justify-center border-l-2 border-[#FF5500] bg-[#F5F5F7] p-2.5 text-[11px]">
+                      {t.latestReview ? (
+                        <>
+                          <p className="line-clamp-1 font-bold text-[#0A0A0A]">
+                            ★ {t.latestReview.rating}/5 — &ldquo;{t.latestReview.title}&rdquo;
+                          </p>
+                          <p className="mt-0.5 truncate text-zinc-500">— {t.latestReview.memberName}</p>
+                        </>
+                      ) : (
+                        <p className="text-zinc-500">Chưa có đánh giá — Đặt buổi tập đầu tiên ngay.</p>
+                      )}
+                    </div>
+                    <p className="mt-4 h-5 truncate text-xs text-zinc-600">
                       <span className="font-semibold text-[#FF5500]">Lịch nhận:</span> {t.nextSlot}
                     </p>
-                    <p className="mt-1 text-lg font-extrabold tabular-nums">
+                    <p className="mt-1 h-7 text-lg font-extrabold tabular-nums">
                       {formatVnd(t.price)}{' '}
                       <span className="text-xs font-normal text-zinc-500">/ buổi 60 phút</span>
                     </p>
                   </div>
                 </div>
 
-                <div className="px-5 pb-5">
+                <div className="grid grid-cols-2 gap-2 px-5 pb-5">
+                  <Link
+                    href={`/trainers/${t.id}`}
+                    className="flex items-center justify-center border border-[#0A0A0A] py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                  >
+                    XEM ĐÁNH GIÁ
+                  </Link>
                   <button
                     type="button"
                     onClick={() => setSelectedTrainer(t)}
-                    className="w-full bg-[#FF5500] py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+                    className="bg-[#FF5500] py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
                   >
                     ĐẶT LỊCH PT 1:1
                   </button>

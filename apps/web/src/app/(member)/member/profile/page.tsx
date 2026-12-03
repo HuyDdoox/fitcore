@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Check, Copy, KeyRound, QrCode, ShieldCheck, UserCheck } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Camera, Check, Copy, KeyRound, QrCode, RefreshCw, ShieldCheck, UserCheck } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+import { uploadImageFile } from '@/lib/upload';
 
 interface CheckInItem {
   id: string;
@@ -21,13 +22,17 @@ interface ProfileResponse {
     fullName: string;
     email: string;
     phone: string | null;
+    avatarUrl?: string | null;
     role: string;
   };
   member: {
     id: string;
     qrToken: string;
+    dynamicQrToken?: string;
+    qrExpiresAt?: string | null;
     dateOfBirth: string | null;
     gender: string | null;
+    heightCm?: number | null;
     notes: string | null;
     status: string;
     joinedAt: string;
@@ -46,8 +51,17 @@ export default function MemberProfilePage() {
   const [phone, setPhone] = useState('');
   const [gender, setGender] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
+  const [heightCm, setHeightCm] = useState('');
   const [notes, setNotes] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // Dynamic 60s anti-fraud QR state
+  const [dynamicQrToken, setDynamicQrToken] = useState('');
+  const [qrExpiresAt, setQrExpiresAt] = useState<string | null>(null);
+  const [qrCountdown, setQrCountdown] = useState<number>(60);
+  const [refreshingQr, setRefreshingQr] = useState(false);
 
   // Password form state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -55,6 +69,24 @@ export default function MemberProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
   const [copiedQr, setCopiedQr] = useState(false);
+
+  const refreshDynamicQr = useCallback(async () => {
+    setRefreshingQr(true);
+    try {
+      const res = await apiClient.get<
+        ApiResponse<{ qrToken: string; dynamicQrToken: string; qrExpiresAt: string; ttlSeconds: number }>
+      >('/portal/qr-token');
+      if (res.data.success) {
+        setDynamicQrToken(res.data.data.dynamicQrToken);
+        setQrExpiresAt(res.data.data.qrExpiresAt);
+        setQrCountdown(res.data.data.ttlSeconds);
+      }
+    } catch {
+      // Keep current QR token if transient error
+    } finally {
+      setRefreshingQr(false);
+    }
+  }, []);
 
   useEffect(() => {
     void apiClient
@@ -65,9 +97,21 @@ export default function MemberProfilePage() {
           setProfile(data);
           setFullName(data.user.fullName);
           setPhone(data.user.phone ?? '');
+          setAvatarUrl(data.user.avatarUrl ?? null);
           setGender(data.member?.gender ?? '');
           setDateOfBirth(data.member?.dateOfBirth ?? '');
+          setHeightCm(
+            data.member?.heightCm !== null && data.member?.heightCm !== undefined
+              ? String(data.member.heightCm)
+              : ''
+          );
           setNotes(data.member?.notes ?? '');
+          if (data.member?.dynamicQrToken) {
+            setDynamicQrToken(data.member.dynamicQrToken);
+            setQrExpiresAt(data.member.qrExpiresAt ?? null);
+          } else if (data.member?.qrToken) {
+            setDynamicQrToken(data.member.qrToken);
+          }
         }
       })
       .catch(() => {
@@ -75,6 +119,53 @@ export default function MemberProfilePage() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (!qrExpiresAt) return;
+    const timer = window.setInterval(() => {
+      const remain = Math.max(0, Math.ceil((new Date(qrExpiresAt).getTime() - Date.now()) / 1000));
+      setQrCountdown(remain);
+      if (remain <= 2) {
+        void refreshDynamicQr();
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [qrExpiresAt, refreshDynamicQr]);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const uploadedUrl = await uploadImageFile(file, 'avatars');
+      setAvatarUrl(uploadedUrl);
+      const res = await apiClient.patch<ApiResponse<Pick<ProfileResponse, 'user' | 'member'>>>(
+        '/portal/profile',
+        {
+          fullName: fullName.trim() || profile?.user.fullName || 'Hội viên FitCore',
+          phone: phone.trim(),
+          gender: gender || '',
+          dateOfBirth: dateOfBirth || null,
+          heightCm: heightCm.trim() ? Number(heightCm) : null,
+          notes: notes.trim() || null,
+          avatarUrl: uploadedUrl,
+        }
+      );
+      if (res.data.success) {
+        const updated = res.data.data;
+        setProfile((prev) =>
+          prev ? { ...prev, user: updated.user, member: updated.member ?? prev.member } : prev
+        );
+        void bootstrap();
+        toast.success('Đã cập nhật ảnh đại diện!', 'Lễ tân sẽ thấy ảnh của bạn khi đối chiếu check-in.');
+      }
+    } catch (err) {
+      toast.error('Tải ảnh thất bại', err instanceof Error ? err.message : 'Vui lòng thử lại.');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +182,7 @@ export default function MemberProfilePage() {
           phone: phone.trim(),
           gender: gender || '',
           dateOfBirth: dateOfBirth || null,
+          heightCm: heightCm.trim() ? Number(heightCm) : null,
           notes: notes.trim() || null,
         }
       );
@@ -151,18 +243,19 @@ export default function MemberProfilePage() {
   };
 
   const copyQrToken = () => {
-    const token = profile?.member?.qrToken;
+    const token = dynamicQrToken || profile?.member?.qrToken;
     if (!token || typeof navigator === 'undefined' || !navigator.clipboard) return;
     void navigator.clipboard.writeText(token);
     setCopiedQr(true);
-    toast.info('Đã sao chép mã QR Check-in', token);
+    toast.info('Đã sao chép mã QR động (hiệu lực 60s)', token);
     window.setTimeout(() => setCopiedQr(false), 2000);
   };
 
-  const qrToken = profile?.member?.qrToken ?? '';
-  const qrImageUrl = qrToken
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(qrToken)}`
+  const activeQrValue = dynamicQrToken || profile?.member?.qrToken || '';
+  const qrImageUrl = activeQrValue
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(activeQrValue)}`
     : '';
+  const qrProgressPct = Math.min(100, Math.max(0, Math.round((qrCountdown / 60) * 100)));
 
   return (
     <div className="flex flex-1 flex-col">
@@ -205,11 +298,11 @@ export default function MemberProfilePage() {
                     </span>
                   </div>
 
-                  <div className="my-6 flex flex-col items-center bg-white p-5">
+                  <div className="my-5 flex flex-col items-center bg-white p-5">
                     {qrImageUrl ? (
                       <img
                         src={qrImageUrl}
-                        alt={`QR Check-in ${qrToken}`}
+                        alt={`QR Check-in ${activeQrValue}`}
                         className="h-52 w-52 object-contain"
                       />
                     ) : (
@@ -217,9 +310,53 @@ export default function MemberProfilePage() {
                         CHƯA CÓ MÃ QR
                       </div>
                     )}
-                    <p className="mt-3 text-[11px] font-semibold text-zinc-500">
-                      Đưa mã này tại quầy Lễ tân để check-in vào phòng tập
+                    <div className="mt-3 w-full">
+                      <div className="flex items-center justify-between text-[10px] font-extrabold uppercase text-[#0A0A0A]">
+                        <span>MÃ QR ĐỘNG CHỐNG CHỤP MÀN HÌNH</span>
+                        <span className="font-mono text-[#FF5500]">{qrCountdown}s</span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full bg-[#E4E4E7]">
+                        <div
+                          className="h-full bg-[#FF5500] transition-all duration-1000"
+                          style={{ width: `${qrProgressPct}%` }}
+                        />
+                      </div>
+                    </div>
+                    <p className="mt-2.5 text-center text-[11px] font-semibold text-zinc-500">
+                      Mã tự đổi mỗi 60 giây • Đưa trực tiếp tại quầy Lễ tân để check-in
                     </p>
+                  </div>
+
+                  {/* Member Face-Match Avatar Upload */}
+                  <div className="mb-4 flex items-center gap-3.5 border border-[#262626] bg-[#161616] p-3">
+                    {avatarUrl ? (
+                      <img
+                        src={avatarUrl}
+                        alt={profile?.user.fullName ?? 'Avatar'}
+                        className="h-14 w-14 shrink-0 border border-[#FF5500] object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center bg-[#FF5500] text-lg font-extrabold text-white">
+                        {(profile?.user.fullName ?? 'FC').slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-bold uppercase text-white">
+                        ẢNH ĐỐI CHIẾU KHUÔN MẶT
+                      </p>
+                      <p className="text-[10px] text-zinc-400">JPG / PNG / WEBP tối đa 2MB</p>
+                      <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 border border-[#FF5500] px-2.5 py-1 text-[10px] font-extrabold uppercase text-[#FF5500] transition hover:bg-[#FF5500] hover:text-white">
+                        <Camera className="h-3 w-3" />
+                        <span>{uploadingAvatar ? 'ĐANG TẢI...' : 'TẢI ẢNH ĐẠI DIỆN'}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          disabled={uploadingAvatar}
+                          onChange={(e) => void handleAvatarUpload(e)}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
                   </div>
 
                   <div className="space-y-2 text-xs">
@@ -240,15 +377,28 @@ export default function MemberProfilePage() {
                   </div>
                 </div>
 
-                {qrToken && (
-                  <button
-                    type="button"
-                    onClick={copyQrToken}
-                    className="mt-5 flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3 font-mono text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
-                  >
-                    {copiedQr ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                    <span>{copiedQr ? 'ĐÃ SAO CHÉP MÃ' : `MÃ QR: ${qrToken}`}</span>
-                  </button>
+                {activeQrValue && (
+                  <div className="mt-5 grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={copyQrToken}
+                      className="col-span-2 flex items-center justify-center gap-2 bg-[#FF5500] py-3 font-mono text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+                    >
+                      {copiedQr ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                      <span className="truncate">
+                        {copiedQr ? 'ĐÃ SAO CHÉP MÃ' : 'SAO CHÉP QR ĐỘNG'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={refreshingQr}
+                      onClick={() => void refreshDynamicQr()}
+                      className="flex items-center justify-center gap-1.5 border border-[#262626] bg-[#161616] py-3 text-[11px] font-extrabold uppercase text-white transition hover:border-[#FF5500] disabled:opacity-50"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${refreshingQr ? 'animate-spin' : ''}`} />
+                      <span>ĐỔI MÃ</span>
+                    </button>
+                  </div>
                 )}
               </section>
 
@@ -312,6 +462,21 @@ export default function MemberProfilePage() {
                         value={dateOfBirth}
                         onChange={(e) => setDateOfBirth(e.target.value)}
                         className="w-full border border-[#E4E4E7] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#0A0A0A]"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="mb-1.5 block font-bold uppercase text-zinc-600">
+                        Chiều cao (cm — dùng tính chuẩn chỉ số BMI khi đo InBody)
+                      </label>
+                      <input
+                        type="number"
+                        min={100}
+                        max={250}
+                        step={0.5}
+                        value={heightCm}
+                        onChange={(e) => setHeightCm(e.target.value)}
+                        placeholder="VD: 175"
+                        className="w-full border border-[#E4E4E7] bg-white px-3.5 py-2.5 font-mono text-sm outline-none focus:border-[#0A0A0A]"
                       />
                     </div>
                     <div className="sm:col-span-2">
