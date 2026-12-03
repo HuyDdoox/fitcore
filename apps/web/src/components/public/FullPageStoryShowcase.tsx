@@ -282,22 +282,27 @@ export function FullPageStoryShowcase({
           <span className="hidden font-mono text-zinc-600 xl:inline">• {footerBrand}</span>
         </div>
 
-        <div className="flex items-center gap-4">
-          <span className="inline-flex items-center gap-2 text-[#FF5500]">
-            {index < sections.length - 1 ? (
-              <>
-                <span className="hidden sm:inline">LĂN CHUỘT XUỐNG ĐỂ XEM SECTION 0{index + 2}</span>
-                <span className="sm:hidden">SECTION 0{index + 2}</span>
-                <ArrowDown className="h-3.5 w-3.5 animate-bounce" />
-              </>
-            ) : (
-              <>
-                <span className="hidden sm:inline">LĂN CHUỘT LÊN ĐỂ XEM LẠI</span>
-                <span className="sm:hidden">XEM LẠI</span>
-                <ArrowUp className="h-3.5 w-3.5" />
-              </>
-            )}
-          </span>
+        <div className="flex items-center gap-3">
+          <div className="inline-flex border border-[#262626] bg-[#161616]">
+            <button
+              type="button"
+              disabled={index <= 0}
+              onClick={() => goTo(index - 1)}
+              className="inline-flex items-center gap-1.5 border-r border-[#262626] px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-zinc-200 transition hover:text-[#FF5500] disabled:opacity-35"
+            >
+              <ArrowUp className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">TRƯỚC</span>
+            </button>
+            <button
+              type="button"
+              disabled={index >= sections.length - 1}
+              onClick={() => goTo(index + 1)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-[#FF5500] transition hover:bg-[#FF5500] hover:text-white disabled:opacity-35"
+            >
+              <span className="hidden sm:inline">TIẾP THEO</span>
+              <ArrowDown className="h-3.5 w-3.5" />
+            </button>
+          </div>
           <Link
             href="/memberships"
             className="hidden bg-[#FF5500] px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] lg:inline-flex"

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ArrowRight, BadgeCheck, Dumbbell, Layers, Pause, Play, Settings, Star, Users, X } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Dumbbell, Layers, Settings, Star, Users, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 
@@ -50,9 +50,24 @@ interface HomePayload {
     trainers: Array<{
       id: string;
       name: string;
+      avatarUrl?: string | null;
       specialty: string;
+      bio?: string;
+      tags?: string[];
+      classesTaught?: string[];
       branchCode: string;
+      branchName?: string;
+      workStartHour?: number;
+      workEndHour?: number;
       sessionCount?: number;
+      rating?: number | null;
+      reviewCount?: number;
+      latestReview?: {
+        memberName: string;
+        rating: number;
+        title: string;
+        content: string;
+      } | null;
     }>;
     sessions: Array<{
       id: string;
@@ -70,6 +85,7 @@ interface HomePayload {
     id: string;
     memberName: string;
     type: 'SERVICE' | 'TRAINER';
+    trainerId?: string | null;
     trainerName: string | null;
     rating: number;
     title: string;
@@ -90,7 +106,7 @@ const DEFAULT_BANNERS: HomeBanner[] = [
     sortOrder: 1,
     tabLabel: 'KHÔNG GIAN HIỆN ĐẠI',
     iconKey: 'layers',
-    badgeText: '0PX SWISS',
+    badgeText: 'SIGNATURE',
     studioTag: 'FITCORE STUDIO',
     headlineWhite: 'NÂNG TẦM SỨC KHỎE',
     headlineOrange: 'KIẾN TẠO VÓC DÁNG',
@@ -143,7 +159,7 @@ const DEFAULT_BANNERS: HomeBanner[] = [
     headlineWhite: 'LỚP NHÓM SÔI ĐỘNG',
     headlineOrange: 'BỨT PHÁ MỖI NGÀY',
     description:
-      'Tham gia hàng chục lớp Yoga Flow, HIIT Blast và Boxing Core mỗi tuần. Đặt chỗ trực tuyến 1 chạm, tự động xếp hàng chờ FIFO minh bạch.',
+      'Tham gia hàng chục lớp Yoga Flow, HIIT Blast và Boxing Core mỗi tuần. Đặt chỗ trực tuyến 1 chạm, tự động ưu tiên danh sách chờ minh bạch.',
     ctaLabel: 'KHÁM PHÁ CỘNG ĐỒNG',
     ctaHref: '/community',
     imageUrl: FALLBACK_IMAGES.CLASSES,
@@ -170,10 +186,10 @@ function resolveLandingHref(item: HomeBanner): string {
 }
 
 const DEFAULT_STATS = [
-  { value: '2', label: 'CHI NHÁNH ĐANG HOẠT ĐỘNG' },
-  { value: '4', label: 'GÓI HỘI VIÊN LINH HOẠT' },
-  { value: '3+', label: 'HLV CHUYÊN NGHIỆP' },
-  { value: '4.9/5', label: 'ĐÁNH GIÁ HỘI VIÊN' },
+  { value: '—', label: 'CHI NHÁNH ĐANG HOẠT ĐỘNG' },
+  { value: '—', label: 'GÓI HỘI VIÊN LINH HOẠT' },
+  { value: '—', label: 'HLV CHUYÊN NGHIỆP' },
+  { value: '—', label: 'HỘI VIÊN HỆ THỐNG' },
 ];
 
 const AUTO_SLIDE_MS = 5000;
@@ -241,9 +257,11 @@ export default function PublicHomePage() {
     sortMode === 'TOP_POPULAR' ? (b.fillRatePct ?? 0) - (a.fillRatePct ?? 0) : 0
   );
 
+  const resolvedCtaHref = resolveLandingHref(activeBanner);
+
   const handleImageAction = () => {
     if (activeBanner.dataSource === 'BRANCHES' || activeBanner.dataSource === 'PLANS') {
-      router.push(activeBanner.ctaHref);
+      router.push(resolvedCtaHref);
       return;
     }
     setModalOpen(true);
@@ -285,7 +303,7 @@ export default function PublicHomePage() {
 
             <div className="mt-6 flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-wider sm:flex-nowrap">
               <Link
-                href={activeBanner.ctaHref}
+                href={resolvedCtaHref}
                 className="inline-flex items-center gap-2 whitespace-nowrap bg-[#FF5500] px-5 py-3.5 text-white transition hover:bg-[#E04B00]"
               >
                 {activeBanner.ctaLabel} <ArrowRight className="h-4 w-4 shrink-0" />
@@ -330,16 +348,13 @@ export default function PublicHomePage() {
                 {activeBanner.studioTag}
               </span>
               <span className="bg-[#FF5500] px-2.5 py-1 text-white">
-                {paused ? 'ĐÃ DỪNG' : activeBanner.badgeText}
+                {activeBanner.badgeText}
               </span>
             </div>
 
-            {/* Clean Minimal Footer Indicator (No blocking hover box or button) */}
+            {/* Clean Minimal Footer Indicator */}
             <div className="pointer-events-none absolute inset-x-5 bottom-5 flex items-center justify-between text-[11px] text-zinc-300">
               <span className="font-bold uppercase tracking-wider">{activeBanner.tabLabel}</span>
-              <span className="inline-flex items-center gap-1 font-mono text-[#FF5500]">
-                {paused ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />} 5s
-              </span>
             </div>
           </div>
 
@@ -353,17 +368,15 @@ export default function PublicHomePage() {
                   key={item.id}
                   type="button"
                   data-testid={`hero-tab-${idx + 1}`}
-                  title={`Click đúp để mở trang ${item.tabLabel}`}
                   onClick={() => {
+                    if (isActive) {
+                      router.push(targetHref);
+                      return;
+                    }
                     setActiveIndex(idx);
                     setPaused(true);
                   }}
                   onDoubleClick={() => router.push(targetHref)}
-                  onPointerUp={(e) => {
-                    if (e.pointerType === 'touch' && idx === safeIndex) {
-                      router.push(targetHref);
-                    }
-                  }}
                   className={`group relative flex items-center justify-between border-l-[3px] px-6 py-4 text-left transition ${
                     isActive
                       ? 'border-l-[#FF5500] bg-[#161616]'
@@ -380,13 +393,6 @@ export default function PublicHomePage() {
                       }`}
                     >
                       {item.tabLabel}
-                    </p>
-                    <p
-                      className={`mt-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
-                        isActive ? 'text-zinc-400' : 'text-zinc-600 opacity-0 group-hover:opacity-100'
-                      }`}
-                    >
-                      ĐÚP CHUỘT → MỞ TRANG
                     </p>
                   </div>
                   {renderIcon(item.iconKey, isActive)}
@@ -421,7 +427,7 @@ export default function PublicHomePage() {
               (rev, idx) => (
                 <Link
                   key={`${rev.id}-${idx}`}
-                  href="/community"
+                  href={rev.type === 'TRAINER' && rev.trainerId ? `/trainers/${rev.trainerId}` : '/community'}
                   className="flex w-[340px] shrink-0 flex-col justify-between border border-[#262626] bg-[#161616] p-4 transition hover:border-[#FF5500]"
                 >
                   <div>
@@ -481,7 +487,7 @@ export default function PublicHomePage() {
           onClick={() => setModalOpen(false)}
         >
           <div
-            className="w-full max-w-2xl border border-[#262626] bg-[#0A0A0A] text-white"
+            className="w-full max-w-3xl border border-[#262626] bg-[#0A0A0A] text-white"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-[#262626] bg-[#161616] px-6 py-4">
@@ -503,24 +509,101 @@ export default function PublicHomePage() {
               </button>
             </div>
 
-            <div className="space-y-4 p-6">
+            <div className="max-h-[68vh] space-y-4 overflow-y-auto p-6">
               <p className="text-sm leading-relaxed text-zinc-300">{activeBanner.description}</p>
 
               {activeBanner.dataSource === 'TRAINERS' && (
-                <div className="space-y-2.5">
-                  {sortedTrainers.slice(0, 3).map((t) => (
-                    <div key={t.id} className="border border-[#262626] bg-[#161616] p-4">
-                      <div className="flex items-center justify-between text-sm font-extrabold uppercase">
-                        <span>{t.name}</span>
-                        <span className="font-mono text-xs text-[#FF5500]">{t.branchCode}</span>
-                      </div>
-                      <p className="mt-1 text-xs text-zinc-400">{t.specialty}</p>
-                    </div>
-                  ))}
-                  {sortedTrainers.length > 3 && (
-                    <p className="text-right text-[11px] text-zinc-400">
-                      Hiển thị 3/{sortedTrainers.length} HLV tiêu biểu — ấn XEM THÊM để xem đầy đủ
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                    <span>DANH SÁCH HUẤN LUYỆN VIÊN ({sortedTrainers.length})</span>
+                  </div>
+                  {sortedTrainers.length === 0 ? (
+                    <p className="border border-[#262626] bg-[#161616] p-4 text-xs text-zinc-400">
+                      Đang cập nhật danh sách huấn luyện viên...
                     </p>
+                  ) : (
+                    sortedTrainers.map((t) => (
+                      <Link
+                        key={t.id}
+                        href={`/trainers/${t.id}`}
+                        onClick={() => setModalOpen(false)}
+                        className="group block border border-[#262626] bg-[#161616] p-4 transition hover:border-[#FF5500]"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="flex items-start gap-3.5">
+                            {t.avatarUrl ? (
+                              <img
+                                src={t.avatarUrl}
+                                alt={t.name}
+                                className="h-14 w-14 shrink-0 border border-[#262626] object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-14 w-14 shrink-0 items-center justify-center border border-[#262626] bg-[#0A0A0A] text-sm font-extrabold text-[#FF5500]">
+                                {t.name.slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-extrabold uppercase text-white group-hover:text-[#FF5500]">
+                                  {t.name}
+                                </span>
+                                <span className="border border-[#262626] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold text-zinc-300">
+                                  {t.branchCode}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-xs font-semibold text-zinc-300">
+                                {t.specialty}
+                              </p>
+                              <div className="mt-2 flex flex-wrap gap-1.5">
+                                {(t.tags ?? []).map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="bg-[#0A0A0A] px-2 py-0.5 text-[10px] font-bold uppercase text-[#FF5500]"
+                                  >
+                                    {tag}
+                                  </span>
+                                ))}
+                                {(t.classesTaught ?? []).slice(0, 3).map((cls) => (
+                                  <span
+                                    key={cls}
+                                    className="border border-[#262626] px-2 py-0.5 text-[10px] font-semibold text-zinc-300"
+                                  >
+                                    Môn: {cls}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col items-end gap-1.5 text-right">
+                            <span className="inline-flex items-center gap-1 bg-[#0A0A0A] px-2.5 py-1 text-xs font-bold text-white">
+                              <Star className="h-3.5 w-3.5 fill-[#FF5500] text-[#FF5500]" />
+                              {t.rating !== null && t.rating !== undefined
+                                ? `${t.rating} (${t.reviewCount ?? 0} đánh giá)`
+                                : 'HLV mới'}
+                            </span>
+                            <span className="font-mono text-[10px] text-zinc-400">
+                              Nhận lịch {String(t.workStartHour ?? 5).padStart(2, '0')}:00–
+                              {String(t.workEndHour ?? 22).padStart(2, '0')}:00
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase text-[#FF5500]">
+                              XEM HỒ SƠ &amp; BOOK PT <ArrowRight className="h-3.5 w-3.5" />
+                            </span>
+                          </div>
+                        </div>
+
+                        {t.latestReview && (
+                          <div className="mt-3 border-l-2 border-[#FF5500] bg-[#0A0A0A] px-3 py-2 text-[11px] text-zinc-300">
+                            <span className="font-bold text-white">
+                              ★ {t.latestReview.rating}/5 — &ldquo;{t.latestReview.title}&rdquo;
+                            </span>{' '}
+                            <span className="text-zinc-400">
+                              ({t.latestReview.memberName})
+                            </span>
+                          </div>
+                        )}
+                      </Link>
+                    ))
                   )}
                 </div>
               )}
@@ -560,13 +643,14 @@ export default function PublicHomePage() {
                 onClick={() => setModalOpen(false)}
                 className="border border-[#262626] px-4 py-2.5 text-xs font-bold uppercase text-zinc-300 hover:border-white hover:text-white"
               >
-                ĐÓNG (ESC)
+                ĐÓNG
               </button>
               <Link
-                href={activeBanner.ctaHref}
+                href={resolvedCtaHref}
                 className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00]"
               >
-                XEM THÊM <ArrowRight className="h-4 w-4" />
+                {activeBanner.dataSource === 'TRAINERS' ? 'XEM TẤT CẢ HLV' : 'XEM THÊM'}{' '}
+                <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           </div>
