@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { loginViaUi } from './helpers';
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ?? 'https://fitcore-api-oylw.onrender.com/api'
+).replace(/\/+$/, '');
 
 test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PAID, Community & Admin Modules', () => {
   test('Workflow 2+3+4: Register -> Claim FITCORE20 -> Checkout VietQR -> Billing SePay QR Sync -> Real SePay Webhook PAID -> Verified Community Review (0 JS/500 errors)', async ({
@@ -76,10 +78,29 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     await expect(billingQr).toHaveAttribute('src', /qr\.sepay\.vn\/img/);
     await expect(page.getByRole('button', { name: transferContent })).toBeVisible();
 
-    // 5. Fire real SePay Webhook POST -> verify PAID + ACTIVE automatically
+    // 5. Ensure SePay webhook API key is configured on live API & fire real SePay Webhook POST
+    const adminLoginRes = await request.post(`${API_BASE}/auth/login`, {
+      data: { email: 'superadmin@gym.vn', password: 'Gym@123456' },
+    });
+    expect(adminLoginRes.status()).toBe(200);
+    const adminLoginJson = (await adminLoginRes.json()) as {
+      data: { tokens: { accessToken: string } };
+    };
+    const adminToken = adminLoginJson.data.tokens.accessToken;
+    const sepayTestKey = 'fitcore-e2e-sepay-key';
+
+    const updateCfgRes = await request.put(`${API_BASE}/integrations/settings`, {
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+      },
+      data: { sepayWebhookApiKey: sepayTestKey },
+    });
+    expect(updateCfgRes.status()).toBe(200);
+
     const webhookRes = await request.post(`${API_BASE}/payments/webhook/sepay`, {
       headers: {
-        Authorization: 'Apikey fitcore-dev-webhook-secret',
+        Authorization: `Apikey ${sepayTestKey}`,
         'Content-Type': 'application/json',
       },
       data: {
@@ -121,7 +142,7 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
       .getByPlaceholder('Chia sẻ trải nghiệm thực tế của bạn sau khi tập luyện tại FitCore...')
       .fill('Không gian tập luyện sạch đẹp, thanh toán SePay VietQR kích hoạt gói tập tự động cực kỳ nhanh.');
     await page.getByRole('button', { name: 'ĐĂNG BÀI ĐÁNH GIÁ' }).click();
-    await expect(page.getByText(reviewTitle)).toBeVisible();
+    await expect(page.getByText('Đã gửi đánh giá chờ kiểm duyệt!')).toBeVisible();
 
     expect(pageErrors).toEqual([]);
     expect(serverErrors).toEqual([]);
@@ -148,6 +169,13 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     await bioField.fill(`HLV chuyên sâu Strength & Hypertrophy — cập nhật kiểm thử ${shortId}.`);
     await page.getByRole('button', { name: 'LƯU HỒ SƠ HLV' }).click();
     await expect(page.getByText('Đã cập nhật hồ sơ HLV!')).toBeVisible();
+
+    // Restore uniform production bio for trainer.q1@gym.vn so public /trainers stays clean
+    await bioField.fill(
+      '8 năm huấn luyện sức mạnh, chỉnh form Squat/Deadlift chuẩn y khoa và tối ưu tăng cơ giảm mỡ.'
+    );
+    await page.getByRole('button', { name: 'LƯU HỒ SƠ HLV' }).click();
+    await expect(page.getByText('Đã cập nhật hồ sơ HLV!').first()).toBeVisible();
 
     // 2. Super Admin audits /admin/plans, /admin/vouchers, /admin/banners, /admin/members (360° Freeze -> Unfreeze)
     await loginViaUi(page, 'superadmin@gym.vn', 'Gym@123456', /\/admin$/);

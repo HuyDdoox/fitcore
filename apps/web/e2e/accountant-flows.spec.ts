@@ -1,10 +1,64 @@
 import { expect, test } from '@playwright/test';
 import { loginViaUi } from './helpers';
 
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ?? 'https://fitcore-api-oylw.onrender.com/api'
+).replace(/\/+$/, '');
+
 test.describe('Role ACCOUNTANT End-to-End Finance, Refund & AuditLog Flows', () => {
   test('Accountant logs into /admin/finance, exports CSV, sees read-only Vouchers, hides QR desk on /admin/payments, refunds PAID invoice & sees PAYMENT_REFUNDED in Audit Trail', async ({
     page,
+    request,
   }) => {
+    // 0. Seed a throwaway Cash POS PAID invoice via Receptionist API so real seeded members are untouched
+    const stamp = Date.now();
+    const recLogin = await request.post(`${API_BASE}/auth/login`, {
+      data: { email: 'reception.q1@gym.vn', password: 'Gym@123456' },
+    });
+    expect(recLogin.status()).toBe(200);
+    const recJson = (await recLogin.json()) as {
+      data: { tokens: { accessToken: string }; user: { branchIds: string[] } };
+    };
+    const recToken = recJson.data.tokens.accessToken;
+    const branchId = recJson.data.user.branchIds[0] ?? 'branch_q1';
+
+    const plansRes = await request.get(`${API_BASE}/plans`);
+    expect(plansRes.status()).toBe(200);
+    const plansJson = (await plansRes.json()) as {
+      data: Array<{ id: string; isActive?: boolean }>;
+    };
+    const planId = plansJson.data.find((p) => p.isActive !== false)?.id ?? plansJson.data[0].id;
+
+    const memberRes = await request.post(`${API_BASE}/members`, {
+      headers: { Authorization: `Bearer ${recToken}` },
+      data: {
+        fullName: `Refund E2E ${stamp.toString().slice(-4)}`,
+        email: `refund.e2e.${stamp}@gym.vn`,
+        phone: '0908334455',
+        gender: 'MALE',
+        notes: 'Throwaway E2E refund target',
+      },
+    });
+    expect(memberRes.status()).toBe(201);
+    const memberJson = (await memberRes.json()) as { data: { id: string } };
+
+    const checkoutRes = await request.post(`${API_BASE}/payments/checkout`, {
+      headers: { Authorization: `Bearer ${recToken}` },
+      data: {
+        planId,
+        branchId,
+        method: 'CASH',
+        memberId: memberJson.data.id,
+        autoConfirmCash: true,
+        idempotencyKey: `e2e-refund-${stamp}`,
+      },
+    });
+    expect(checkoutRes.status()).toBe(201);
+    const checkoutJson = (await checkoutRes.json()) as {
+      data: { payment: { invoiceCode: string } };
+    };
+    const throwawayInvoiceCode = checkoutJson.data.payment.invoiceCode;
+
     // 1. Login as ACCOUNTANT -> lands directly on /admin/finance
     await loginViaUi(page, 'accountant@gym.vn', 'Gym@123456', /\/admin\/finance$/);
     await expect(
@@ -38,7 +92,9 @@ test.describe('Role ACCOUNTANT End-to-End Finance, Refund & AuditLog Flows', () 
     await expect(page.getByText('QUẦY CHECK-IN QR NHANH')).toHaveCount(0);
 
     await page.getByLabel('Lọc trạng thái hóa đơn').selectOption('PAID');
-    const refundBtn = page.getByRole('button', { name: 'HOÀN TIỀN' }).first();
+    const targetRow = page.locator('tr', { hasText: throwawayInvoiceCode }).first();
+    await expect(targetRow).toBeVisible();
+    const refundBtn = targetRow.getByRole('button', { name: 'HOÀN TIỀN' });
     await expect(refundBtn).toBeVisible();
     await refundBtn.click();
 

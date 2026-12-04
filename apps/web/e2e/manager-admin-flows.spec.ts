@@ -44,6 +44,11 @@ test.describe('2-Tier Governance (BRANCH_MANAGER vs SUPER_ADMIN)', () => {
     await expect(page.getByText('Đã thêm nhân sự mới')).toBeVisible();
     await expect(page.getByText(trainerName)).toBeVisible();
 
+    // Immediately lock the throwaway E2E trainer so public /trainers preserves exact 9 active trainers
+    const createdTrainerRow = page.locator('tr', { hasText: trainerName });
+    await createdTrainerRow.getByRole('button', { name: 'KHÓA' }).click();
+    await expect(page.getByText('Đã khóa tài khoản')).toBeVisible();
+
     // 4. Navigate to /admin/classes -> schedule a session & cancel it cleanly
     await page.goto('/admin/classes');
     await expect(page.getByRole('heading', { name: 'QUẢN LÝ MÔN HỌC & LỊCH CA DẠY' })).toBeVisible();
