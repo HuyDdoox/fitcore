@@ -31,11 +31,101 @@ function sha256(value: string): string {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 
-// Default demo password hash for "Gym@123456" (matches prisma/seed.ts)
-// Also supports "GymPilot@2026" hash for legacy test compatibility
+// Default demo password hashes: legacy "Gym@123456" (for offline tests) and unified "12345678"
 const DEMO_PASS_HASH = '$2b$10$mqobRSCtL7awrofkYQ72ZOfJUbh0ixVBPnPkRKkOLHtKjE5kSYcFa';
+const UNIFIED_DEMO_PASS_HASH = '$2b$10$4P/R2ObtFnw12hY9eEJaa.qzDRGXl9S23r1xjSclyVN6PWEvuydLC';
 
 export const inMemoryUsers: Map<string, UserRecord> = new Map([
+  [
+    'admin@gmail.com',
+    {
+      id: 'usr_sa_01',
+      email: 'admin@gmail.com',
+      passwordHash: UNIFIED_DEMO_PASS_HASH,
+      fullName: 'Nguyễn Minh Quân (Super Admin)',
+      phone: '0901000001',
+      role: Role.SUPER_ADMIN,
+      branchIds: ['branch_q1', 'branch_q7'],
+      isActive: true,
+      createdAt: new Date('2026-01-01'),
+      updatedAt: new Date('2026-01-01'),
+    },
+  ],
+  [
+    'manager@gmail.com',
+    {
+      id: 'usr_bm_q1',
+      email: 'manager@gmail.com',
+      passwordHash: UNIFIED_DEMO_PASS_HASH,
+      fullName: 'Trần Hoàng Nam (Branch Manager Q1)',
+      phone: '0901000002',
+      role: Role.BRANCH_MANAGER,
+      branchIds: ['branch_q1'],
+      isActive: true,
+      createdAt: new Date('2026-01-01'),
+      updatedAt: new Date('2026-01-01'),
+    },
+  ],
+  [
+    'reception@gmail.com',
+    {
+      id: 'usr_rec_q1',
+      email: 'reception@gmail.com',
+      passwordHash: UNIFIED_DEMO_PASS_HASH,
+      fullName: 'Lê Thu Hà (Receptionist Q1)',
+      phone: '0901000003',
+      role: Role.RECEPTIONIST,
+      branchIds: ['branch_q1'],
+      isActive: true,
+      createdAt: new Date('2026-01-01'),
+      updatedAt: new Date('2026-01-01'),
+    },
+  ],
+  [
+    'accountant@gmail.com',
+    {
+      id: 'usr_acc_01',
+      email: 'accountant@gmail.com',
+      passwordHash: UNIFIED_DEMO_PASS_HASH,
+      fullName: 'Phạm Bảo Châu (Accountant)',
+      phone: '0901000004',
+      role: Role.ACCOUNTANT,
+      branchIds: ['branch_q1', 'branch_q7'],
+      isActive: true,
+      createdAt: new Date('2026-01-01'),
+      updatedAt: new Date('2026-01-01'),
+    },
+  ],
+  [
+    'trainer@gmail.com',
+    {
+      id: 'usr_trn_q1',
+      email: 'trainer@gmail.com',
+      passwordHash: UNIFIED_DEMO_PASS_HASH,
+      fullName: 'Võ Đức Anh (Trainer Q1)',
+      phone: '0901000005',
+      role: Role.TRAINER,
+      branchIds: ['branch_q1'],
+      isActive: true,
+      createdAt: new Date('2026-01-01'),
+      updatedAt: new Date('2026-01-01'),
+    },
+  ],
+  [
+    'member@gmail.com',
+    {
+      id: 'usr_mem_01',
+      email: 'member@gmail.com',
+      passwordHash: UNIFIED_DEMO_PASS_HASH,
+      fullName: 'Đỗ Gia Hân (Member)',
+      phone: '0901000006',
+      role: Role.MEMBER,
+      branchIds: ['branch_q1'],
+      isActive: true,
+      createdAt: new Date('2026-01-01'),
+      updatedAt: new Date('2026-01-01'),
+    },
+  ],
   [
     'superadmin@gym.vn',
     {
@@ -230,7 +320,10 @@ export class AuthService {
       throw new Error('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.');
     }
 
-    const isDemoShortcut = !dbUp && input.password === 'Gym@123456' && user.passwordHash === DEMO_PASS_HASH;
+    const isDemoShortcut =
+      !dbUp &&
+      ((input.password === '12345678' && user.passwordHash === UNIFIED_DEMO_PASS_HASH) ||
+        (input.password === 'Gym@123456' && user.passwordHash === DEMO_PASS_HASH));
     const isPasswordValid = isDemoShortcut || (await comparePassword(input.password, user.passwordHash));
     if (!isPasswordValid) {
       await auditService.log({

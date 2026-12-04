@@ -16,7 +16,7 @@ export const CreateStaffSchema = z.object({
     .email('Email không hợp lệ.')
     .transform((v) => v.toLowerCase()),
   phone: z.string().trim().max(20).optional().nullable(),
-  password: z.string().min(8, 'Mật khẩu tối thiểu 8 ký tự.').default('Gym@123456'),
+  password: z.string().min(8, 'Mật khẩu tối thiểu 8 ký tự.').default('12345678'),
   role: StaffRoleEnum,
   branchIds: z.array(z.string().min(1)).min(1, 'Phải gán ít nhất 1 chi nhánh.'),
   specialty: z.string().trim().max(120).optional().nullable(),

@@ -32,16 +32,16 @@ Nền tảng web thương mại quản trị chuỗi phòng Gym, Yoga, Pilates &
 
 ---
 
-## 🔐 Tài Khoản Demo 6 Vai Trò (Mật khẩu chung: `Gym@123456`)
+## 🔐 Tài Khoản Demo 6 Vai Trò (Mật khẩu chung: `12345678`)
 
 | Vai trò | Email | Màn hình sau đăng nhập | Phạm vi chính |
 |---|---|---|---|
-| `SUPER_ADMIN` | `superadmin@gym.vn` | `/admin` | Toàn hệ thống đa chi nhánh, cấu hình tích hợp SePay/SMTP/Zalo, nhân sự mọi cấp |
-| `BRANCH_MANAGER` | `manager.q1@gym.vn` | `/admin` | Điều hành chi nhánh (`Q1-MAIN`), gói tập, lịch lớp, duyệt bài đánh giá & CMS |
-| `RECEPTIONIST` | `reception.q1@gym.vn` | `/admin/reception` | Quầy Check-in QR/Thủ công, duyệt hóa đơn VietQR/Tiền mặt, bán gói POS tại quầy |
-| `ACCOUNTANT` | `accountant@gym.vn` | `/admin/finance` | Báo cáo doanh thu Net/Gross, hoa hồng 9 HLV, hoàn tiền, xuất CSV & Audit Trail |
-| `TRAINER` | `trainer.q1@gym.vn` | `/trainer` | Lịch đứng lớp & điểm danh, duyệt/hoàn thành ca PT 1:1, gán giáo án & đo InBody |
-| `MEMBER` | `member@gym.vn` | `/member` | Thẻ QR cá nhân, mua gói + Ví Voucher, đặt lớp nhóm/PT 1:1, tiến độ InBody & hóa đơn |
+| `SUPER_ADMIN` | `admin@gmail.com` | `/admin` | Toàn hệ thống đa chi nhánh, cấu hình tích hợp SePay/SMTP/Zalo, nhân sự mọi cấp |
+| `BRANCH_MANAGER` | `manager@gmail.com` | `/admin` | Điều hành chi nhánh (`Q1-MAIN`), gói tập, lịch lớp, duyệt bài đánh giá & CMS |
+| `RECEPTIONIST` | `reception@gmail.com` | `/admin/reception` | Quầy Check-in QR/Thủ công, duyệt hóa đơn VietQR/Tiền mặt, bán gói POS tại quầy |
+| `ACCOUNTANT` | `accountant@gmail.com` | `/admin/finance` | Báo cáo doanh thu Net/Gross, hoa hồng 9 HLV, hoàn tiền, xuất CSV & Audit Trail |
+| `TRAINER` | `trainer@gmail.com` | `/trainer` | Lịch đứng lớp & điểm danh, duyệt/hoàn thành ca PT 1:1, gán giáo án & đo InBody |
+| `MEMBER` | `member@gmail.com` | `/member` | Thẻ QR cá nhân, mua gói + Ví Voucher, đặt lớp nhóm/PT 1:1, tiến độ InBody & hóa đơn |
 
 ---
 

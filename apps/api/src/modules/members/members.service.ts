@@ -353,7 +353,7 @@ export class MembersService {
         throw new Error(`Email "${data.email}" đã được sử dụng bởi tài khoản khác.`);
       }
 
-      const defaultPasswordHash = await hashPassword('Gym@123456');
+      const defaultPasswordHash = await hashPassword('12345678');
 
       const result = await prisma.$transaction(async (tx) => {
         const user = await tx.user.create({

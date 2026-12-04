@@ -32,7 +32,7 @@ flowchart LR
 | `/checkout` | Chọn gói, chi nhánh, áp dụng Ví Voucher (công khai & độc quyền hội viên), tạo mã VietQR, báo đã chuyển khoản chờ lễ tân/ngân hàng xác nhận & in hóa đơn A4/K80 | `POST /api/vouchers/preview`, `POST /api/payments/checkout`, `POST /api/payments/:id/report-qr-scanned`, `GET /api/payments/:id/status` |
 | `/login` | 3 chế độ liền mạch: **Đăng nhập**, **Đăng ký Hội viên mới** (tự tạo hồ sơ + thẻ QR), **Quên & Đặt lại mật khẩu** | `POST /api/auth/{login,register,forgot-password,reset-password,refresh-token,logout}` |
 
-### 🏃 B. Hội viên (`MEMBER` — `member@gym.vn`)
+### 🏃 B. Hội viên (`MEMBER` — `member@gmail.com`)
 | Đường dẫn | Chức năng chính |
 |---|---|
 | `/member` | Dashboard tổng quan: Trạng thái gói (`ACTIVE`), số ngày/buổi còn lại, lượt check-in, Voucher khả dụng, **Thẻ QR nhanh**, lịch lớp sắp tới và **Hộp thư Thông báo** (đánh dấu đã đọc) |
@@ -43,7 +43,7 @@ flowchart LR
 | `/member/vouchers` | **Ví Voucher** (`AVAILABLE / USED / EXPIRED`), nhập mã săn ưu đãi (`POST /api/vouchers/claim`), bấm dùng ngay chuyển sang `/checkout?voucherId=...` |
 | `/member/billing` | Lịch sử hóa đơn, mã hóa đơn `INV-...`, trạng thái thanh toán (`PENDING / PAID / REFUNDED`) |
 
-### 💪 C. Huấn luyện viên (`TRAINER` — `trainer.q1@gym.vn`)
+### 💪 C. Huấn luyện viên (`TRAINER` — `trainer@gmail.com`)
 | Đường dẫn | Chức năng chính |
 |---|---|
 | `/trainer` | Tổng quan ca dạy hôm nay, yêu cầu PT 1:1 chờ duyệt (`PENDING`), tổng số học viên đang kèm |
@@ -52,14 +52,14 @@ flowchart LR
 | `/trainer/clients` | Danh sách học viên đang phụ trách, ghi nhận số đo **InBody / Tiến độ tập** đẩy thẳng lên biểu đồ của Hội viên |
 | `/trainer/profile` | Cập nhật chuyên môn, tiểu sử HLV và xem điểm đánh giá cộng đồng từ học viên |
 
-### 🛎️ D. Lễ tân (`RECEPTIONIST` — `reception.q1@gym.vn`)
+### 🛎️ D. Lễ tân (`RECEPTIONIST` — `reception@gmail.com`)
 | Đường dẫn | Chức năng chính |
 |---|---|
 | `/admin/reception` | **Quầy Check-in & POS tích hợp:** Quét/nhập mã QR hoặc Check-in Thủ công (chặn gói hết hạn `422`, chặn trùng 30 phút `409`, tự trừ buổi gói `SESSION_PACK`), **Bán gói POS thu tiền mặt kích hoạt ngay (`autoConfirmCash`)**, đặt lớp hộ khách |
 | `/admin/members` | Tạo hội viên mới, **Import CSV hàng loạt 3 bước**, chỉnh sửa hồ sơ, xem **Hồ sơ 360°** (QR + gói + hóa đơn + check-in) & **Tặng Voucher tại quầy** (ẩn nút Xóa/Đóng băng) |
 | `/admin/payments` | Xác nhận thu tiền hóa đơn `PENDING` (tiền mặt/chuyển khoản), kiểm tra nhật ký QR check-in (ẩn nút Hoàn tiền `403`) |
 
-### 💰 E. Kế toán (`ACCOUNTANT` — `accountant@gym.vn`)
+### 💰 E. Kế toán (`ACCOUNTANT` — `accountant@gmail.com`)
 | Đường dẫn | Chức năng chính |
 |---|---|
 | `/admin/finance` | **Trung tâm Tài chính & Kiểm toán:** KPI Gross / Discount / Refunded / **Net Revenue** / Pending, biểu đồ dòng tiền theo ngày & phương thức, bảng hoàn tiền, **Xuất báo cáo Excel CSV (UTF-8 BOM)**, tra cứu **Nhật ký kiểm toán tài chính (`AuditLog`)** |
@@ -67,7 +67,7 @@ flowchart LR
 | `/admin/vouchers` | Đối soát hiệu quả sử dụng Voucher toàn hệ thống (chế độ chỉ đọc — ẩn nút Tạo/Phát hành) |
 | `/admin` | Xem báo cáo tổng quan điều hành & cơ cấu gói tập |
 
-### 🏢 F. Quản lý Chi nhánh (`BRANCH_MANAGER` — `manager.q1@gym.vn`) & Tổng quản trị (`SUPER_ADMIN` — `superadmin@gym.vn`)
+### 🏢 F. Quản lý Chi nhánh (`BRANCH_MANAGER` — `manager@gmail.com`) & Tổng quản trị (`SUPER_ADMIN` — `admin@gmail.com`)
 | Đường dẫn | `BRANCH_MANAGER` (Phạm vi chi nhánh được gán) | `SUPER_ADMIN` (Toàn chuỗi) |
 |---|---|---|
 | `/admin` | KPI & biểu đồ gói tập theo chi nhánh mình phụ trách | Toàn bộ chi nhánh + **Branch Switcher (`ALL` hoặc từng cơ sở)** |

@@ -531,7 +531,7 @@ export class PaymentService {
       (u) => u.id === payment.memberId
     );
     await integrationsService.notifyPaymentReceipt({
-      email: offlineMemberUser?.email ?? 'member@gym.vn',
+      email: offlineMemberUser?.email ?? 'member@gmail.com',
       phone: offlineMemberUser?.phone ?? '0901000006',
       fullName: offlineMemberUser?.fullName ?? 'Hội viên FitCore',
       invoiceCode: payment.invoiceCode,

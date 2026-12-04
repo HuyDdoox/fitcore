@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 async function main(): Promise<void> {
   console.log('[Seed] Seeding Gym platform (2 branches + 6 roles + plans + vouchers)...');
 
-  const passwordHash = await bcrypt.hash('Gym@123456', 10);
+  const passwordHash = await bcrypt.hash('12345678', 10);
 
   // 1. Branches
   const branchMain = await prisma.branch.upsert({
@@ -38,21 +38,21 @@ async function main(): Promise<void> {
     },
   });
 
-  // 2. Demo accounts for all 6 roles (ADR-008) — clean realistic Vietnamese names
+  // 2. Demo accounts for all 6 roles (ADR-008) — short memorable @gmail.com emails
   const usersSpec: Array<{ email: string; fullName: string; role: Role; branchIds: string[] }> = [
-    { email: 'superadmin@gym.vn', fullName: 'Nguyễn Minh Quân', role: Role.SUPER_ADMIN, branchIds: [branchMain.id] },
-    { email: 'manager.q1@gym.vn', fullName: 'Trần Hoàng Nam', role: Role.BRANCH_MANAGER, branchIds: [branchMain.id] },
-    { email: 'reception.q1@gym.vn', fullName: 'Lê Thu Hà', role: Role.RECEPTIONIST, branchIds: [branchMain.id] },
-    { email: 'accountant@gym.vn', fullName: 'Phạm Bảo Châu', role: Role.ACCOUNTANT, branchIds: [branchMain.id] },
-    { email: 'trainer.q1@gym.vn', fullName: 'Võ Đức Anh', role: Role.TRAINER, branchIds: [branchMain.id] },
-    { email: 'member@gym.vn', fullName: 'Đỗ Gia Hân', role: Role.MEMBER, branchIds: [branchMain.id] },
+    { email: 'admin@gmail.com', fullName: 'Nguyễn Minh Quân', role: Role.SUPER_ADMIN, branchIds: [branchMain.id] },
+    { email: 'manager@gmail.com', fullName: 'Trần Hoàng Nam', role: Role.BRANCH_MANAGER, branchIds: [branchMain.id] },
+    { email: 'reception@gmail.com', fullName: 'Lê Thu Hà', role: Role.RECEPTIONIST, branchIds: [branchMain.id] },
+    { email: 'accountant@gmail.com', fullName: 'Phạm Bảo Châu', role: Role.ACCOUNTANT, branchIds: [branchMain.id] },
+    { email: 'trainer@gmail.com', fullName: 'Võ Đức Anh', role: Role.TRAINER, branchIds: [branchMain.id] },
+    { email: 'member@gmail.com', fullName: 'Đỗ Gia Hân', role: Role.MEMBER, branchIds: [branchMain.id] },
   ];
 
   const userMap = new Map<string, string>();
   for (const spec of usersSpec) {
     const u = await prisma.user.upsert({
       where: { email: spec.email },
-      update: { role: spec.role, fullName: spec.fullName },
+      update: { role: spec.role, fullName: spec.fullName, passwordHash },
       create: {
         email: spec.email,
         passwordHash,
@@ -73,7 +73,7 @@ async function main(): Promise<void> {
   }
 
   // Trainer & Member profiles
-  const trainerUserId = userMap.get('trainer.q1@gym.vn')!;
+  const trainerUserId = userMap.get('trainer@gmail.com')!;
   await prisma.trainer.upsert({
     where: { userId: trainerUserId },
     update: {
@@ -90,7 +90,7 @@ async function main(): Promise<void> {
     },
   });
 
-  const memberUserId = userMap.get('member@gym.vn')!;
+  const memberUserId = userMap.get('member@gmail.com')!;
   const member = await prisma.member.upsert({
     where: { userId: memberUserId },
     update: {},
@@ -243,8 +243,8 @@ async function main(): Promise<void> {
         method: PaymentMethod.BANK_TRANSFER,
         status: PaymentStatus.PAID,
         idempotencyKey: 'seed-payment-0001',
-        createdById: userMap.get('reception.q1@gym.vn')!,
-        confirmedById: userMap.get('accountant@gym.vn')!,
+        createdById: userMap.get('reception@gmail.com')!,
+        confirmedById: userMap.get('accountant@gmail.com')!,
         paidAt: now,
       },
     });
@@ -309,7 +309,7 @@ async function main(): Promise<void> {
   // 7. Extra Trainers for rich PT Directory (9 PTs total in Q1-MAIN)
   const extraTrainers = [
     {
-      email: 'trainer.lananh@gym.vn',
+      email: 'lananh@gmail.com',
       fullName: 'Nguyễn Lan Anh',
       avatarUrl: '/images/trainers/pt-lan-anh.jpg',
       branchId: branchMain.id,
@@ -320,7 +320,7 @@ async function main(): Promise<void> {
       workEndHour: 20,
     },
     {
-      email: 'trainer.ducthinh@gym.vn',
+      email: 'ducthinh@gmail.com',
       fullName: 'Lê Đức Thịnh',
       avatarUrl: '/images/trainers/pt-duc-thinh.jpg',
       branchId: branchMain.id,
@@ -331,7 +331,7 @@ async function main(): Promise<void> {
       workEndHour: 21,
     },
     {
-      email: 'trainer.minhtuan@gym.vn',
+      email: 'minhtuan@gmail.com',
       fullName: 'Phạm Minh Tuấn',
       avatarUrl: '/images/trainers/pt-minh-tuan.jpg',
       branchId: branchMain.id,
@@ -342,7 +342,7 @@ async function main(): Promise<void> {
       workEndHour: 20,
     },
     {
-      email: 'trainer.khanhvy@gym.vn',
+      email: 'khanhvy@gmail.com',
       fullName: 'Trần Khánh Vy',
       avatarUrl: '/images/trainers/pt-khanh-vy.jpg',
       branchId: branchMain.id,
@@ -353,7 +353,7 @@ async function main(): Promise<void> {
       workEndHour: 21,
     },
     {
-      email: 'trainer.quochuy@gym.vn',
+      email: 'quochuy@gmail.com',
       fullName: 'Đặng Quốc Huy',
       avatarUrl: '/images/trainers/pt-quoc-huy.jpg',
       branchId: branchMain.id,
@@ -364,7 +364,7 @@ async function main(): Promise<void> {
       workEndHour: 22,
     },
     {
-      email: 'trainer.maiphuong@gym.vn',
+      email: 'maiphuong@gmail.com',
       fullName: 'Hoàng Mai Phương',
       avatarUrl: '/images/trainers/pt-mai-phuong.jpg',
       branchId: branchMain.id,
@@ -375,7 +375,7 @@ async function main(): Promise<void> {
       workEndHour: 19,
     },
     {
-      email: 'trainer.giabao@gym.vn',
+      email: 'giabao@gmail.com',
       fullName: 'Ngô Gia Bảo',
       avatarUrl: '/images/trainers/pt-gia-bao.jpg',
       branchId: branchMain.id,
@@ -386,7 +386,7 @@ async function main(): Promise<void> {
       workEndHour: 20,
     },
     {
-      email: 'trainer.thanhthao@gym.vn',
+      email: 'thanhthao@gmail.com',
       fullName: 'Bùi Thanh Thảo',
       avatarUrl: '/images/trainers/pt-thanh-thao.jpg',
       branchId: branchMain.id,
@@ -400,7 +400,7 @@ async function main(): Promise<void> {
   for (const tSpec of extraTrainers) {
     const tu = await prisma.user.upsert({
       where: { email: tSpec.email },
-      update: { fullName: tSpec.fullName, avatarUrl: tSpec.avatarUrl },
+      update: { fullName: tSpec.fullName, avatarUrl: tSpec.avatarUrl, passwordHash },
       create: {
         email: tSpec.email,
         passwordHash,
@@ -851,7 +851,7 @@ async function main(): Promise<void> {
     });
   }
 
-  console.log('[Seed] Done! Demo password for all 6 roles: Gym@123456');
+  console.log('[Seed] Done! Demo password for all 6 roles: 12345678');
 }
 
 main()

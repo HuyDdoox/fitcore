@@ -88,6 +88,17 @@ describe('CORE-001 Auth API Endpoints (6 Roles + HttpOnly Cookie)', () => {
     expect(meRes.body.data.branchIds).toEqual(['branch_q1']);
   });
 
+  it('POST /api/auth/login - Accepts unified @gmail.com admin account with shared password 12345678', async () => {
+    const res = await request(app).post('/api/auth/login').send({
+      email: 'admin@gmail.com',
+      password: '12345678',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.user.role).toBe('SUPER_ADMIN');
+    expect(res.body.data.user.email).toBe('admin@gmail.com');
+  });
+
   it('POST /api/auth/logout - Clears refresh cookie', async () => {
     const res = await request(app).post('/api/auth/logout');
     expect(res.status).toBe(200);

@@ -56,5 +56,5 @@
 2. Kiểm tra nhanh 4 điểm trước giờ bảo vệ:
    - Mở `https://<link-vercel>/trainers` → hiện đủ **9 HLV** với ảnh Studio `4:3` sắc nét.
    - Mở `https://<link-vercel>/community` → hiện đủ **6 bài viết cẩm nang** và đánh giá từ nhiều hội viên.
-   - Đăng nhập thử `member@gym.vn` / `Gym@123456`, nhấn **`F5`** tải lại trang → vẫn giữ nguyên trạng thái đăng nhập (đã cấu hình `SameSite=None; Secure` + cơ chế dự phòng Cross-domain token).
+   - Đăng nhập thử `member@gmail.com` / `12345678`, nhấn **`F5`** tải lại trang → vẫn giữ nguyên trạng thái đăng nhập (đã cấu hình `SameSite=None; Secure` + cơ chế dự phòng Cross-domain token).
    - **Lưu ý gói Free của Render:** Render Free sẽ tự ngủ sau 15 phút không có truy cập; trước khi vào phòng bảo vệ ~2 phút, hãy mở 1 tab gọi `https://<link-render>/api/health` để làm ấm máy chủ!
