@@ -1,60 +1,55 @@
-# Hướng Dẫn Triển Khai Production Lên Render (Backend) & Vercel (Frontend)
+# Hướng Dẫn & Thông Tin Triển Khai Production — Render, Vercel & Supabase
 
-> **Kiến trúc triển khai Cloud miễn phí & tối ưu độ trễ cho Việt Nam:**
-> - **Database:** **Supabase PostgreSQL** (`ap-southeast-1` Singapore — đã nạp sẵn 9 HLV, 7 gói tập, 6 lớp nhóm, 6 bài viết, đánh giá và 6 tài khoản demo).
-> - **Backend API (`apps/api`):** **Render Web Service** (Region `Singapore`, dùng sẵn `render.yaml`).
-> - **Frontend Web (`apps/web`):** **Vercel** (Next.js 14 App Router, dùng sẵn `apps/web/vercel.json`).
+> **Hệ thống FitCore đang chạy trực tiếp trên Cloud (Region Singapore — độ trễ thấp cho Việt Nam):**
+> - **Frontend Web (Vercel):** `https://fitcore-huydo2.vercel.app` *(Project `huydo2/fitcore`, Next.js 14 App Router, dùng sẵn `apps/web/vercel.json`)*
+> - **Backend API (Render):** `https://fitcore-api-oylw.onrender.com/api` *(Service `fitcore-api`, Node.js 20 ESM, Region `Singapore`, `TZ=Asia/Ho_Chi_Minh`, dùng sẵn `render.yaml`)*
+> - **Database (Supabase):** Managed PostgreSQL 16 (`ap-southeast-1` — 1 chi nhánh hoạt động `Q1-MAIN`, 9 HLV, 7 gói tập, 6 lớp nhóm, 6 bài viết, đánh giá và 24 tài khoản đồng bộ mật khẩu `12345678`)
 
 ---
 
-## Phần 1: Triển Khai Backend API Lên Render
+## Phần 1: Backend API Trên Render (`render.yaml`)
 
-### Cách A (Khuyến nghị — 1 Click bằng Blueprint `render.yaml`)
-1. Đăng nhập [https://dashboard.render.com](https://dashboard.render.com) bằng tài khoản GitHub.
-2. Bấm **New + → Blueprint** → chọn repository **`HuyDdoox/fitcore`** (nhánh `main`).
-3. Render tự đọc file [`render.yaml`](../render.yaml) với đầy đủ lệnh:
-   - **Region:** `Singapore` (cùng vùng máy chủ với Supabase để giảm độ trễ DB xuống thấp nhất)
+1. Kết nối repository **`HuyDdoox/fitcore`** (nhánh `main`) qua **Blueprint (`render.yaml`)** tại [https://dashboard.render.com](https://dashboard.render.com).
+2. Cấu hình tự động đọc từ [`render.yaml`](../render.yaml):
+   - **Region:** `Singapore`
+   - **Timezone:** `TZ=Asia/Ho_Chi_Minh` (đồng bộ giờ Việt Nam `UTC+7` cho đặt lịch PT 1:1 & thông báo)
    - **Build Command:** `npm install --include=dev && npm run build:api`
    - **Start Command:** `npm --prefix apps/api run start`
    - **Health Check Path:** `/api/health`
-4. Điền **3 biến môi trường bắt buộc** Render hỏi (các biến còn lại đã tự điền/tự sinh):
+3. **3 biến môi trường khai báo trên Render Dashboard:**
 
-| Biến môi trường | Giá trị nhập |
+| Biến môi trường | Giá trị thực tế |
 |---|---|
-| `DATABASE_URL` | Chuỗi kết nối Supabase Pooler (cổng `6543` hoặc `5432` lấy từ file `.env` local hoặc Supabase Dashboard) |
-| `DIRECT_URL` | Chuỗi kết nối trực tiếp Supabase Direct (lấy từ `.env` local hoặc Supabase Dashboard) |
-| `CLIENT_URL` | Tạm điền `https://fitcore.vercel.app` (sau khi có link Vercel thật ở Phần 2 thì quay lại cập nhật đúng link) |
+| `DATABASE_URL` | Chuỗi kết nối Supabase Pooler (`:6543?pgbouncer=true`) |
+| `DIRECT_URL` | Chuỗi kết nối trực tiếp Supabase Direct (`:5432`) |
+| `CLIENT_URL` | `https://fitcore-huydo2.vercel.app` *(hỗ trợ nhiều domain cách nhau bởi dấu phẩy; CORS tự động chấp nhận `*.vercel.app`)* |
 
-5. Bấm **Apply** → chờ 2–4 phút. Khi trạng thái chuyển **Live**, mở thử:
-   `https://<ten-service-cua-ban>.onrender.com/api/health`
-   → Trả về `{ "success": true, "data": { "status": "ok", ... } }` là Backend đã chạy thành công!
-
-*(Nếu dùng cách thủ công **New + → Web Service**: giữ trống **Root Directory**, nhập đúng **Build Command**, **Start Command** và toàn bộ các biến `NODE_ENV=production`, `NODE_VERSION=20.18.0`, `PORT=5000`, `DATABASE_URL`, `DIRECT_URL`, `CLIENT_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`.)*
+4. Kiểm tra API sống tại: [https://fitcore-api-oylw.onrender.com/api/health](https://fitcore-api-oylw.onrender.com/api/health) → trả về `{ "success": true, "data": { "status": "ok" } }`.
 
 ---
 
-## Phần 2: Triển Khai Frontend Next.js Lên Vercel
+## Phần 2: Frontend Next.js Trên Vercel (`apps/web/vercel.json`)
 
-1. Đăng nhập [https://vercel.com](https://vercel.com) bằng tài khoản GitHub.
-2. Bấm **Add New… → Project** → chọn repository **`HuyDdoox/fitcore`**.
-3. Tại màn hình cấu hình Project (rất quan trọng cho Monorepo):
+1. Import repository **`HuyDdoox/fitcore`** trên [https://vercel.com](https://vercel.com) (Project `huydo2/fitcore`).
+2. Cấu hình Monorepo:
    - **Framework Preset:** `Next.js`
-   - **Root Directory:** bấm **Edit** → chọn **`apps/web`** (Vercel sẽ tự động đọc file [`apps/web/vercel.json`](../apps/web/vercel.json) để cài đặt npm workspaces và build gói `@gympilot/shared` trước khi build Next.js!)
-4. Mở mục **Environment Variables**, thêm đúng **1 biến duy nhất**:
+   - **Root Directory:** **`apps/web`** *(tự động chạy lệnh trong [`apps/web/vercel.json`](../apps/web/vercel.json) để cài workspaces & build `@gympilot/shared` trước `next build`)*
+3. Biến môi trường trên Vercel:
 
 | Key | Value |
 |---|---|
-| `NEXT_PUBLIC_API_URL` | `https://<ten-service-cua-ban>.onrender.com/api` *(nhớ có đuôi `/api` và không có dấu `/` thừa ở cuối)* |
+| `NEXT_PUBLIC_API_URL` | `https://fitcore-api-oylw.onrender.com/api` *(code trong `apps/web/src/lib/api.ts` cũng tự chuẩn hóa thêm `/api` nếu thiếu)* |
 
-5. Bấm **Deploy** → chờ ~2 phút nhận đường link chính thức (VD: `https://fitcore-web.vercel.app`).
+> **Lưu ý domain:** Dự án triển khai tại **`https://fitcore-huydo2.vercel.app`** (không nhầm với domain `fitcore.vercel.app` của bên thứ ba trên Vercel).
 
 ---
 
-## Phần 3: Nối CORS & Kiểm Tra Thông Luồng Sau Deploy
+## Phần 3: Checklist Kiểm Tra Trước Giờ Bảo Vệ / Demo
 
-1. Quay lại **Render Dashboard → Service `fitcore-api` → Environment** → cập nhật `CLIENT_URL` bằng chính xác đường link Vercel vừa tạo (VD: `https://fitcore-web.vercel.app`, hỗ trợ nhiều domain cách nhau bởi dấu phẩy). Lưu lại để Render reload (~30 giây).
-2. Kiểm tra nhanh 4 điểm trước giờ bảo vệ:
-   - Mở `https://<link-vercel>/trainers` → hiện đủ **9 HLV** với ảnh Studio `4:3` sắc nét.
-   - Mở `https://<link-vercel>/community` → hiện đủ **6 bài viết cẩm nang** và đánh giá từ nhiều hội viên.
-   - Đăng nhập thử `member@gmail.com` / `12345678`, nhấn **`F5`** tải lại trang → vẫn giữ nguyên trạng thái đăng nhập (đã cấu hình `SameSite=None; Secure` + cơ chế dự phòng Cross-domain token).
-   - **Lưu ý gói Free của Render:** Render Free sẽ tự ngủ sau 15 phút không có truy cập; trước khi vào phòng bảo vệ ~2 phút, hãy mở 1 tab gọi `https://<link-render>/api/health` để làm ấm máy chủ!
+1. **Làm ấm Render Free (~1 phút trước khi demo):** Mở [https://fitcore-api-oylw.onrender.com/api/health](https://fitcore-api-oylw.onrender.com/api/health) để đánh thức container Render Free nếu quá 15 phút không có truy cập.
+2. **Kiểm tra trang Public:**
+   - `/trainers` hiển thị đủ **9 HLV** ảnh Studio `4:3` cân đối, phân cấp giá `400.000₫ – 650.000₫`.
+   - `/community` hiển thị **6 bài viết cẩm nang** và đánh giá xác thực của nhiều hội viên.
+3. **Kiểm tra đăng nhập 6 vai trò (Mật khẩu chung `12345678`):**
+   - `admin@gmail.com` (`/admin`), `manager@gmail.com` (`/admin`), `reception@gmail.com` (`/admin/reception`), `accountant@gmail.com` (`/admin/finance`), `trainer@gmail.com` (`/trainer`), `member@gmail.com` (`/member`).
+   - Nhấn **`F5`** tải lại trang sau khi đăng nhập → phiên vẫn được giữ ổn định nhờ `SameSite=None; Secure` + Cross-domain Refresh Token fallback.

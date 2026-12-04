@@ -8,11 +8,11 @@
 
 ```mermaid
 flowchart LR
-  Guest[Khách vãng lai / SEO] --> Web[Next.js 14 App Router :3000]
-  Member[6 Vai trò RBAC] --> Web
-  Web -->|JWT Bearer + HttpOnly Cookie| Api[Express TypeScript API :5000]
-  Bank[Ngân hàng / SePay / PayOS] -->|Webhook x-webhook-secret| Api
-  Api -->|Prisma ORM 5.22| DB[(Supabase PostgreSQL)]
+  Guest[Khách vãng lai / SEO] --> Web[Vercel Next.js 14\nfitcore-huydo2.vercel.app]
+  Member[6 Vai trò RBAC\nReact AuthContext] --> Web
+  Web -->|HTTPS JWT + SameSite=None Cookie| Api[Render Express ESM API\nfitcore-api-oylw.onrender.com/api]
+  Bank[Ngân hàng / SePay / PayOS] -->|Webhook Apikey / HMAC| Api
+  Api -->|Prisma ORM 5.22| DB[(Supabase PostgreSQL\nap-southeast-1)]
   Api -->|Append-only| Audit[(AuditLog)]
 ```
 
@@ -134,7 +134,7 @@ flowchart LR
 ## 4. Hướng dẫn Cắm SePay Thật (`my.sepay.vn`), Email SMTP & Zalo ZNS Trong 2 Phút
 
 1. **Cấu hình Tài khoản Nhận tiền VietQR & SePay:**
-   - Đăng nhập `superadmin@gym.vn` → vào **`/admin/integrations`** (`Cổng SePay & Email/ZNS`).
+   - Đăng nhập `admin@gmail.com` (mật khẩu `12345678`) → vào **`/admin/integrations`** (`Cổng SePay & Email/ZNS`).
    - Chọn **Ngân hàng SePay** (MBBank, Vietcombank, ACB, Techcombank...), điền **Số tài khoản thật**, **Tên chủ tài khoản**, và đặt **SePay Webhook API Key** → bấm **Lưu toàn bộ cấu hình**.
    - Trên **`my.sepay.vn` → Tích hợp Webhooks → Thêm Webhook**:
      - URL Webhook: `<API_DOMAIN>/api/payments/webhook/sepay`
@@ -148,17 +148,15 @@ flowchart LR
 
 ---
 
-## 5. Lộ Trình Nâng Cấp Thương Mại (Để Bán SaaS / Nhượng Quyền Cho Chủ Phòng Gym)
+## 5. Định Hướng Mở Rộng Giai Đoạn 2 (Sau Triển Khai Production)
 
-Hiện tại sản phẩm đã **chạy thật, bán gói thật và vận hành trọn vẹn 6 vai trò** cho một chuỗi phòng Gym thực tế. Nếu anh muốn đóng gói bán **SaaS nhiều khách hàng (Multi-tenant)** hoặc nâng tầm giá bán, các tính năng nên cân nhắc tiếp theo:
+Hệ thống hiện tại đã **vận hành trực tiếp trên Cloud (Vercel + Render + Supabase)** với đầy đủ 6 vai trò, thanh toán VietQR/SePay, Email/Zalo ZNS, gói PT 1:1 trừ buổi tự động, tính hoa hồng HLV 35% và xuất hóa đơn A4/K80. Các hạng mục mở rộng tiếp theo cho giai đoạn mở rộng chuỗi nhượng quyền gồm:
 
-1. **Cổng Thanh toán & Email/Zalo Tự động Thật (Production Integrations):**
-   - Nối trực tiếp API **SePay / PayOS** (đã có sẵn `/api/payments/webhook`), gửi Email/Zalo ZNS tự động khi cấp mã Reset Password, xuất hóa đơn, nhắc sắp hết hạn gói tập (3–7 ngày).
-2. **Quản lý Cơ sở vật chất & Bảo trì Thiết bị (`COM-012`):**
-   - Theo dõi danh mục máy tập theo chi nhánh, lịch bảo trì định kỳ, báo hỏng thiết bị từ HLV/Lễ tân.
-3. **Bán Gói PT Riêng & Tính Hoa Hồng HLV (Payroll / Commission):**
-   - Tách riêng gói buổi PT 1:1, tự động cộng buổi hoàn thành (`COMPLETED`) thành bảng tính hoa hồng cuối tháng cho Kế toán duyệt lương HLV.
-4. **Hợp đồng Điện tử, Hóa đơn PDF & Tự động Đóng băng (`ADV-002`):**
-   - Xuất biên lai/hợp đồng hội viên PDF có chữ ký số; cho hội viên gửi yêu cầu bảo lưu gói tập ngay trên Member Portal để Quản lý duyệt 1 chạm.
-5. **Tích hợp Cổng Từ / Máy Quét Barcode & Ứng dụng PWA:**
-   - Cài đặt PWA trên điện thoại (Add to Home Screen) cho Hội viên quẹt mã QR nhanh không cần tải App Store, và kết nối đầu đọc QR USB tại quầy Lễ tân.
+1. **Ứng dụng Di động / PWA Offline & Thông báo Đẩy (Web Push):**
+   - Hỗ trợ cài đặt PWA (Add to Home Screen) cho Hội viên mở thẻ QR nhanh và nhận nhắc lịch tập qua Push Notification.
+2. **Tích hợp Phần cứng Cổng Từ & Máy Quét Barcode USB:**
+   - Kết nối trực tiếp cổng kiểm soát ra vào (Turnstile / FaceID) với API `/api/checkins/qr` để tự động mở cửa khi check-in hợp lệ (`ALLOWED`).
+3. **Quản lý Tài sản & Lịch Bảo trì Thiết bị Tập:**
+   - Theo dõi danh mục máy tập theo chi nhánh, lịch bảo dưỡng định kỳ và phiếu báo hỏng từ HLV/Lễ tân.
+4. **Hợp đồng Hội viên Điện tử & Đóng gói SaaS Multi-tenant:**
+   - Xuất hợp đồng điện tử PDF có chữ ký số và tách biệt không gian dữ liệu theo từng doanh nghiệp phòng tập thuê dịch vụ.

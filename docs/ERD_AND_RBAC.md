@@ -1,6 +1,6 @@
 # Thiết Kế Cơ Sở Dữ Liệu (ERD) & Phân Quyền 6 Vai Trò (RBAC) — FitCore
 
-> **Phiên bản:** Production v2.5 (Đã đồng bộ 100% với `apps/api/src/prisma/schema.prisma` trên Supabase PostgreSQL)
+> **Phiên bản:** Production Cloud v2.6 (Đồng bộ 100% với `apps/api/src/prisma/schema.prisma` trên **Supabase PostgreSQL `ap-southeast-1`**, API **Render** và Web **Vercel**)
 
 ---
 
@@ -51,17 +51,19 @@ erDiagram
 
 ---
 
-## 2. Từ Điển Các Bảng Dữ Liệu Chính (Prisma + PostgreSQL)
+## 2. Từ Điển Các Bảng Dữ Liệu Chính & Quy Ước Production
 
-> **Quy ước chuẩn hóa dữ liệu:**
+> **Quy ước chuẩn hóa dữ liệu & vận hành thực tế:**
 > - **Khóa chính:** `cuid()` (`String @id @default(cuid())`).
-> - **Tiền tệ:** Lưu số nguyên `Int` (VNĐ, `>= 0`) tránh sai số dấu phẩy động.
-> - **Bảo toàn dữ liệu:** Không xóa cứng dữ liệu nghiệp vụ/tài chính; áp dụng Soft Delete (`deletedAt`) hoặc trạng thái (`INACTIVE` / `CANCELLED` / `REFUNDED`) và `onDelete: Restrict`.
+> - **Tiền tệ & Múi giờ:** Lưu số nguyên `Int` (VNĐ, `>= 0`); toàn bộ kiểm tra giờ làm việc HLV & thông báo quy đổi theo múi giờ Việt Nam (`Asia/Ho_Chi_Minh`, `UTC+7`).
+> - **Xóa mềm (Soft Delete):** Không xóa cứng dữ liệu nghiệp vụ/tài chính; áp dụng `deletedAt` (`User`, `Member`, `Trainer`, `Plan`, `GymClass`, `Voucher`, `HomeBanner`, `CommunityPost`) hoặc trạng thái (`INACTIVE` / `CANCELLED` / `REFUNDED`) và `onDelete: Restrict`.
+> - **Dữ liệu Production đang vận hành:** **1 chi nhánh hoạt động** (`Q1-MAIN`, chi nhánh `Q7-PMH` ở trạng thái lưu trữ `INACTIVE`), **9 HLV PT 1:1** ảnh Studio `4:3`, **7 gói tập**, **6 lớp nhóm**, **6 bài viết cộng đồng** và **24 tài khoản** đồng bộ mật khẩu demo `12345678` (`admin@gmail.com`, `manager@gmail.com`, `reception@gmail.com`, `accountant@gmail.com`, `trainer@gmail.com`, `member@gmail.com`).
+> - **Xác thực Cross-Domain:** Frontend quản lý phiên qua **React `AuthContext` (`createContext` / `useContext`)**, backend cấp JWT + Refresh Cookie `HttpOnly; SameSite=None; Secure` kết hợp dự phòng Refresh Token cho trình duyệt chặn third-party cookie.
 
 | Nhóm | Bảng dữ liệu | Trường khóa & nghiệp vụ trọng tâm |
 |---|---|---|
-| **A. Định danh & Phân quyền** | `Branch`, `User`, `UserBranchRole`, `Member`, `Trainer` | `Branch.code` (`Q1-MAIN`), `User.role` (6 vai trò), `Member.qrToken` (duy nhất), `Trainer.pricePerSession` (`400.000₫–650.000₫`), `workStartHour/EndHour` |
-| **B. Gói tập & Hội viên** | `Plan`, `Membership`, `SubscriptionEvent`, `WorkoutPlan` | `PlanType` (`DROP_IN`, `WEEKLY`, `MONTHLY`, `QUARTERLY`, `YEARLY`, `SESSION_PACK`, `PT_PACK`), `priceSnapshot`, `sessionsLeft`, lộ trình bài tập HLV gán |
+| **A. Định danh & Phân quyền** | `Branch`, `User`, `UserBranchRole`, `Member`, `Trainer` | `Branch.code` (`Q1-MAIN`), `User.role` (6 vai trò), `Member.qrToken` (QR động 60s), `Trainer.pricePerSession` (`400.000₫–650.000₫`), `workStartHour/EndHour`, `offDays` |
+| **B. Gói tập & Hội viên** | `Plan`, `Membership`, `SubscriptionEvent`, `WorkoutPlan` | `PlanType` (`DROP_IN`, `WEEKLY`, `MONTHLY`, `QUARTERLY`, `YEARLY`, `SESSION_PACK`, `PT_PACK`), `priceSnapshot`, `sessionsLeft`, giáo án tập luyện |
 | **C. Thanh toán & Khuyến mãi** | `Payment`, `Refund`, `Promotion`, `Voucher`, `MemberVoucher`, `VoucherRedemption` | `invoiceCode` (`INV-...`), `idempotencyKey`, `VoucherVisibility` (`PUBLIC` / `MEMBER_ONLY`), khấu trừ voucher theo giao dịch atomic |
 | **D. Lớp học, PT & Điểm danh** | `ClassCategory`, `GymClass`, `ClassSession`, `Booking`, `PtBooking`, `CheckIn` | `bookedCount/capacity`, hàng chờ `WAITLISTED` FIFO, hủy lớp trước 4h, tự động trừ buổi PT khi HLV xác nhận `COMPLETED` |
 | **E. Cộng đồng, CMS & Vận hành** | `HomeBanner`, `Review`, `CommunityPost`, `Notification`, `AuditLog`, `SystemSetting`, `MessageDelivery` | `Review.status` (`PENDING` → `PUBLISHED`/`HIDDEN`), `CommunityPost.category` (`WORKOUT_GUIDE`, `NUTRITION`, `BEGINNER`, `MOTIVATION`), nhật ký kiểm toán append-only |
@@ -83,6 +85,6 @@ erDiagram
 | **Khuyến mãi & Ví Voucher** | G | B | B (xem) | B (xem) | — | O (săn & áp dụng) | — |
 | **Lớp nhóm, Lịch học & Đặt chỗ FIFO** | G | B | B | — | A (điểm danh) | O (đặt/hủy) | P |
 | **Quầy Check-in QR & Thủ công** | G | B | B | — | — | O (thẻ QR) | — |
-| **PT 1:1, Giao án tập & Đo InBody** | G | B | — | — | A (duyệt/dạy) | O (đặt & xem) | — |
+| **PT 1:1, Giáo án tập & Đo InBody** | G | B | — | — | A (duyệt/dạy) | O (đặt & xem) | — |
 | **Cổng Cộng đồng (Bài viết & Duyệt Đánh giá)** | G | B (tạo/duyệt) | — | — | — | P (xem & đánh giá) | P (xem) |
 | **Cấu hình Tích hợp SePay/SMTP/ZNS & AuditLog** | G | B (Audit) | — | B (Audit) | — | — | — |
