@@ -6,6 +6,12 @@ import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, Search, Star, User, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import {
+  buildRecurringPtSlots,
+  getPtTierLabel,
+  WEEKDAY_OPTIONS,
+  type PtBookingMode,
+} from '@/lib/pt-booking-slots';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
 
@@ -24,10 +30,21 @@ interface ApiTrainer {
     title: string;
     content: string;
   } | null;
+  workStartHour?: number;
+  workEndHour?: number;
+  offDays?: number[];
   nextSlot: string;
   price: number;
   rating: number | null;
   reviewCount?: number;
+}
+
+interface PtPlanOption {
+  id: string;
+  name: string;
+  type: string;
+  price: number;
+  totalSessions: number | null;
 }
 
 interface MemberOverviewPtQuota {
@@ -35,6 +52,8 @@ interface MemberOverviewPtQuota {
     id: string;
     planName: string;
     sessionsLeft: number;
+    reservedSessions?: number;
+    bookableSessions?: number;
     totalSessions: number | null;
     endDate: string | null;
   } | null;
@@ -71,12 +90,25 @@ export default function MemberTrainersPage() {
   const [filter, setFilter] = useState('TẤT CẢ');
   const [search, setSearch] = useState('');
   const [selectedTrainer, setSelectedTrainer] = useState<ApiTrainer | null>(null);
+  const [bookingMode, setBookingMode] = useState<PtBookingMode>('SINGLE');
   const [dateVal, setDateVal] = useState(defaultTomorrowDate);
   const [timeVal, setTimeVal] = useState('17:00');
+  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([1, 3, 5]);
+  const [fitToQuota, setFitToQuota] = useState(false);
   const [durationMin, setDurationMin] = useState(60);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const openBookingModal = (t: ApiTrainer) => {
+    setSelectedTrainer(t);
+    setBookingMode('SINGLE');
+    setFitToQuota(false);
+    const off = t.offDays ?? [0];
+    const defaultDays = [1, 3, 5].filter((d) => !off.includes(d));
+    const fallbackDays = [1, 2, 3, 4, 5, 6, 0].filter((d) => !off.includes(d)).slice(0, 3);
+    setSelectedWeekdays(defaultDays.length > 0 ? defaultDays : fallbackDays);
+  };
 
   const { data: trainers = [], isLoading } = useQuery({
     queryKey: ['trainers', filter],
@@ -94,7 +126,7 @@ export default function MemberTrainersPage() {
     const presetId = new URLSearchParams(window.location.search).get('trainerId');
     if (!presetId) return;
     const match = trainers.find((t) => t.id === presetId);
-    if (match) setSelectedTrainer(match);
+    if (match) openBookingModal(match);
   }, [trainers]);
 
   const { data: ptBookings = [], refetch: refetchBookings } = useQuery({
@@ -106,7 +138,7 @@ export default function MemberTrainersPage() {
     retry: false,
   });
 
-  const { data: ptQuota } = useQuery({
+  const { data: ptQuota, refetch: refetchQuota } = useQuery({
     queryKey: ['member-pt-quota'],
     queryFn: async () => {
       const res = await apiClient.get<ApiResponse<MemberOverviewPtQuota>>('/portal/member-overview');
@@ -114,6 +146,43 @@ export default function MemberTrainersPage() {
     },
     retry: false,
   });
+
+  const { data: ptPlans = [] } = useQuery({
+    queryKey: ['pt-pack-plans'],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiResponse<PtPlanOption[]>>('/plans?isActive=true');
+      return res.data.success
+        ? res.data.data.filter((p) => p.type === 'PT_PACK').sort((a, b) => a.price - b.price)
+        : [];
+    },
+    retry: false,
+  });
+
+  const trainerOffDays = selectedTrainer?.offDays ?? [0];
+  const generatedSlots = useMemo(
+    () =>
+      buildRecurringPtSlots({
+        mode: bookingMode,
+        startDate: dateVal,
+        timeVal,
+        weekdays: selectedWeekdays,
+        offDays: trainerOffDays,
+      }),
+    [bookingMode, dateVal, timeVal, selectedWeekdays, trainerOffDays]
+  );
+
+  const bookableSessions = ptQuota ? (ptQuota.bookableSessions ?? ptQuota.sessionsLeft) : 0;
+  const effectiveSlots =
+    bookingMode !== 'SINGLE' && fitToQuota && bookableSessions > 0
+      ? generatedSlots.slice(0, bookableSessions)
+      : generatedSlots;
+  const exceedsQuota = Boolean(ptQuota && effectiveSlots.length > bookableSessions);
+
+  const toggleWeekday = (day: number) => {
+    setSelectedWeekdays((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
+    );
+  };
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -129,23 +198,49 @@ export default function MemberTrainersPage() {
   const handleBookPt = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTrainer) return;
-    const iso = new Date(`${dateVal}T${timeVal}:00+07:00`).toISOString();
+    if (effectiveSlots.length === 0) {
+      toast.error(
+        'Chưa có buổi tập hợp lệ',
+        'Vui lòng chọn ít nhất 1 thứ trong tuần (khác ngày nghỉ của HLV) và khung giờ ở tương lai.'
+      );
+      return;
+    }
     setSubmitting(true);
     try {
-      const res = await apiClient.post<ApiResponse<PtBookingItem>>('/portal/pt-bookings', {
-        trainerId: selectedTrainer.id,
-        scheduledAt: iso,
-        durationMin,
-        note: note.trim() || undefined,
-      });
+      const payload =
+        bookingMode === 'SINGLE'
+          ? {
+              trainerId: selectedTrainer.id,
+              bookingMode,
+              scheduledAt: effectiveSlots[0]!.iso,
+              durationMin,
+              note: note.trim() || undefined,
+            }
+          : {
+              trainerId: selectedTrainer.id,
+              bookingMode,
+              scheduledSlots: effectiveSlots.map((s) => s.iso),
+              durationMin,
+              note: note.trim() || undefined,
+            };
+
+      const res = await apiClient.post<ApiResponse<PtBookingItem & { createdCount?: number }>>(
+        '/portal/pt-bookings',
+        payload
+      );
       if (res.data.success) {
+        const count = res.data.data.createdCount ?? effectiveSlots.length;
         toast.success(
-          'Đã gửi yêu cầu đặt lịch PT!',
-          `Hẹn tập cùng ${selectedTrainer.name} lúc ${timeVal} ngày ${dateVal}.`
+          count > 1
+            ? `Đã gửi yêu cầu đặt ${count} buổi PT định kỳ!`
+            : 'Đã gửi yêu cầu đặt lịch PT!',
+          count > 1
+            ? `Chuỗi ${count} buổi cùng ${selectedTrainer.name} lúc ${timeVal} (${effectiveSlots[0]!.shortLabel} → ${effectiveSlots[effectiveSlots.length - 1]!.shortLabel}).`
+            : `Hẹn tập cùng ${selectedTrainer.name} lúc ${timeVal} ngày ${dateVal}.`
         );
         setSelectedTrainer(null);
         setNote('');
-        await refetchBookings();
+        await Promise.all([refetchBookings(), refetchQuota()]);
       }
     } catch (err) {
       const msg =
@@ -162,7 +257,7 @@ export default function MemberTrainersPage() {
     try {
       await apiClient.patch(`/portal/pt-bookings/${bookingId}/cancel`);
       toast.info('Đã hủy lịch hẹn PT', 'Khung giờ đã được giải phóng.');
-      await refetchBookings();
+      await Promise.all([refetchBookings(), refetchQuota()]);
     } catch (err) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
@@ -210,36 +305,65 @@ export default function MemberTrainersPage() {
       <main className="space-y-6 p-6">
         {/* PT 1:1 Session Pack Quota Banner */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-4 border p-4 text-xs ${
+          className={`space-y-3 border p-4 text-xs ${
             ptQuota && ptQuota.sessionsLeft > 0
               ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
               : 'border-[#FF5500] bg-orange-50 text-[#0A0A0A]'
           }`}
         >
-          <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
-              GÓI HUẤN LUYỆN CÁ NHÂN PT 1:1
-            </p>
-            {ptQuota && ptQuota.sessionsLeft > 0 ? (
-              <p className="mt-1 font-bold">
-                {ptQuota.planName} • Còn{' '}
-                <span className="font-mono text-base font-extrabold text-[#FF5500]">
-                  {ptQuota.sessionsLeft}
-                </span>{' '}
-                buổi hiệu lực (trừ tự động khi HLV hoàn thành ca dạy)
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
+                GÓI HUẤN LUYỆN CÁ NHÂN PT 1:1 (NGÀY • TUẦN • THÁNG)
               </p>
-            ) : (
-              <p className="mt-1 font-bold">
-                Bạn chưa có Gói PT 1:1 còn buổi hiệu lực. Đăng ký Gói PT 1:1 để đặt lịch tập kèm riêng cùng HLV!
-              </p>
-            )}
+              {ptQuota && ptQuota.sessionsLeft > 0 ? (
+                <p className="mt-1 font-bold">
+                  {ptQuota.planName} • Còn{' '}
+                  <span className="font-mono text-base font-extrabold text-[#FF5500]">
+                    {ptQuota.sessionsLeft}
+                  </span>{' '}
+                  buổi hiệu lực
+                  {(ptQuota.reservedSessions ?? 0) > 0 && (
+                    <span className="font-normal text-zinc-300">
+                      {' '}
+                      (đang giữ {ptQuota.reservedSessions} lịch • đặt thêm tối đa{' '}
+                      <strong className="text-white">{bookableSessions} buổi</strong>)
+                    </span>
+                  )}
+                </p>
+              ) : (
+                <p className="mt-1 font-bold">
+                  Bạn chưa có Gói PT 1:1 còn buổi hiệu lực. Chọn nhanh gói Ngày / Tuần / Tháng bên dưới để đặt lịch!
+                </p>
+              )}
+            </div>
+            <Link
+              href="/memberships"
+              className="bg-[#FF5500] px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+            >
+              {ptQuota && ptQuota.sessionsLeft > 0 ? 'XEM TẤT CẢ GÓI PT' : 'ĐĂNG KÝ GÓI PT 1:1 →'}
+            </Link>
           </div>
-          <Link
-            href="/memberships"
-            className="bg-[#FF5500] px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
-          >
-            {ptQuota && ptQuota.sessionsLeft > 0 ? 'MUA THÊM BUỔI PT' : 'ĐĂNG KÝ GÓI PT 1:1 →'}
-          </Link>
+          {ptPlans.length > 0 && (
+            <div className="grid gap-2 border-t border-white/15 pt-3 sm:grid-cols-3">
+              {ptPlans.map((pack) => (
+                <Link
+                  key={pack.id}
+                  href={`/checkout?planId=${pack.id}`}
+                  className={`flex items-center justify-between border px-3 py-2 text-[11px] font-bold transition ${
+                    ptQuota && ptQuota.sessionsLeft > 0
+                      ? 'border-[#262626] bg-[#161616] text-zinc-200 hover:border-[#FF5500] hover:text-white'
+                      : 'border-[#0A0A0A]/20 bg-white text-[#0A0A0A] hover:border-[#FF5500]'
+                  }`}
+                >
+                  <span className="uppercase">{getPtTierLabel(pack)}</span>
+                  <span className="font-mono font-extrabold text-[#FF5500]">
+                    {formatVnd(pack.price)} →
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Specialty Filter Tabs */}
@@ -346,7 +470,7 @@ export default function MemberTrainersPage() {
                   </Link>
                   <button
                     type="button"
-                    onClick={() => setSelectedTrainer(t)}
+                    onClick={() => openBookingModal(t)}
                     className="bg-[#FF5500] py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
                   >
                     ĐẶT LỊCH PT 1:1
@@ -424,14 +548,14 @@ export default function MemberTrainersPage() {
         </section>
       </main>
 
-      {/* Sharp 0px Modal for PT 1:1 Booking */}
+      {/* Sharp 0px Modal for PT 1:1 Booking (Day / Week / Month) */}
       {selectedTrainer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md border border-[#0A0A0A] bg-white">
+          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto border border-[#0A0A0A] bg-white">
             <div className="flex items-center justify-between border-b border-[#E4E4E7] bg-[#0A0A0A] px-5 py-4 text-white">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
-                  ĐẶT LỊCH TẬP 1:1
+                  ĐẶT LỊCH TẬP 1:1 • NGÀY / TUẦN / THÁNG
                 </p>
                 <h3 className="text-base font-extrabold uppercase">{selectedTrainer.name}</h3>
               </div>
@@ -446,9 +570,50 @@ export default function MemberTrainersPage() {
             </div>
 
             <form onSubmit={(e) => void handleBookPt(e)} className="space-y-4 p-5 text-xs">
+              {/* 3-Mode Booking Tabs */}
+              <div>
+                <label className="mb-1.5 block font-bold uppercase text-zinc-600">
+                  Chế độ đặt lịch
+                </label>
+                <div className="grid grid-cols-3 border border-[#E4E4E7] bg-[#F5F5F7]">
+                  {(
+                    [
+                      { id: 'SINGLE', label: 'THEO NGÀY', sub: '1 buổi lẻ' },
+                      { id: 'WEEKLY', label: 'THEO TUẦN', sub: 'Chuỗi 7 ngày' },
+                      { id: 'MONTHLY', label: 'THEO THÁNG', sub: '4 tuần cố định' },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setBookingMode(tab.id);
+                        setFitToQuota(false);
+                      }}
+                      className={`border-r border-[#E4E4E7] px-2 py-2 text-center transition last:border-r-0 ${
+                        bookingMode === tab.id
+                          ? 'bg-[#0A0A0A] text-white'
+                          : 'text-zinc-700 hover:bg-white'
+                      }`}
+                    >
+                      <p className="text-[11px] font-extrabold uppercase">{tab.label}</p>
+                      <p
+                        className={`text-[9px] ${
+                          bookingMode === tab.id ? 'text-[#FF5500]' : 'text-zinc-500'
+                        }`}
+                      >
+                        {tab.sub}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block font-bold uppercase text-zinc-600">Ngày tập *</label>
+                  <label className="mb-1.5 block font-bold uppercase text-zinc-600">
+                    {bookingMode === 'SINGLE' ? 'Ngày tập *' : 'Ngày bắt đầu *'}
+                  </label>
                   <input
                     type="date"
                     required
@@ -458,7 +623,9 @@ export default function MemberTrainersPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block font-bold uppercase text-zinc-600">Giờ tập *</label>
+                  <label className="mb-1.5 block font-bold uppercase text-zinc-600">
+                    {bookingMode === 'SINGLE' ? 'Giờ tập *' : 'Giờ tập cố định *'}
+                  </label>
                   <input
                     type="time"
                     required
@@ -468,6 +635,87 @@ export default function MemberTrainersPage() {
                   />
                 </div>
               </div>
+
+              {bookingMode !== 'SINGLE' && (
+                <div className="space-y-3 border border-[#E4E4E7] bg-[#F5F5F7] p-3.5">
+                  <div>
+                    <p className="mb-2 text-[11px] font-bold uppercase text-zinc-600">
+                      Chọn các thứ tập trong tuần
+                    </p>
+                    <div className="grid grid-cols-7 gap-1">
+                      {WEEKDAY_OPTIONS.map((opt) => {
+                        const isOff = trainerOffDays.includes(opt.day);
+                        const active = !isOff && selectedWeekdays.includes(opt.day);
+                        return (
+                          <button
+                            key={opt.day}
+                            type="button"
+                            disabled={isOff}
+                            title={isOff ? `HLV nghỉ ${opt.label}` : opt.label}
+                            onClick={() => toggleWeekday(opt.day)}
+                            className={`border py-1.5 font-mono text-[11px] font-extrabold transition ${
+                              isOff
+                                ? 'cursor-not-allowed border-[#E4E4E7] bg-zinc-200 text-zinc-400 line-through'
+                                : active
+                                  ? 'border-[#FF5500] bg-[#FF5500] text-white'
+                                  : 'border-[#E4E4E7] bg-white text-zinc-700 hover:border-[#0A0A0A]'
+                            }`}
+                          >
+                            {opt.short}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="border-t border-[#E4E4E7] pt-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-[#0A0A0A]">
+                        Dự kiến đặt:{' '}
+                        <strong className="font-mono text-[#FF5500]">
+                          {effectiveSlots.length} buổi
+                        </strong>{' '}
+                        lúc {timeVal}
+                      </span>
+                      {ptQuota && bookableSessions > 0 && generatedSlots.length > bookableSessions && (
+                        <button
+                          type="button"
+                          onClick={() => setFitToQuota((prev) => !prev)}
+                          className="border border-[#FF5500] bg-white px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#FF5500] hover:bg-[#FF5500] hover:text-white"
+                        >
+                          {fitToQuota
+                            ? `Hiện đủ ${generatedSlots.length} buổi`
+                            : `Khớp ${bookableSessions} buổi khả dụng`}
+                        </button>
+                      )}
+                    </div>
+
+                    {effectiveSlots.length === 0 ? (
+                      <p className="mt-1.5 text-[11px] text-amber-700">
+                        Chọn ít nhất 1 thứ (khác ngày nghỉ của HLV) ở thời điểm tương lai.
+                      </p>
+                    ) : (
+                      <div className="mt-2 flex max-h-24 flex-wrap gap-1 overflow-y-auto">
+                        {effectiveSlots.map((slot) => (
+                          <span
+                            key={slot.iso}
+                            className="border border-[#E4E4E7] bg-white px-2 py-0.5 font-mono text-[10px] text-zinc-700"
+                          >
+                            {slot.shortLabel}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {exceedsQuota && (
+                      <p className="mt-2 text-[11px] font-semibold text-[#FF5500]">
+                        Vượt quá {bookableSessions} buổi PT khả dụng hiện có — bấm nút khớp số buổi
+                        hoặc mua thêm gói PT Ngày/Tuần/Tháng phía trên.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="mb-1.5 block font-bold uppercase text-zinc-600">Thời lượng</label>
@@ -504,10 +752,14 @@ export default function MemberTrainersPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || effectiveSlots.length === 0}
                   className="bg-[#FF5500] px-5 py-2.5 font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
                 >
-                  {submitting ? 'ĐANG GỬI...' : 'XÁC NHẬN ĐẶT LỊCH'}
+                  {submitting
+                    ? 'ĐANG GỬI...'
+                    : bookingMode === 'SINGLE'
+                      ? 'XÁC NHẬN ĐẶT LỊCH'
+                      : `XÁC NHẬN ĐẶT ${effectiveSlots.length} BUỔI`}
                 </button>
               </div>
             </form>

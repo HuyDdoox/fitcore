@@ -316,11 +316,11 @@ export default function MembershipsPage() {
                 QUY TRÌNH HUẤN LUYỆN CÁ NHÂN PT 1:1
               </p>
               <p className="mt-0.5 text-zinc-600">
-                Đăng ký gói PT 1:1 → Chọn HLV tại mục{' '}
+                Chọn gói PT 1:1 linh hoạt <strong>Theo Ngày (1 buổi) • Theo Tuần (3 buổi) • Theo Tháng (12 buổi)</strong> → Chọn HLV tại mục{' '}
                 <Link href="/trainers" className="font-bold text-[#FF5500] underline">
                   Đội ngũ HLV
                 </Link>{' '}
-                → Đặt ngày/giờ phù hợp. Hệ thống chỉ trừ 1 buổi khi HLV xác nhận hoàn thành ca dạy.
+                → Đặt lịch cố định theo Ngày / Tuần / Tháng chỉ với 1 chạm (chỉ trừ buổi khi HLV hoàn thành ca dạy).
               </p>
             </div>
           </div>

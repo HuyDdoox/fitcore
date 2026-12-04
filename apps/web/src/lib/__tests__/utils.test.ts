@@ -8,6 +8,7 @@ import {
   setSession,
 } from '../api';
 import { cn, formatVnd } from '../utils';
+import { buildRecurringPtSlots } from '../pt-booking-slots';
 
 describe('web utils', () => {
   it('merges tailwind classes cleanly', () => {
@@ -48,5 +49,44 @@ describe('web utils', () => {
 
     clearSession();
     expect(getCurrentUser()).toBeNull();
+  });
+
+  it('builds single, weekly, and monthly recurring PT 1:1 slots respecting trainer off-days', () => {
+    // 2026-12-07 is a Monday (VN UTC+7)
+    const nowBefore = new Date('2026-12-06T00:00:00+07:00').getTime();
+
+    const single = buildRecurringPtSlots({
+      mode: 'SINGLE',
+      startDate: '2026-12-07',
+      timeVal: '09:00',
+      weekdays: [1, 3, 5],
+      offDays: [0],
+      nowMs: nowBefore,
+    });
+    expect(single).toHaveLength(1);
+    expect(single[0]?.iso).toBe('2026-12-07T02:00:00.000Z');
+
+    const weekly = buildRecurringPtSlots({
+      mode: 'WEEKLY',
+      startDate: '2026-12-07',
+      timeVal: '09:00',
+      weekdays: [1, 3, 5, 0], // Sunday (0) must be stripped by offDays
+      offDays: [0],
+      nowMs: nowBefore,
+    });
+    expect(weekly).toHaveLength(3);
+    expect(weekly.map((s) => s.dateStr)).toEqual(['2026-12-07', '2026-12-09', '2026-12-11']);
+
+    const monthly = buildRecurringPtSlots({
+      mode: 'MONTHLY',
+      startDate: '2026-12-07',
+      timeVal: '09:00',
+      weekdays: [1, 3, 5],
+      offDays: [0],
+      nowMs: nowBefore,
+    });
+    expect(monthly).toHaveLength(12);
+    expect(monthly[0]?.dateStr).toBe('2026-12-07');
+    expect(monthly[11]?.dateStr).toBe('2027-01-01');
   });
 });
