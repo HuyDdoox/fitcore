@@ -11,6 +11,7 @@ import { cn, formatVnd } from '../utils';
 import { buildRecurringPtSlots } from '../pt-booking-slots';
 import { computeNextSliceCount } from '../use-lazy-slice';
 import { formatRelativeTimeVi, resolveNotificationMeta } from '../notification-meta';
+import { computeBmiInfo, evaluatePasswordStrength } from '../personal-utils';
 
 describe('web utils', () => {
   it('merges tailwind classes cleanly', () => {
@@ -115,5 +116,16 @@ describe('web utils', () => {
     expect(
       resolveNotificationMeta({ title: 'Xác nhận đặt chỗ lớp Yoga Flow' }, 'MEMBER')
     ).toMatchObject({ kind: 'CLASS', href: '/member/classes' });
+  });
+
+  it('evaluates password strength levels and computes BMI category cleanly', () => {
+    expect(evaluatePasswordStrength('').score).toBe(0);
+    expect(evaluatePasswordStrength('12345').score).toBe(1);
+    expect(evaluatePasswordStrength('abcdef12').score).toBe(2);
+    expect(evaluatePasswordStrength('FitCore2026!').score).toBe(4);
+
+    expect(computeBmiInfo(175, 68)?.label).toBe('Cân đối chuẩn');
+    expect(computeBmiInfo(170, 50)?.label).toBe('Thiếu cân');
+    expect(computeBmiInfo(0, 68)).toBeNull();
   });
 });

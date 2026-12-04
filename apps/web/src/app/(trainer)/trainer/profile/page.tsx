@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Award, Camera, KeyRound, Star, UserCheck } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { PasswordField } from '@/components/ui/PasswordField';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
@@ -205,22 +207,23 @@ export default function TrainerProfilePage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
             TRAINER PORTAL / HỒ SƠ CHUYÊN MÔN &amp; ĐÁNH GIÁ
           </p>
-          <h1 className="text-2xl font-extrabold uppercase tracking-tight">
+          <h1 className="text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">
             HỒ SƠ HUẤN LUYỆN VIÊN
           </h1>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-2.5 text-xs">
           <span className="inline-flex items-center gap-1 bg-[#0A0A0A] px-3 py-1.5 font-bold text-white">
             <Star className="h-3.5 w-3.5 fill-[#FF5500] text-[#FF5500]" />
             {data?.stats.avgRating !== null && data?.stats.avgRating !== undefined
               ? `${data.stats.avgRating} (${data.stats.reviewCount} đánh giá)`
               : 'Chưa có đánh giá'}
           </span>
+          <NotificationBell variant="light" />
         </div>
       </header>
 
@@ -405,45 +408,25 @@ export default function TrainerProfilePage() {
                   </h2>
                 </div>
 
-                <div className="mt-5 grid gap-4 text-xs sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1.5 block font-bold uppercase text-zinc-600">
-                      Mật khẩu hiện tại *
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      className="w-full border border-[#E4E4E7] px-3 py-2.5 text-sm outline-none focus:border-[#0A0A0A]"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block font-bold uppercase text-zinc-600">
-                      Mật khẩu mới *
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      minLength={8}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full border border-[#E4E4E7] px-3 py-2.5 text-sm outline-none focus:border-[#0A0A0A]"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block font-bold uppercase text-zinc-600">
-                      Xác nhận *
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      minLength={8}
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full border border-[#E4E4E7] px-3 py-2.5 text-sm outline-none focus:border-[#0A0A0A]"
-                    />
-                  </div>
+                <div className="mt-5 space-y-4">
+                  <PasswordField
+                    label="Mật khẩu hiện tại *"
+                    value={currentPassword}
+                    onChange={setCurrentPassword}
+                  />
+                  <PasswordField
+                    label="Mật khẩu mới (≥ 8 ký tự) *"
+                    value={newPassword}
+                    onChange={setNewPassword}
+                    minLength={8}
+                    showStrengthMeter
+                  />
+                  <PasswordField
+                    label="Xác nhận mật khẩu mới *"
+                    value={confirmPassword}
+                    onChange={setConfirmPassword}
+                    minLength={8}
+                  />
                 </div>
 
                 <div className="mt-5 flex justify-end">

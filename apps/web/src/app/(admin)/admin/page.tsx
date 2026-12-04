@@ -115,9 +115,15 @@ export default function AdminOverviewPage() {
             <Download className="h-3.5 w-3.5" /> XUẤT BÁO CÁO
           </button>
           <NotificationBell variant="light" />
-          <div className="flex h-9 w-9 items-center justify-center bg-[#0A0A0A] text-white">
+          <button
+            type="button"
+            aria-label="Hồ sơ cá nhân quản trị"
+            title="Hồ sơ cá nhân & Đổi mật khẩu"
+            onClick={() => window.dispatchEvent(new CustomEvent('fitcore:open-staff-profile'))}
+            className="flex h-9 w-9 items-center justify-center bg-[#0A0A0A] text-white transition hover:bg-[#FF5500]"
+          >
             <User className="h-4 w-4" />
-          </div>
+          </button>
         </div>
       </header>
 

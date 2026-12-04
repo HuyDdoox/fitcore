@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -18,6 +19,7 @@ import {
   Plug,
   QrCode,
   Ticket,
+  User,
   UserCog,
   Users,
   X,
@@ -30,6 +32,11 @@ import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+
+const StaffProfileModal = dynamic(
+  () => import('@/components/profile/StaffProfileModal').then((m) => m.StaffProfileModal),
+  { ssr: false }
+);
 
 const FALLBACK_BRANCHES: Array<{ id: string; name: string }> = [
   { id: 'branch_q1', name: 'FitCore Signature — Quận 1' },
@@ -66,11 +73,16 @@ export default function AdminLayout({
   const { user, initialized, logout } = useAuthStore();
   const { selectedBranchId, setSelectedBranchId } = useAdminBranchStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [pwModalOpen, setPwModalOpen] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [savingPw, setSavingPw] = useState(false);
+  const [staffModal, setStaffModal] = useState<{ open: boolean; tab: 'PROFILE' | 'SECURITY' }>({
+    open: false,
+    tab: 'PROFILE',
+  });
+
+  useEffect(() => {
+    const handleOpenProfile = () => setStaffModal({ open: true, tab: 'PROFILE' });
+    window.addEventListener('fitcore:open-staff-profile', handleOpenProfile);
+    return () => window.removeEventListener('fitcore:open-staff-profile', handleOpenProfile);
+  }, []);
 
   const { data: branches = FALLBACK_BRANCHES } = useQuery({
     queryKey: ['branches'],
@@ -116,34 +128,6 @@ export default function AdminLayout({
     router.push('/login');
   };
 
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newPassword.length < 8) {
-      toast.error('Mật khẩu chưa đạt yêu cầu', 'Mật khẩu mới phải có ít nhất 8 ký tự.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast.error('Xác nhận chưa khớp', 'Mật khẩu xác nhận không khớp với mật khẩu mới.');
-      return;
-    }
-    setSavingPw(true);
-    try {
-      await apiClient.post('/auth/change-password', { currentPassword, newPassword });
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setPwModalOpen(false);
-      toast.success('Đổi mật khẩu thành công!', 'Mật khẩu mới đã được áp dụng cho tài khoản.');
-    } catch (err) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        'Đổi mật khẩu thất bại. Kiểm tra lại mật khẩu hiện tại.';
-      toast.error('Không thể đổi mật khẩu', msg);
-    } finally {
-      setSavingPw(false);
-    }
-  };
-
   if (!initialized || !user || user.role === Role.MEMBER || user.role === Role.TRAINER) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0A0A0A] text-xs font-bold uppercase tracking-widest text-zinc-400">
@@ -181,12 +165,34 @@ export default function AdminLayout({
             ))}
           </select>
 
-          <div className="border border-[#262626] bg-[#161616] px-3 py-2 text-[11px]">
-            <p className="truncate font-bold text-white">{user.fullName}</p>
-            <p className="font-mono font-bold uppercase tracking-wider text-[#FF5500]">
-              {user.role}
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => setStaffModal({ open: true, tab: 'PROFILE' })}
+            className="flex w-full items-center gap-2.5 border border-[#262626] bg-[#161616] px-3 py-2 text-left text-[11px] transition hover:border-[#FF5500]"
+          >
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden border border-[#262626] bg-[#0A0A0A] text-xs font-extrabold text-[#FF5500]">
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.fullName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                user.fullName.charAt(0).toUpperCase()
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-bold text-white">{user.fullName}</p>
+              <div className="flex items-center justify-between gap-1">
+                <span className="truncate font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF5500]">
+                  {user.role}
+                </span>
+                <span className="shrink-0 text-[10px] font-bold uppercase text-zinc-400">
+                  Hồ sơ →
+                </span>
+              </div>
+            </div>
+          </button>
         </div>
 
         <nav className="flex-1 py-3">
@@ -212,7 +218,15 @@ export default function AdminLayout({
         <div className="space-y-1 border-t border-[#262626] p-4">
           <button
             type="button"
-            onClick={() => setPwModalOpen(true)}
+            onClick={() => setStaffModal({ open: true, tab: 'PROFILE' })}
+            className="flex w-full items-center gap-2.5 px-2 py-2 text-xs font-bold uppercase tracking-wider text-zinc-400 transition hover:text-[#FF5500]"
+          >
+            <User className="h-4 w-4" />
+            <span>HỒ SƠ CÁ NHÂN</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStaffModal({ open: true, tab: 'SECURITY' })}
             className="flex w-full items-center gap-2.5 px-2 py-2 text-xs font-bold uppercase tracking-wider text-zinc-400 transition hover:text-[#FF5500]"
           >
             <KeyRound className="h-4 w-4" />
@@ -259,12 +273,37 @@ export default function AdminLayout({
                   </option>
                 ))}
               </select>
-              <div className="border border-[#262626] bg-[#161616] px-3 py-2 text-[11px]">
-                <p className="truncate font-bold text-white">{user.fullName}</p>
-                <p className="font-mono font-bold uppercase tracking-wider text-[#FF5500]">
-                  {user.role}
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setStaffModal({ open: true, tab: 'PROFILE' });
+                }}
+                className="flex w-full items-center gap-2.5 border border-[#262626] bg-[#161616] px-3 py-2 text-left text-[11px] transition hover:border-[#FF5500]"
+              >
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden border border-[#262626] bg-[#0A0A0A] text-xs font-extrabold text-[#FF5500]">
+                  {user.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.fullName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    user.fullName.charAt(0).toUpperCase()
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-bold text-white">{user.fullName}</p>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="truncate font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF5500]">
+                      {user.role}
+                    </span>
+                    <span className="shrink-0 text-[10px] font-bold uppercase text-zinc-400">
+                      Hồ sơ →
+                    </span>
+                  </div>
+                </div>
+              </button>
             </div>
 
             <nav className="flex-1 overflow-y-auto py-3">
@@ -293,7 +332,18 @@ export default function AdminLayout({
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  setPwModalOpen(true);
+                  setStaffModal({ open: true, tab: 'PROFILE' });
+                }}
+                className="flex w-full items-center gap-2.5 px-2 py-2 text-xs font-bold uppercase tracking-wider text-zinc-400 transition hover:text-[#FF5500]"
+              >
+                <User className="h-4 w-4" />
+                <span>HỒ SƠ CÁ NHÂN</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setStaffModal({ open: true, tab: 'SECURITY' });
                 }}
                 className="flex w-full items-center gap-2.5 px-2 py-2 text-xs font-bold uppercase tracking-wider text-zinc-400 transition hover:text-[#FF5500]"
               >
@@ -340,87 +390,12 @@ export default function AdminLayout({
         {children}
       </div>
 
-      {/* Self-service Change Password Modal for Admin/Staff */}
-      {pwModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md border border-[#0A0A0A] bg-white">
-            <div className="flex items-center justify-between bg-[#0A0A0A] px-5 py-4 text-white">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
-                  BẢO MẬT TÀI KHOẢN ({user.role})
-                </p>
-                <h3 className="text-sm font-extrabold uppercase">ĐỔI MẬT KHẨU ĐĂNG NHẬP</h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Đóng"
-                onClick={() => setPwModalOpen(false)}
-                className="text-zinc-400 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={(e) => void handleChangePassword(e)} className="space-y-4 p-5 text-xs">
-              <div>
-                <label className="mb-1 block font-bold uppercase text-zinc-600">
-                  Mật khẩu hiện tại *
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full border border-[#E4E4E7] px-3 py-2.5 text-sm outline-none focus:border-[#0A0A0A]"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block font-bold uppercase text-zinc-600">
-                  Mật khẩu mới (tối thiểu 8 ký tự) *
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full border border-[#E4E4E7] px-3 py-2.5 text-sm outline-none focus:border-[#0A0A0A]"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block font-bold uppercase text-zinc-600">
-                  Xác nhận mật khẩu mới *
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full border border-[#E4E4E7] px-3 py-2.5 text-sm outline-none focus:border-[#0A0A0A]"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPwModalOpen(false)}
-                  className="border border-[#E4E4E7] px-4 py-2 font-bold uppercase text-zinc-600"
-                >
-                  HỦY
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingPw}
-                  className="bg-[#FF5500] px-5 py-2 font-extrabold uppercase text-white hover:bg-[#E04B00] disabled:opacity-50"
-                >
-                  {savingPw ? 'ĐANG LƯU...' : 'CẬP NHẬT MẬT KHẨU'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Self-service Staff Profile & Security Modal (Admin / Manager / Receptionist / Accountant) */}
+      <StaffProfileModal
+        open={staffModal.open}
+        initialTab={staffModal.tab}
+        onClose={() => setStaffModal((prev) => ({ ...prev, open: false }))}
+      />
     </div>
   );
 }
