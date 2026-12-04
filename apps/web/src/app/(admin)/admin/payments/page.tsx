@@ -400,9 +400,14 @@ export default function AdminPaymentsCheckInPage() {
                     </td>
                   </tr>
                 ) : (
-                  pagedPayments.map((p) => {
+                  pagedPayments.map((p, rowIdx) => {
                     const qrReported =
                       p.status === 'PENDING' && Boolean(p.note?.includes('[KHÁCH ĐÃ QUÉT QR]'));
+                    const tooltipPos =
+                      pagedPayments.length === 1 || rowIdx === 0
+                        ? 'right-full top-1/2 mr-2 -translate-y-1/2'
+                        : 'bottom-full right-0 mb-1.5';
+                    const tooltipCls = `pointer-events-none invisible absolute ${tooltipPos} z-30 whitespace-nowrap bg-[#0A0A0A] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white opacity-0 shadow-md transition-opacity duration-100 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100`;
                     return (
                     <tr key={p.id} className="hover:bg-[#F5F5F7]/60">
                       <td className="px-5 py-3.5 font-mono font-bold">
@@ -447,48 +452,68 @@ export default function AdminPaymentsCheckInPage() {
                           {p.status}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                        <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                           <button
                             type="button"
+                            aria-label="CHI TIẾT"
+                            title="Xem chi tiết & In hóa đơn"
                             onClick={() => {
                               setDetailPrintMode('A4');
                               setDetailInvoiceId(p.id);
                             }}
-                            className="inline-flex items-center gap-1 border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#0A0A0A] hover:border-[#0A0A0A]"
+                            className="group relative inline-flex h-8 w-8 items-center justify-center border border-[#E4E4E7] bg-white text-[#0A0A0A] transition hover:border-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white"
                           >
-                            <FileText className="h-3 w-3" /> CHI TIẾT
+                            <FileText className="h-3.5 w-3.5" />
+                            <span role="tooltip" className={tooltipCls}>
+                              Xem chi tiết &amp; In hóa đơn
+                            </span>
                           </button>
                           {p.status === 'PENDING' && (
                             <>
                               <button
                                 type="button"
+                                aria-label="DUYỆT PAID & IN BILL"
+                                title="Duyệt thanh toán (PAID) & In Bill"
                                 onClick={() => void handleConfirm(p.id)}
-                                className="inline-flex items-center gap-1 bg-[#16A34A] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-white"
+                                className="group relative inline-flex h-8 w-8 items-center justify-center border border-[#16A34A] bg-[#16A34A] text-white transition hover:bg-[#15803D]"
                               >
-                                <Check className="h-3 w-3" /> DUYỆT PAID &amp; IN BILL
+                                <Check className="h-3.5 w-3.5" />
+                                <span role="tooltip" className={tooltipCls}>
+                                  Duyệt PAID &amp; In Bill
+                                </span>
                               </button>
                               <button
                                 type="button"
+                                aria-label="THẤT BẠI"
+                                title="Đánh dấu thanh toán thất bại"
                                 onClick={() => void handleFail(p.id)}
-                                className="inline-flex items-center gap-1 border border-[#DC2626] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626]"
+                                className="group relative inline-flex h-8 w-8 items-center justify-center border border-[#DC2626] bg-white text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
                               >
-                                <XCircle className="h-3 w-3" /> THẤT BẠI
+                                <XCircle className="h-3.5 w-3.5" />
+                                <span role="tooltip" className={tooltipCls}>
+                                  Đánh dấu thất bại
+                                </span>
                               </button>
                             </>
                           )}
                           {p.status === 'PAID' && canRefund && (
                             <button
                               type="button"
+                              aria-label="HOÀN TIỀN"
+                              title="Hoàn tiền hóa đơn"
                               onClick={() => {
                                 setRefundTarget(p);
                                 setRefundReason('');
                                 setRefundAmount(String(p.finalAmount));
                                 setRevokeMembership(true);
                               }}
-                              className="inline-flex items-center gap-1 border border-[#0A0A0A] px-2.5 py-1.5 text-[10px] font-extrabold uppercase hover:bg-[#0A0A0A] hover:text-white"
+                              className="group relative inline-flex h-8 w-8 items-center justify-center border border-[#0A0A0A] bg-white text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
                             >
-                              <RotateCcw className="h-3 w-3" /> HOÀN TIỀN
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              <span role="tooltip" className={tooltipCls}>
+                                Hoàn tiền hóa đơn
+                              </span>
                             </button>
                           )}
                         </div>
