@@ -66,24 +66,52 @@ export class NotificationService {
   }
 
   async listForUser(userId: string): Promise<NotificationRecord[]> {
+    const page = await this.listForUserWithMeta(userId);
+    return page.items;
+  }
+
+  async listForUserWithMeta(
+    userId: string,
+    opts?: { unreadOnly?: boolean; limit?: number }
+  ): Promise<{ items: NotificationRecord[]; meta: { total: number; unreadCount: number } }> {
+    const limit =
+      opts?.limit !== undefined && Number.isFinite(opts.limit)
+        ? Math.min(50, Math.max(1, Math.floor(opts.limit)))
+        : 50;
+    const unreadOnly = Boolean(opts?.unreadOnly);
+
     if (await isDatabaseReachable()) {
-      const rows = await prisma.notification.findMany({
-        where: { userId },
-        orderBy: { sentAt: 'desc' },
-        take: 50,
-      });
-      return rows.map((n) => ({
-        id: n.id,
-        userId: n.userId,
-        type: n.type as NotificationType,
-        title: n.title,
-        content: n.content,
-        dedupeKey: n.dedupeKey,
-        isRead: n.isRead,
-        sentAt: n.sentAt,
-      }));
+      const [rows, total, unreadCount] = await Promise.all([
+        prisma.notification.findMany({
+          where: { userId, ...(unreadOnly ? { isRead: false } : {}) },
+          orderBy: { sentAt: 'desc' },
+          take: limit,
+        }),
+        prisma.notification.count({ where: { userId } }),
+        prisma.notification.count({ where: { userId, isRead: false } }),
+      ]);
+      return {
+        items: rows.map((n) => ({
+          id: n.id,
+          userId: n.userId,
+          type: n.type as NotificationType,
+          title: n.title,
+          content: n.content,
+          dedupeKey: n.dedupeKey,
+          isRead: n.isRead,
+          sentAt: n.sentAt,
+        })),
+        meta: { total, unreadCount },
+      };
     }
-    return notificationStore.filter((n) => n.userId === userId);
+
+    const userAll = notificationStore.filter((n) => n.userId === userId);
+    const unreadCount = userAll.filter((n) => !n.isRead).length;
+    const filtered = unreadOnly ? userAll.filter((n) => !n.isRead) : userAll;
+    return {
+      items: filtered.slice(0, limit),
+      meta: { total: userAll.length, unreadCount },
+    };
   }
 
   async markRead(id: string, userId: string): Promise<NotificationRecord | 'NOT_FOUND' | 'FORBIDDEN'> {
@@ -139,8 +167,16 @@ export const notificationRoutes: Router = Router();
 notificationRoutes.use(authMiddleware);
 
 notificationRoutes.get('/', async (req: Request, res: Response) => {
-  const data = await notificationService.listForUser(req.user!.id);
-  res.status(200).json({ success: true, data });
+  const unreadOnly = req.query.unreadOnly === 'true';
+  const limit =
+    typeof req.query.limit === 'string' && req.query.limit.trim() !== ''
+      ? Number(req.query.limit)
+      : undefined;
+  const result = await notificationService.listForUserWithMeta(req.user!.id, {
+    unreadOnly,
+    limit,
+  });
+  res.status(200).json({ success: true, data: result.items, meta: result.meta });
 });
 
 notificationRoutes.patch('/read-all', async (req: Request, res: Response) => {

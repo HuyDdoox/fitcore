@@ -75,12 +75,20 @@ describe('Sprint 4 Strict QA: CORE-010/COM-013 Reports & COM-010 Notifications/C
     expect(run2.skippedDuplicates).toBe(1);
   });
 
-  it('GET /api/notifications & PATCH /:id/read - Enforces own-user ownership', async () => {
+  it('GET /api/notifications & PATCH /:id/read - Enforces own-user ownership and returns unread metadata', async () => {
     const listRes = await request(app)
       .get('/api/notifications')
       .set('Authorization', `Bearer ${memberToken}`);
     expect(listRes.status).toBe(200);
     expect(listRes.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(listRes.body.meta.total).toBeGreaterThanOrEqual(1);
+    expect(listRes.body.meta.unreadCount).toBeGreaterThanOrEqual(1);
+
+    const unreadOnlyRes = await request(app)
+      .get('/api/notifications?unreadOnly=true&limit=10')
+      .set('Authorization', `Bearer ${memberToken}`);
+    expect(unreadOnlyRes.status).toBe(200);
+    expect(unreadOnlyRes.body.data.every((n: { isRead: boolean }) => !n.isRead)).toBe(true);
 
     const ntfId = listRes.body.data[0].id as string;
 
@@ -90,11 +98,16 @@ describe('Sprint 4 Strict QA: CORE-010/COM-013 Reports & COM-010 Notifications/C
       .set('Authorization', `Bearer ${saToken}`);
     expect(crossRes.status).toBe(403);
 
-    // Owner marks own notification read -> 200
+    // Owner marks own notification read -> 200 & unreadCount drops
     const ownRes = await request(app)
       .patch(`/api/notifications/${ntfId}/read`)
       .set('Authorization', `Bearer ${memberToken}`);
     expect(ownRes.status).toBe(200);
     expect(ownRes.body.data.isRead).toBe(true);
+
+    const afterReadRes = await request(app)
+      .get('/api/notifications')
+      .set('Authorization', `Bearer ${memberToken}`);
+    expect(afterReadRes.body.meta.unreadCount).toBeLessThan(listRes.body.meta.unreadCount);
   });
 });
