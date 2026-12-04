@@ -27,11 +27,15 @@
   --graphite: #161616;
   --ember: #FF5500;
   --ember-hover: #E04B00;
-  --alabaster: #F5F5F7;
+  --cobalt: #2563EB;
+  --emerald: #059669;
+  --amber: #D97706;
+  --canvas-slate: #E8ECF2;
+  --alabaster: #E8ECF2;
   --pure-white: #FFFFFF;
   --border-dark: #262626;
-  --border-light: #E4E4E7;
-  --status-active: #16A34A;
+  --border-light: #CBD5E1;
+  --status-active: #059669;
   --status-error: #DC2626;
 }
 
@@ -43,6 +47,26 @@
   body {
     @apply antialiased selection:bg-[#FF5500] selection:text-white;
   }
+}
+
+.fc-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 1px 2px rgba(10, 10, 10, 0.05);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.fc-card:hover {
+  border-color: #0a0a0a;
+  box-shadow: 4px 4px 0px #0a0a0a;
+}
+
+.fc-kpi-hero {
+  background: #0a0a0a;
+  color: #ffffff;
+  border: 1px solid #0a0a0a;
+  border-top: 4px solid #ff5500;
+  box-shadow: 4px 4px 0px #ff5500;
 }
 
 .cv-auto {

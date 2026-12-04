@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Menu, User, X } from 'lucide-react';
 import { Role } from '@gympilot/shared';
 import { FitCoreLogo } from './FitCoreLogo';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/lib/toast';
 
@@ -86,6 +87,7 @@ export function PublicHeader() {
         <div className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider">
           {user ? (
             <>
+              <NotificationBell variant="dark" />
               <Link
                 href={portalHref}
                 className="inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2.5 text-white transition hover:bg-[#E04B00]"

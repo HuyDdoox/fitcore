@@ -1,0 +1,360 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Bell,
+  CalendarCheck2,
+  Check,
+  CheckCheck,
+  CreditCard,
+  Dumbbell,
+  Sparkles,
+} from 'lucide-react';
+import { apiClient } from '@/lib/api';
+import { useAuthStore } from '@/lib/auth-store';
+import {
+  formatRelativeTimeVi,
+  resolveNotificationMeta,
+  type NotificationVisualKind,
+} from '@/lib/notification-meta';
+import { toast } from '@/lib/toast';
+
+export interface UserNotificationItem {
+  id: string;
+  type?: string;
+  title: string;
+  content: string;
+  isRead: boolean;
+  sentAt?: string;
+  createdAt?: string;
+}
+
+interface NotificationsApiResponse {
+  success: boolean;
+  data: UserNotificationItem[];
+  meta?: {
+    total: number;
+    unreadCount: number;
+  };
+}
+
+function NotificationKindIcon({ kind }: { kind: NotificationVisualKind }) {
+  switch (kind) {
+    case 'PAYMENT':
+      return <CreditCard className="h-4 w-4" />;
+    case 'PT':
+      return <Dumbbell className="h-4 w-4" />;
+    case 'CLASS':
+      return <CalendarCheck2 className="h-4 w-4" />;
+    default:
+      return <Sparkles className="h-4 w-4" />;
+  }
+}
+
+export function NotificationBell({ variant = 'light' }: { variant?: 'light' | 'dark' }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { user } = useAuthStore();
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<'ALL' | 'UNREAD'>('ALL');
+  const [busyAll, setBusyAll] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const queryKey = ['user-notifications', user?.id ?? 'anon'] as const;
+
+  const { data, isLoading, refetch } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const res = await apiClient.get<NotificationsApiResponse>('/notifications?limit=40');
+      if (!res.data.success) {
+        return { items: [] as UserNotificationItem[], unreadCount: 0, total: 0 };
+      }
+      const items = res.data.data;
+      const unreadCount =
+        res.data.meta?.unreadCount ?? items.filter((item) => !item.isRead).length;
+      return {
+        items,
+        unreadCount,
+        total: res.data.meta?.total ?? items.length,
+      };
+    },
+    enabled: Boolean(user),
+    staleTime: 20_000,
+    retry: false,
+  });
+
+  const items = data?.items ?? [];
+  const unreadCount = data?.unreadCount ?? 0;
+  const visibleItems = tab === 'UNREAD' ? items.filter((n) => !n.isRead) : items;
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  if (!user) return null;
+
+  const markSingleRead = async (id: string, showToast = true) => {
+    try {
+      await apiClient.patch(`/notifications/${id}/read`);
+      queryClient.setQueryData<{
+        items: UserNotificationItem[];
+        unreadCount: number;
+        total: number;
+      }>(queryKey, (prev) => {
+        if (!prev) return prev;
+        let decremented = 0;
+        const nextItems = prev.items.map((n) => {
+          if (n.id === id && !n.isRead) {
+            decremented = 1;
+            return { ...n, isRead: true };
+          }
+          return n;
+        });
+        return {
+          ...prev,
+          items: nextItems,
+          unreadCount: Math.max(0, prev.unreadCount - decremented),
+        };
+      });
+      if (showToast) toast.info('Đã đánh dấu đã đọc');
+    } catch {
+      if (showToast) toast.error('Không thể cập nhật thông báo');
+    }
+  };
+
+  const markAllRead = async () => {
+    setBusyAll(true);
+    try {
+      await apiClient.patch('/notifications/read-all');
+      queryClient.setQueryData<{
+        items: UserNotificationItem[];
+        unreadCount: number;
+        total: number;
+      }>(queryKey, (prev) =>
+        prev
+          ? {
+              ...prev,
+              items: prev.items.map((n) => ({ ...n, isRead: true })),
+              unreadCount: 0,
+            }
+          : prev
+      );
+      toast.success('Đã đọc tất cả thông báo');
+    } catch {
+      toast.error('Không thể cập nhật thông báo');
+    } finally {
+      setBusyAll(false);
+    }
+  };
+
+  const isDark = variant === 'dark';
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-label={unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'}
+        aria-expanded={open}
+        data-testid="notification-bell"
+        onClick={() => {
+          const next = !open;
+          setOpen(next);
+          if (next) void refetch();
+        }}
+        className={`relative flex h-9 w-9 items-center justify-center border transition ${
+          isDark
+            ? open
+              ? 'border-[#FF5500] bg-[#FF5500] text-white'
+              : 'border-[#262626] bg-[#161616] text-zinc-200 hover:border-[#FF5500] hover:text-white'
+            : open
+              ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+              : 'border-slate-300 bg-white text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white'
+        }`}
+      >
+        <Bell className="h-4 w-4" />
+        {unreadCount > 0 && (
+          <span
+            className={`absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center bg-[#FF5500] px-1 font-mono text-[10px] font-black leading-none text-white ring-2 ${
+              isDark ? 'ring-[#0A0A0A]' : 'ring-white'
+            }`}
+          >
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Hộp thông báo"
+          className="absolute right-0 top-full z-50 mt-2 w-[calc(100vw-2rem)] max-w-[400px] border-2 border-[#0A0A0A] bg-white text-[#0A0A0A] shadow-[6px_6px_0px_#0A0A0A]"
+        >
+          {/* Facebook-style High-Contrast Popover Header */}
+          <div className="flex items-center justify-between gap-2 bg-[#0A0A0A] px-4 py-3 text-white">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-extrabold uppercase tracking-wider">THÔNG BÁO</span>
+              {unreadCount > 0 && (
+                <span className="bg-[#FF5500] px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
+                  {unreadCount} MỚI
+                </span>
+              )}
+            </div>
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                disabled={busyAll}
+                onClick={() => void markAllRead()}
+                className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#FF5500] transition hover:text-white disabled:opacity-50"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                <span>ĐỌC TẤT CẢ</span>
+              </button>
+            )}
+          </div>
+
+          {/* All / Unread Quick Filter Bar */}
+          <div className="flex items-center gap-1.5 border-b border-slate-200 bg-[#F1F5F9] px-4 py-2 text-[11px] font-extrabold uppercase">
+            <button
+              type="button"
+              onClick={() => setTab('ALL')}
+              className={`px-3 py-1 transition ${
+                tab === 'ALL'
+                  ? 'bg-[#0A0A0A] text-white'
+                  : 'bg-white text-slate-600 hover:text-[#0A0A0A]'
+              }`}
+            >
+              Tất cả ({items.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('UNREAD')}
+              className={`px-3 py-1 transition ${
+                tab === 'UNREAD'
+                  ? 'bg-[#FF5500] text-white'
+                  : 'bg-white text-slate-600 hover:text-[#0A0A0A]'
+              }`}
+            >
+              Chưa đọc ({unreadCount})
+            </button>
+          </div>
+
+          {/* Scrollable Notification Feed */}
+          <div className="fitcore-scroll max-h-[390px] divide-y divide-slate-200 overflow-y-auto bg-white">
+            {isLoading ? (
+              <div className="space-y-3 p-4">
+                {Array.from({ length: 3 }).map((_, idx) => (
+                  <div key={idx} className="flex animate-pulse gap-3">
+                    <div className="h-9 w-9 shrink-0 bg-slate-200" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3 w-2/3 bg-slate-200" />
+                      <div className="h-3 w-full bg-slate-100" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : visibleItems.length === 0 ? (
+              <div className="px-6 py-10 text-center">
+                <Bell className="mx-auto h-7 w-7 text-slate-300" />
+                <p className="mt-2 text-xs font-extrabold uppercase text-slate-600">
+                  {tab === 'UNREAD' ? 'Bạn đã đọc hết thông báo!' : 'Chưa có thông báo mới'}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Mọi cập nhật hóa đơn, lịch PT 1:1 và lớp Studio sẽ xuất hiện ngay tại đây.
+                </p>
+              </div>
+            ) : (
+              visibleItems.map((n) => {
+                const meta = resolveNotificationMeta(n, user.role);
+                const timeLabel = formatRelativeTimeVi(n.sentAt ?? n.createdAt);
+                return (
+                  <div
+                    key={n.id}
+                    className={`group flex items-start gap-3 px-4 py-3.5 transition ${
+                      n.isRead
+                        ? 'bg-white hover:bg-slate-50'
+                        : 'border-l-[3px] border-l-[#FF5500] bg-[#FFF7ED] hover:bg-[#FFEDD5]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!n.isRead) void markSingleRead(n.id, false);
+                        setOpen(false);
+                        router.push(meta.href);
+                      }}
+                      className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                    >
+                      <span
+                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center ${meta.accentBg}`}
+                      >
+                        <NotificationKindIcon kind={meta.kind} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${meta.badgeCls}`}
+                          >
+                            {meta.badgeText}
+                          </span>
+                          <span className="font-mono text-[10px] font-semibold text-slate-500">
+                            {timeLabel}
+                          </span>
+                        </div>
+                        <p
+                          className={`mt-1 text-xs leading-snug ${
+                            n.isRead ? 'font-semibold text-slate-700' : 'font-extrabold text-[#0A0A0A]'
+                          }`}
+                        >
+                          {n.title}
+                        </p>
+                        <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-slate-600">
+                          {n.content}
+                        </p>
+                      </div>
+                    </button>
+
+                    <div className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5">
+                      {!n.isRead ? (
+                        <>
+                          <span
+                            className="h-2.5 w-2.5 bg-[#FF5500]"
+                            title="Chưa đọc"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void markSingleRead(n.id, true)}
+                            className="inline-flex items-center gap-0.5 border border-slate-300 bg-white px-1.5 py-1 text-[9px] font-extrabold uppercase text-slate-700 transition hover:border-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white"
+                          >
+                            <Check className="h-2.5 w-2.5" /> Đã đọc
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-[9px] font-bold uppercase text-slate-400">ĐÃ XEM</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

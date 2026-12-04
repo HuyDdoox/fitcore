@@ -2,10 +2,21 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Bell, Check, CheckCheck, QrCode, User } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  CalendarCheck2,
+  CreditCard,
+  Dumbbell,
+  Flame,
+  QrCode,
+  Sparkles,
+  Ticket,
+  User,
+} from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { apiClient } from '@/lib/api';
-import { toast } from '@/lib/toast';
 
 interface PortalMeData {
   user: { id: string; fullName: string; email: string; role: string } | null;
@@ -25,6 +36,8 @@ interface PortalMeData {
     id: string;
     planName: string;
     sessionsLeft: number;
+    reservedSessions?: number;
+    bookableSessions?: number;
     totalSessions: number | null;
     endDate: string | null;
   } | null;
@@ -40,17 +53,8 @@ interface PortalMeData {
   }>;
 }
 
-interface NotificationItem {
-  id: string;
-  title: string;
-  content: string;
-  isRead: boolean;
-  sentAt?: string;
-}
-
 export default function MemberOverviewPage() {
   const [me, setMe] = useState<PortalMeData | null>(null);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   useEffect(() => {
     void apiClient
@@ -59,47 +63,11 @@ export default function MemberOverviewPage() {
         if (res.data.success) setMe(res.data.data);
       })
       .catch(() => {});
-
-    void apiClient
-      .get<ApiResponse<NotificationItem[]>>('/notifications')
-      .then((res) => {
-        if (res.data.success) setNotifications(res.data.data);
-      })
-      .catch(() => {});
   }, []);
-
-  const handleMarkRead = async (id: string) => {
-    try {
-      const res = await apiClient.patch<ApiResponse<{ id: string; isRead: boolean }>>(
-        `/notifications/${id}/read`
-      );
-      if (res.data.success) {
-        setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
-        toast.info('Đã đánh dấu đã đọc');
-      }
-    } catch {
-      toast.error('Không thể cập nhật thông báo');
-    }
-  };
-
-  const handleMarkAllRead = async () => {
-    try {
-      const res = await apiClient.patch<ApiResponse<{ updatedCount: number }>>(
-        '/notifications/read-all'
-      );
-      if (res.data.success) {
-        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-        toast.success('Đã đọc tất cả thông báo');
-      }
-    } catch {
-      toast.error('Không thể cập nhật thông báo');
-    }
-  };
 
   const displayName = me?.user?.fullName?.toUpperCase() ?? 'HỘI VIÊN FITCORE';
   const active = me?.activeMembership;
   const activePt = me?.activePtMembership;
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
   const activeQr = me?.dynamicQrToken ?? me?.qrToken ?? null;
   const qrUrl = activeQr
     ? `https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=4&data=${encodeURIComponent(activeQr)}`
@@ -107,24 +75,21 @@ export default function MemberOverviewPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-            MEMBER PORTAL / TỔNG QUAN
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
+            MEMBER PORTAL / TỔNG QUAN TẬP LUYỆN
           </p>
           <h1 className="text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">
             XIN CHÀO, {displayName}
           </h1>
         </div>
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 items-center gap-1.5 border border-[#E4E4E7] bg-white px-3 text-xs font-bold text-zinc-700">
-            <Bell className="h-4 w-4 text-[#FF5500]" />
-            <span>{unreadCount}</span>
-          </div>
+          <NotificationBell variant="light" />
           <Link
             href="/member/profile"
             aria-label="Hồ sơ cá nhân"
-            className="flex h-9 w-9 items-center justify-center bg-[#0A0A0A] text-white transition hover:bg-[#FF5500]"
+            className="flex h-9 w-9 items-center justify-center border border-[#0A0A0A] bg-[#0A0A0A] text-white transition hover:border-[#FF5500] hover:bg-[#FF5500]"
           >
             <User className="h-4 w-4" />
           </Link>
@@ -132,209 +97,279 @@ export default function MemberOverviewPage() {
       </header>
 
       <main className="space-y-6 p-6">
-        {/* 4 Top KPI Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              GÓI HIỆN TẠI
-            </p>
-            <p className="mt-2 text-xl font-extrabold uppercase tracking-tight">
-              {active ? active.planName : 'CHƯA KÍCH HOẠT'}
-            </p>
-            <div className="mt-2 flex items-center justify-between">
-              <span className="bg-[#16A34A] px-2 py-0.5 text-[10px] font-bold uppercase text-white">
-                {active?.daysLeft !== null && active?.daysLeft !== undefined
-                  ? `CÒN ${active.daysLeft} NGÀY`
-                  : active
-                    ? 'ĐANG HOẠT ĐỘNG'
-                    : 'ĐĂNG KÝ NGAY'}
-              </span>
-              <Link href="/checkout" className="text-xs font-bold text-zinc-600 hover:text-[#FF5500]">
-                Gia hạn →
-              </Link>
-            </div>
-            {activePt && (
-              <div className="mt-2.5 flex items-center justify-between border border-[#0A0A0A] bg-[#0A0A0A] px-2.5 py-1 text-[10px] font-extrabold uppercase text-white">
-                <span className="truncate">{activePt.planName}</span>
-                <span className="shrink-0 font-mono text-[#FF5500]">
-                  PT 1:1: CÒN {activePt.sessionsLeft} BUỔI
+        {/* 4 High-Contrast Athletic Editorial KPI Cards */}
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          {/* KPI 1: Obsidian Hero Membership Card */}
+          <div className="fc-kpi-hero flex flex-col justify-between p-5">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  GÓI HIỆN TẠI
+                </p>
+                <span className="flex h-7 w-7 items-center justify-center bg-[#FF5500] text-white">
+                  <Flame className="h-4 w-4" />
                 </span>
               </div>
-            )}
+              <p className="mt-2 text-xl font-extrabold uppercase tracking-tight text-white">
+                {active ? active.planName : 'CHƯA KÍCH HOẠT'}
+              </p>
+            </div>
+
+            <div className="mt-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="bg-[#10B981] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#0A0A0A]">
+                  {active?.daysLeft !== null && active?.daysLeft !== undefined
+                    ? `CÒN ${active.daysLeft} NGÀY`
+                    : active
+                      ? 'ĐANG HOẠT ĐỘNG'
+                      : 'ĐĂNG KÝ NGAY'}
+                </span>
+                <Link
+                  href="/checkout"
+                  className="text-xs font-extrabold uppercase text-[#FF5500] hover:underline"
+                >
+                  Gia hạn →
+                </Link>
+              </div>
+              {activePt && (
+                <div className="flex items-center justify-between border border-[#262626] bg-[#161616] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-white">
+                  <span className="truncate text-zinc-300">{activePt.planName}</span>
+                  <span className="shrink-0 font-mono text-[#FF5500]">
+                    PT 1:1: CÒN {activePt.sessionsLeft} BUỔI
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              TỔNG LƯỢT CHECK-IN
-            </p>
-            <p className="mt-2 text-3xl font-extrabold tabular-nums">
-              {me?.totalCheckIns ?? 0} <span className="text-sm font-semibold text-zinc-400">lượt</span>
-            </p>
-            <div className="mt-3 flex items-center justify-between text-xs">
-              <span className="text-zinc-500">
+          {/* KPI 2: Electric Cobalt Check-ins */}
+          <div className="fc-card flex flex-col justify-between border-t-[4px] border-t-[#2563EB] p-5">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                  TỔNG LƯỢT CHECK-IN
+                </p>
+                <span className="flex h-8 w-8 items-center justify-center bg-[#2563EB]/12 text-[#2563EB]">
+                  <Activity className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="mt-2 text-3xl font-extrabold tabular-nums text-[#0A0A0A]">
+                {me?.totalCheckIns ?? 0}{' '}
+                <span className="text-sm font-bold text-slate-500">lượt</span>
+              </p>
+            </div>
+            <div className="mt-3 flex items-center justify-between border-t border-slate-200 pt-2.5 text-xs">
+              <span className="font-medium text-slate-600">
                 {active?.sessionsLeft !== null && active?.sessionsLeft !== undefined
                   ? `Còn lại ${active.sessionsLeft} buổi tập`
                   : 'Không giới hạn lượt tập'}
               </span>
-              <Link href="/member/profile" className="font-bold text-zinc-700 hover:text-[#FF5500]">
+              <Link
+                href="/member/profile"
+                className="font-extrabold uppercase text-[#2563EB] hover:underline"
+              >
                 Lịch sử →
               </Link>
             </div>
           </div>
 
-          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              VÍ VOUCHER KHẢ DỤNG
-            </p>
-            <p className="mt-2 text-3xl font-extrabold tabular-nums">
-              {me?.availableVouchers ?? 0}{' '}
-              <span className="text-sm font-semibold text-zinc-400">Voucher</span>
-            </p>
-            <div className="mt-3 flex items-center justify-between text-xs">
-              <span className="text-zinc-500">Áp dụng khi thanh toán</span>
-              <Link href="/member/vouchers" className="font-bold uppercase text-[#FF5500]">
+          {/* KPI 3: Royal Amber Vouchers */}
+          <div className="fc-card flex flex-col justify-between border-t-[4px] border-t-[#D97706] p-5">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                  VÍ VOUCHER KHẢ DỤNG
+                </p>
+                <span className="flex h-8 w-8 items-center justify-center bg-[#D97706]/12 text-[#D97706]">
+                  <Ticket className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="mt-2 text-3xl font-extrabold tabular-nums text-[#0A0A0A]">
+                {me?.availableVouchers ?? 0}{' '}
+                <span className="text-sm font-bold text-slate-500">Voucher</span>
+              </p>
+            </div>
+            <div className="mt-3 flex items-center justify-between border-t border-slate-200 pt-2.5 text-xs">
+              <span className="font-medium text-slate-600">Áp dụng trực tiếp khi thanh toán</span>
+              <Link
+                href="/member/vouchers"
+                className="font-extrabold uppercase text-[#D97706] hover:underline"
+              >
                 MỞ VÍ →
               </Link>
             </div>
           </div>
 
+          {/* KPI 4: Vivid Emerald Dynamic QR */}
           <Link
             href="/member/profile"
-            className="flex flex-col justify-between border border-[#E4E4E7] border-t-[3px] border-t-[#0A0A0A] bg-white p-5 transition hover:border-[#FF5500]"
+            className="fc-card flex flex-col justify-between border-t-[4px] border-t-[#059669] p-5"
           >
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
                 MÃ QR CHECK-IN
               </p>
-              <span className="text-[10px] font-bold uppercase text-[#FF5500]">PHÓNG TO →</span>
+              <span className="bg-[#059669]/12 px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#059669]">
+                PHÓNG TO →
+              </span>
             </div>
             <div className="mt-2 flex items-center gap-3">
               {qrUrl ? (
                 <img
                   src={qrUrl}
                   alt="QR Check-in"
-                  className="h-14 w-14 shrink-0 border border-[#E4E4E7] bg-white object-contain"
+                  loading="lazy"
+                  decoding="async"
+                  className="h-14 w-14 shrink-0 border-2 border-[#0A0A0A] bg-white object-contain"
                 />
               ) : (
                 <QrCode className="h-14 w-14 shrink-0 text-[#0A0A0A]" />
               )}
               <div className="overflow-hidden text-left text-xs">
-                <p className="truncate font-mono font-bold">
-                  {me?.dynamicQrToken ? 'QR ĐỘNG 60S ĐANG BẬT' : me?.qrToken ?? '—'}
+                <p className="inline-flex items-center gap-1.5 font-mono font-extrabold text-[#059669]">
+                  <span className="h-2 w-2 bg-[#059669]" />
+                  {me?.dynamicQrToken ? 'QR ĐỘNG 60S' : me?.qrToken ?? '—'}
                 </p>
-                <p className="truncate text-zinc-500">{me?.homeBranch?.name ?? 'FitCore Studio'}</p>
+                <p className="mt-0.5 truncate font-semibold text-slate-600">
+                  {me?.homeBranch?.name ?? 'FitCore Studio'}
+                </p>
               </div>
             </div>
           </Link>
         </div>
 
-        {/* Bottom 2-Column Notifications & Upcoming Bookings */}
+        {/* Bottom 2-Column Athletic Action Workspace (Notifications moved to top Bell Popover) */}
         <div className="grid gap-6 lg:grid-cols-12">
-          <div className="border border-[#E4E4E7] bg-white p-6 lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-extrabold uppercase tracking-tight">
-                THÔNG BÁO MỚI NHẤT
-              </h2>
-              {unreadCount > 0 && (
-                <div className="flex items-center gap-2">
-                  <span className="bg-[#FF5500] px-2 py-0.5 text-[10px] font-extrabold uppercase text-white">
-                    {unreadCount} CHƯA ĐỌC
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void handleMarkAllRead()}
-                    className="inline-flex items-center gap-1 border border-[#0A0A0A] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
-                  >
-                    <CheckCheck className="h-3 w-3" /> ĐỌC TẤT CẢ
-                  </button>
-                </div>
-              )}
-            </div>
-            <div className="mt-4 divide-y divide-[#E4E4E7]">
-              {notifications.length === 0 ? (
-                <p className="py-6 text-xs text-zinc-500">Chưa có thông báo mới.</p>
-              ) : (
-                notifications.map((n) => (
-                  <div
-                    key={n.id}
-                    className={`flex items-start justify-between gap-4 py-3.5 ${
-                      n.isRead ? 'opacity-65' : ''
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        {!n.isRead && <span className="h-2 w-2 shrink-0 bg-[#FF5500]" />}
-                        <p className="text-sm font-bold">{n.title}</p>
-                      </div>
-                      <p className="mt-1 text-xs text-zinc-600">{n.content}</p>
-                    </div>
-                    {!n.isRead ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleMarkRead(n.id)}
-                        className="inline-flex shrink-0 items-center gap-1 border border-[#E4E4E7] px-2.5 py-1.5 text-[10px] font-bold uppercase text-zinc-700 transition hover:border-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white"
-                      >
-                        <Check className="h-3 w-3" /> Đã đọc
-                      </button>
-                    ) : (
-                      <span className="shrink-0 text-[10px] font-bold uppercase text-zinc-400">
-                        ĐÃ XEM
-                      </span>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-between border border-[#E4E4E7] bg-white p-6 lg:col-span-5">
+          {/* Left: Upcoming Studio Classes */}
+          <section className="fc-card flex flex-col justify-between border-t-[4px] border-t-[#2563EB] p-6 lg:col-span-7">
             <div>
-              <h2 className="text-base font-extrabold uppercase tracking-tight">
-                LỊCH LỚP ĐÃ ĐẶT
-              </h2>
-              <div className="mt-4 divide-y divide-[#E4E4E7]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3.5">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-8 w-8 items-center justify-center bg-[#2563EB] text-white">
+                    <CalendarCheck2 className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h2 className="text-base font-extrabold uppercase tracking-tight text-[#0A0A0A]">
+                      LỊCH LỚP STUDIO ĐÃ ĐẶT
+                    </h2>
+                    <p className="text-[11px] font-medium text-slate-500">
+                      Thông báo xác nhận &amp; nhắc lịch hiển thị tại biểu tượng Chuông phía trên
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/member/classes"
+                  className="inline-flex items-center gap-1 border border-[#2563EB] bg-[#2563EB]/10 px-3 py-1.5 text-[11px] font-extrabold uppercase text-[#2563EB] transition hover:bg-[#2563EB] hover:text-white"
+                >
+                  ĐẶT THÊM LỚP <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              <div className="mt-4 divide-y divide-slate-200">
                 {(me?.upcomingBookings ?? []).length === 0 ? (
-                  <div className="py-4 text-xs text-zinc-500">
-                    Bạn chưa đặt lịch lớp nào.{' '}
-                    <Link href="/member/classes" className="font-bold text-[#FF5500]">
-                      Đặt lớp ngay →
+                  <div className="border border-dashed border-slate-300 bg-[#F8FAFC] p-6 text-center text-xs text-slate-600">
+                    <p className="font-bold text-[#0A0A0A]">
+                      Bạn chưa giữ chỗ lớp nhóm nào trong tuần này.
+                    </p>
+                    <p className="mt-1">
+                      Khám phá hơn 25+ ca Yoga, Pilates, HIIT và Boxing Studio đang mở đặt chỗ.
+                    </p>
+                    <Link
+                      href="/member/classes"
+                      className="mt-3 inline-flex items-center gap-1.5 bg-[#2563EB] px-4 py-2 text-[11px] font-extrabold uppercase text-white transition hover:bg-[#1D4ED8]"
+                    >
+                      XEM LỊCH LỚP NGAY <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
                 ) : (
                   me!.upcomingBookings.map((b) => (
-                    <div key={b.id} className="flex items-center justify-between py-3.5">
+                    <div
+                      key={b.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                    >
                       <div>
-                        <p className="text-sm font-bold">
-                          {b.className} • {b.room}
+                        <p className="text-sm font-extrabold uppercase text-[#0A0A0A]">
+                          {b.className}{' '}
+                          <span className="font-mono text-xs font-semibold text-[#2563EB]">
+                            • {b.room}
+                          </span>
                         </p>
-                        <p className="text-xs text-zinc-500">
-                          {b.trainerName} • {new Date(b.startsAt).toLocaleString('vi-VN')}
+                        <p className="mt-0.5 text-xs font-medium text-slate-600">
+                          HLV {b.trainerName} • {new Date(b.startsAt).toLocaleString('vi-VN')}
                         </p>
                       </div>
-                      <span className="bg-[#0A0A0A] px-2.5 py-1 text-[10px] font-bold uppercase text-white">
-                        {b.status}
+                      <span
+                        className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
+                          b.status === 'BOOKED' ? 'bg-[#059669]' : 'bg-[#D97706]'
+                        }`}
+                      >
+                        {b.status === 'BOOKED' ? 'ĐÃ GIỮ CHỖ' : b.status}
                       </span>
                     </div>
                   ))
                 )}
               </div>
             </div>
+          </section>
 
-            <div className="mt-6 flex items-center justify-between bg-[#0A0A0A] p-4 text-white">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">
-                  ƯU ĐÃI THÀNH VIÊN
-                </p>
-                <p className="text-base font-extrabold uppercase">GIẢM 20% VỚI FITCORE20</p>
+          {/* Right: VIP Promo & Colorful Quick Shortcuts */}
+          <section className="flex flex-col justify-between gap-4 lg:col-span-5">
+            <div className="border-2 border-[#0A0A0A] bg-[#0A0A0A] p-5 text-white shadow-[5px_5px_0px_#FF5500]">
+              <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-widest text-[#F59E0B]">
+                <Sparkles className="h-3.5 w-3.5" /> ĐẶC QUYỀN HỘI VIÊN FITCORE
               </div>
+              <p className="mt-2 text-lg font-extrabold uppercase tracking-tight">
+                GIẢM 20% KHI GIA HẠN VỚI MÃ <span className="text-[#FF5500]">FITCORE20</span>
+              </p>
+              <p className="mt-1 text-xs text-zinc-400">
+                Áp dụng ngay tại bước thanh toán cho gói Tháng, Quý, Năm và PT 1:1.
+              </p>
               <Link
                 href="/member/vouchers"
-                className="bg-[#FF5500] px-3 py-2 text-[11px] font-bold uppercase text-white hover:bg-[#E04B00]"
+                className="mt-4 inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
               >
-                NHẬN MÃ →
+                MỞ VÍ VOUCHER NGAY <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-          </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <Link
+                href="/member/trainers"
+                className="fc-card flex flex-col justify-between border-t-[3px] border-t-[#FF5500] p-3.5"
+              >
+                <span className="flex h-8 w-8 items-center justify-center bg-[#FF5500] text-white">
+                  <Dumbbell className="h-4 w-4" />
+                </span>
+                <p className="mt-3 text-[11px] font-extrabold uppercase leading-tight text-[#0A0A0A]">
+                  Đặt lịch PT 1:1
+                </p>
+              </Link>
+
+              <Link
+                href="/member/progress"
+                className="fc-card flex flex-col justify-between border-t-[3px] border-t-[#2563EB] p-3.5"
+              >
+                <span className="flex h-8 w-8 items-center justify-center bg-[#2563EB] text-white">
+                  <Activity className="h-4 w-4" />
+                </span>
+                <p className="mt-3 text-[11px] font-extrabold uppercase leading-tight text-[#0A0A0A]">
+                  Chỉ số InBody
+                </p>
+              </Link>
+
+              <Link
+                href="/member/billing"
+                className="fc-card flex flex-col justify-between border-t-[3px] border-t-[#059669] p-3.5"
+              >
+                <span className="flex h-8 w-8 items-center justify-center bg-[#059669] text-white">
+                  <CreditCard className="h-4 w-4" />
+                </span>
+                <p className="mt-3 text-[11px] font-extrabold uppercase leading-tight text-[#0A0A0A]">
+                  Hóa đơn &amp; Bill
+                </p>
+              </Link>
+            </div>
+          </section>
         </div>
       </main>
     </div>

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Search, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
 
@@ -158,26 +159,27 @@ export default function MemberClassesPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
             MEMBER PORTAL / LỊCH LỚP HỌC
           </p>
-          <h1 className="text-2xl font-extrabold uppercase tracking-tight">LỊCH HỌC &amp; ĐẶT LỚP</h1>
+          <h1 className="text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">LỊCH HỌC &amp; ĐẶT LỚP</h1>
         </div>
         <div className="flex items-center gap-2.5 text-xs">
-          <span className="hidden border border-[#E4E4E7] bg-[#F5F5F7] px-3 py-2 font-bold uppercase text-zinc-700 sm:inline-block">
+          <span className="hidden border border-slate-300 bg-[#E8ECF2] px-3 py-2 font-bold uppercase text-slate-800 sm:inline-block">
             FITCORE QUẬN 1
           </span>
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm lớp, HLV, phòng..."
-              className="w-52 border border-[#E4E4E7] bg-[#F5F5F7] py-2 pl-9 pr-3 outline-none focus:border-[#FF5500]"
+              className="w-52 border border-slate-300 bg-[#F8FAFC] py-2 pl-9 pr-3 outline-none focus:border-[#FF5500]"
             />
           </div>
+          <NotificationBell variant="light" />
           <Link
             href="/member/profile"
             aria-label="Hồ sơ cá nhân"

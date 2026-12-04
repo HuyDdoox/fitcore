@@ -2,8 +2,9 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
-import { Bell, ClipboardList, Plus, User } from 'lucide-react';
+import { ClipboardList, Plus, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { apiClient } from '@/lib/api';
 
 const MemberInBodyLineChart = dynamic(
@@ -101,12 +102,12 @@ export default function MemberProgressPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
             MEMBER PORTAL / TIẾN ĐỘ TẬP
           </p>
-          <h1 className="text-2xl font-extrabold uppercase tracking-tight">
+          <h1 className="text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">
             TIẾN ĐỘ &amp; CHỈ SỐ CƠ THỂ
           </h1>
         </div>
@@ -118,13 +119,7 @@ export default function MemberProgressPage() {
           >
             <Plus className="h-3.5 w-3.5" /> CẬP NHẬT CHỈ SỐ
           </button>
-          <button
-            type="button"
-            aria-label="Thông báo"
-            className="flex h-9 w-9 items-center justify-center border border-[#E4E4E7] bg-white"
-          >
-            <Bell className="h-4 w-4" />
-          </button>
+          <NotificationBell variant="light" />
           <div className="flex h-9 w-9 items-center justify-center bg-[#0A0A0A] text-white">
             <User className="h-4 w-4" />
           </div>

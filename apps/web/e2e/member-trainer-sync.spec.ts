@@ -75,8 +75,9 @@ test.describe('2-Way MEMBER <-> TRAINER Live Sync (Parallel Chrome Contexts)', (
       await expect(trainerPage.getByText('Đã đánh dấu hoàn thành buổi tập!')).toBeVisible();
       await expect(ptRow.getByText('HOÀN THÀNH')).toBeVisible();
 
-      // 4. Member returns to /member, verifies notification arrived, marks as read
+      // 4. Member returns to /member, opens Facebook-style Notification Bell, verifies notification arrived, marks as read
       await memberPage.goto('/member');
+      await memberPage.getByTestId('notification-bell').click();
       await expect(memberPage.getByText(/đã xác nhận lịch PT 1:1|Hoàn thành buổi tập PT 1:1/).first()).toBeVisible();
       const markReadBtn = memberPage.getByRole('button', { name: 'Đã đọc' }).first();
       if ((await markReadBtn.count()) > 0) {

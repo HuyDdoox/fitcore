@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 
@@ -69,7 +70,7 @@ export default function MemberLayout({
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F5F5F7] text-[#0A0A0A]">
+    <div className="flex min-h-screen bg-[#E8ECF2] text-[#0A0A0A]">
       {/* Fixed Dark Sidebar (#0A0A0A) — 3px Ember Orange Active Left Bar */}
       <aside className="hidden w-60 shrink-0 flex-col border-r border-[#262626] bg-[#0A0A0A] text-white lg:flex">
         <div className="border-b border-[#262626] px-6 py-5">
@@ -114,6 +115,7 @@ export default function MemberLayout({
         <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#262626] bg-[#0A0A0A] px-4 py-3 text-white lg:hidden print:hidden">
           <FitCoreLogo href="/" />
           <div className="flex items-center gap-2">
+            <NotificationBell variant="dark" />
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}

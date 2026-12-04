@@ -10,6 +10,7 @@ import {
 import { cn, formatVnd } from '../utils';
 import { buildRecurringPtSlots } from '../pt-booking-slots';
 import { computeNextSliceCount } from '../use-lazy-slice';
+import { formatRelativeTimeVi, resolveNotificationMeta } from '../notification-meta';
 
 describe('web utils', () => {
   it('merges tailwind classes cleanly', () => {
@@ -95,5 +96,24 @@ describe('web utils', () => {
     expect(computeNextSliceCount(6, 6, 31)).toBe(12);
     expect(computeNextSliceCount(30, 6, 31)).toBe(31);
     expect(computeNextSliceCount(10, 5, 0)).toBe(0);
+  });
+
+  it('classifies notification colors/routes and formats Vietnamese relative timestamps', () => {
+    const now = new Date('2026-12-05T10:00:00+07:00').getTime();
+    expect(formatRelativeTimeVi(new Date(now - 20_000), now)).toBe('Vừa xong');
+    expect(formatRelativeTimeVi(new Date(now - 12 * 60_000), now)).toBe('12 phút trước');
+    expect(formatRelativeTimeVi(new Date(now - 3 * 3_600_000), now)).toBe('3 giờ trước');
+
+    expect(
+      resolveNotificationMeta({ title: 'Thanh toán thành công hóa đơn INV-123' }, 'MEMBER')
+    ).toMatchObject({ kind: 'PAYMENT', href: '/member/billing' });
+
+    expect(
+      resolveNotificationMeta({ title: 'Yêu cầu đặt lịch PT 1:1 mới' }, 'TRAINER')
+    ).toMatchObject({ kind: 'PT', href: '/trainer/pt-bookings' });
+
+    expect(
+      resolveNotificationMeta({ title: 'Xác nhận đặt chỗ lớp Yoga Flow' }, 'MEMBER')
+    ).toMatchObject({ kind: 'CLASS', href: '/member/classes' });
   });
 });

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Banknote, Check, Star, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
@@ -103,87 +104,88 @@ export default function TrainerOverviewPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
             TRAINER PORTAL / TỔNG QUAN CA DẠY
           </p>
-          <h1 className="text-2xl font-extrabold uppercase tracking-tight">
+          <h1 className="text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">
             XIN CHÀO, {data?.trainer?.fullName?.toUpperCase() ?? 'HUẤN LUYỆN VIÊN'}
           </h1>
         </div>
-        <div className="flex items-center gap-2 text-xs">
-          <span className="border border-[#E4E4E7] bg-[#F5F5F7] px-3 py-1.5 font-bold uppercase text-zinc-700">
+        <div className="flex items-center gap-2.5 text-xs">
+          <span className="border border-slate-300 bg-[#E8ECF2] px-3 py-2 font-extrabold uppercase text-slate-800">
             {data?.trainer?.branchName ?? 'FITCORE STUDIO'}
           </span>
+          <NotificationBell variant="light" />
         </div>
       </header>
 
       <main className="space-y-6 p-6">
         {isLoading ? (
-          <div className="border border-[#E4E4E7] bg-white p-8 text-xs font-bold uppercase tracking-widest text-zinc-400">
+          <div className="border border-slate-300 bg-white p-8 text-xs font-bold uppercase tracking-widest text-slate-500">
             ĐANG TẢI DỮ LIỆU CA DẠY...
           </div>
         ) : (
           <>
-            {/* 4 Real KPI Cards */}
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                  LỚP NHÓM PHỤ TRÁCH
-                </p>
-                <p className="mt-2 text-3xl font-extrabold tabular-nums">
-                  {stats?.upcomingClasses ?? 0}{' '}
-                  <span className="text-sm font-semibold text-zinc-400">buổi</span>
-                </p>
-                <Link
-                  href="/trainer/classes"
-                  className="mt-3 inline-flex items-center gap-1 text-xs font-bold uppercase text-[#FF5500]"
-                >
-                  Điểm danh Roster <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-
-              <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+            {/* 4 High-Contrast Athletic KPI Cards */}
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="fc-kpi-hero p-5">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                   LỊCH PT 1:1 CHỜ DUYỆT
                 </p>
                 <p className="mt-2 text-3xl font-extrabold tabular-nums text-[#FF5500]">
                   {stats?.pendingPtBookings ?? 0}{' '}
                   <span className="text-sm font-semibold text-zinc-400">yêu cầu</span>
                 </p>
-                <p className="mt-3 text-xs text-zinc-500">
-                  Đã xác nhận sắp tới: <strong>{stats?.confirmedPtBookings ?? 0}</strong> buổi
+                <p className="mt-3 text-xs text-zinc-300">
+                  Đã xác nhận sắp tới: <strong className="text-white">{stats?.confirmedPtBookings ?? 0}</strong> buổi
                 </p>
               </div>
 
-              <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#0A0A0A] bg-white p-5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              <div className="fc-card border-t-[4px] border-t-[#2563EB] p-5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                  LỚP NHÓM PHỤ TRÁCH
+                </p>
+                <p className="mt-2 text-3xl font-extrabold tabular-nums text-[#0A0A0A]">
+                  {stats?.upcomingClasses ?? 0}{' '}
+                  <span className="text-sm font-semibold text-slate-500">buổi</span>
+                </p>
+                <Link
+                  href="/trainer/classes"
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold uppercase text-[#2563EB] hover:underline"
+                >
+                  Điểm danh Roster <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              <div className="fc-card border-t-[4px] border-t-[#059669] p-5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
                   HỌC VIÊN PT ĐANG THEO
                 </p>
-                <p className="mt-2 text-3xl font-extrabold tabular-nums">
+                <p className="mt-2 text-3xl font-extrabold tabular-nums text-[#0A0A0A]">
                   {stats?.totalClients ?? 0}{' '}
-                  <span className="text-sm font-semibold text-zinc-400">hội viên</span>
+                  <span className="text-sm font-semibold text-slate-500">hội viên</span>
                 </p>
                 <Link
                   href="/trainer/clients"
-                  className="mt-3 inline-flex items-center gap-1 text-xs font-bold uppercase text-zinc-700 hover:text-[#FF5500]"
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold uppercase text-[#059669] hover:underline"
                 >
                   Xem InBody học viên <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
 
-              <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#0A0A0A] bg-white p-5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              <div className="fc-card border-t-[4px] border-t-[#D97706] p-5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
                   ĐÁNH GIÁ TỪ HỌC VIÊN
                 </p>
-                <p className="mt-2 flex items-center gap-1.5 text-3xl font-extrabold tabular-nums">
-                  <Star className="h-6 w-6 fill-[#FF5500] text-[#FF5500]" />
+                <p className="mt-2 flex items-center gap-1.5 text-3xl font-extrabold tabular-nums text-[#0A0A0A]">
+                  <Star className="h-6 w-6 fill-[#D97706] text-[#D97706]" />
                   {stats?.avgRating !== null && stats?.avgRating !== undefined ? stats.avgRating : '—'}
                 </p>
                 <Link
                   href="/trainer/profile"
-                  className="mt-3 inline-flex items-center gap-1 text-xs font-bold uppercase text-zinc-700 hover:text-[#FF5500]"
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold uppercase text-[#D97706] hover:underline"
                 >
                   {stats?.reviewCount ?? 0} lượt đánh giá →
                 </Link>

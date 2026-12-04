@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Role, type ApiResponse } from '@gympilot/shared';
 import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
@@ -111,7 +112,7 @@ export default function TrainerLayout({
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F5F5F7] text-[#0A0A0A]">
+    <div className="flex min-h-screen bg-[#E8ECF2] text-[#0A0A0A]">
       {/* Fixed Dark Sidebar (#0A0A0A) — COACH Badge */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-[#262626] bg-[#0A0A0A] text-white lg:flex">
         <div className="border-b border-[#262626] px-6 py-5">
@@ -183,22 +184,7 @@ export default function TrainerLayout({
         <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#262626] bg-[#0A0A0A] px-4 py-3 text-white lg:hidden">
           <FitCoreLogo href="/" badge="COACH" />
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-label="Thông báo"
-              onClick={() => {
-                setNotifOpen(true);
-                void loadNotifications();
-              }}
-              className="relative inline-flex items-center justify-center border border-[#262626] bg-[#161616] p-2 text-zinc-200 hover:border-[#FF5500]"
-            >
-              <Bell className="h-4 w-4 text-[#FF5500]" />
-              {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 bg-[#FF5500] px-1 font-mono text-[9px] font-black text-white">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
+            <NotificationBell variant="dark" />
             <button
               type="button"
               onClick={() => void handleLogout()}

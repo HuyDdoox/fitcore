@@ -25,6 +25,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -157,7 +158,7 @@ export default function AdminLayout({
     : branches.filter((b) => user.branchIds.includes(b.id));
 
   return (
-    <div className="flex min-h-screen bg-[#F5F5F7] text-[#0A0A0A]">
+    <div className="flex min-h-screen bg-[#E8ECF2] text-[#0A0A0A]">
       {/* Fixed Dark Sidebar (#0A0A0A) with Branch Selector */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-[#262626] bg-[#0A0A0A] text-white lg:flex">
         <div className="border-b border-[#262626] px-6 py-5">
@@ -322,15 +323,18 @@ export default function AdminLayout({
         {/* Mobile Top Bar for Admin (lg:hidden) */}
         <div className="flex items-center justify-between border-b border-[#262626] bg-[#0A0A0A] px-4 py-3 text-white lg:hidden">
           <FitCoreLogo href="/" badge="ADMIN" />
-          <button
-            type="button"
-            aria-label="Mở menu quản trị"
-            onClick={() => setMobileMenuOpen(true)}
-            className="inline-flex items-center gap-1.5 border border-[#262626] px-3 py-2 text-xs font-bold uppercase text-white hover:border-[#FF5500]"
-          >
-            <Menu className="h-4 w-4" />
-            <span>MENU</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <NotificationBell variant="dark" />
+            <button
+              type="button"
+              aria-label="Mở menu quản trị"
+              onClick={() => setMobileMenuOpen(true)}
+              className="inline-flex items-center gap-1.5 border border-[#262626] px-3 py-2 text-xs font-bold uppercase text-white hover:border-[#FF5500]"
+            >
+              <Menu className="h-4 w-4" />
+              <span>MENU</span>
+            </button>
+          </div>
         </div>
 
         {children}

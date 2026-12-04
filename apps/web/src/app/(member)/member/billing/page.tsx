@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Copy, CreditCard, FileText, Plus, QrCode, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { InvoiceDetailModal } from '@/components/invoices/InvoiceDetailModal';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
@@ -86,19 +87,22 @@ export default function MemberBillingPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
             MEMBER PORTAL / HÓA ĐƠN &amp; THANH TOÁN
           </p>
-          <h1 className="text-2xl font-extrabold uppercase tracking-tight">HÓA ĐƠN CỦA TÔI</h1>
+          <h1 className="text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">HÓA ĐƠN CỦA TÔI</h1>
         </div>
-        <Link
-          href="/checkout"
-          className="inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00]"
-        >
-          <Plus className="h-4 w-4" /> MUA / GIA HẠN GÓI
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <NotificationBell variant="light" />
+          <Link
+            href="/checkout"
+            className="inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00]"
+          >
+            <Plus className="h-4 w-4" /> MUA / GIA HẠN GÓI
+          </Link>
+        </div>
       </header>
 
       <main className="space-y-6 p-6">

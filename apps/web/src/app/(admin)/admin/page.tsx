@@ -2,8 +2,9 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
-import { Building2, Download, FileText, Search, User } from 'lucide-react';
+import { Activity, Building2, CreditCard, Download, FileText, Flame, Search, Ticket, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { formatVnd } from '@/lib/utils';
@@ -98,21 +99,22 @@ export default function AdminOverviewPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
             ADMIN PORTAL / TỔNG QUAN ĐIỀU HÀNH
           </p>
-          <h1 className="text-xl font-extrabold uppercase tracking-tight">QUẢN TRỊ HỆ THỐNG</h1>
+          <h1 className="text-xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">QUẢN TRỊ HỆ THỐNG</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 border border-[#0A0A0A] bg-white px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white"
+            className="inline-flex items-center gap-2 border-2 border-[#0A0A0A] bg-white px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
           >
             <Download className="h-3.5 w-3.5" /> XUẤT BÁO CÁO
           </button>
+          <NotificationBell variant="light" />
           <div className="flex h-9 w-9 items-center justify-center bg-[#0A0A0A] text-white">
             <User className="h-4 w-4" />
           </div>
@@ -126,40 +128,60 @@ export default function AdminOverviewPage() {
           </div>
         )}
 
-        {/* 4 Swiss KPI Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              GÓI ĐANG HOẠT ĐỘNG
-            </p>
-            <p className="mt-2 text-3xl font-extrabold tabular-nums">
-              {kpis ? kpis.activeSubscriptions : '—'}
-            </p>
-          </div>
-
-          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              TỔNG DOANH THU ĐÃ THU
-            </p>
-            <p className="mt-2 text-3xl font-extrabold tabular-nums">
+        {/* 4 High-Contrast Athletic KPI Cards */}
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="fc-kpi-hero p-5">
+            <div className="flex items-center justify-between">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                TỔNG DOANH THU ĐÃ THU
+              </p>
+              <span className="flex h-7 w-7 items-center justify-center bg-[#FF5500] text-white">
+                <CreditCard className="h-4 w-4" />
+              </span>
+            </div>
+            <p className="mt-2 text-3xl font-extrabold tabular-nums text-[#FF5500]">
               {kpis ? formatVnd(kpis.totalRevenue) : '—'}
             </p>
           </div>
 
-          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              LƯỢT CHECK-IN QR
+          <div className="fc-card border-t-[4px] border-t-[#059669] p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                GÓI ĐANG HOẠT ĐỘNG
+              </p>
+              <span className="flex h-8 w-8 items-center justify-center bg-[#059669]/12 text-[#059669]">
+                <Flame className="h-4 w-4" />
+              </span>
+            </div>
+            <p className="mt-2 text-3xl font-extrabold tabular-nums text-[#0A0A0A]">
+              {kpis ? kpis.activeSubscriptions : '—'}
             </p>
-            <p className="mt-2 text-3xl font-extrabold tabular-nums">
+          </div>
+
+          <div className="fc-card border-t-[4px] border-t-[#2563EB] p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                LƯỢT CHECK-IN QR
+              </p>
+              <span className="flex h-8 w-8 items-center justify-center bg-[#2563EB]/12 text-[#2563EB]">
+                <Activity className="h-4 w-4" />
+              </span>
+            </div>
+            <p className="mt-2 text-3xl font-extrabold tabular-nums text-[#0A0A0A]">
               {kpis ? kpis.totalCheckIns : '—'}
             </p>
           </div>
 
-          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              VOUCHER ĐÃ ĐỔI
-            </p>
-            <p className="mt-2 text-3xl font-extrabold tabular-nums">
+          <div className="fc-card border-t-[4px] border-t-[#D97706] p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                VOUCHER ĐÃ ĐỔI
+              </p>
+              <span className="flex h-8 w-8 items-center justify-center bg-[#D97706]/12 text-[#D97706]">
+                <Ticket className="h-4 w-4" />
+              </span>
+            </div>
+            <p className="mt-2 text-3xl font-extrabold tabular-nums text-[#0A0A0A]">
               {kpis ? kpis.vouchersRedeemed : '—'}
             </p>
           </div>

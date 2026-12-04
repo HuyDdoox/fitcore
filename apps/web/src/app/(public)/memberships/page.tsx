@@ -257,7 +257,7 @@ export default function MembershipsPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-65px)] bg-[#F5F5F7] text-[#0A0A0A]">
+    <div className="min-h-[calc(100vh-65px)] bg-[#E8ECF2] text-[#0A0A0A]">
       {/* Dark Header Strip */}
       <section className="bg-[#0A0A0A] px-6 py-14 text-center text-white">
         <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">

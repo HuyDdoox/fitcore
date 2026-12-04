@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, CreditCard, FileText, QrCode, RotateCcw, Search, X, XCircle } from 'lucide-react';
 import { Role, type ApiResponse } from '@gympilot/shared';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -233,15 +234,16 @@ export default function AdminPaymentsCheckInPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
             ADMIN PORTAL / QUẦY LỄ TÂN &amp; KẾ TOÁN
           </p>
-          <h1 className="text-xl font-extrabold uppercase tracking-tight">
+          <h1 className="text-xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">
             {canCheckIn ? 'THANH TOÁN & CHECK-IN QR' : 'ĐỐI SOÁT HÓA ĐƠN & HOÀN TIỀN'}
           </h1>
         </div>
+        <NotificationBell variant="light" />
       </header>
 
       <main className="space-y-6 p-6">

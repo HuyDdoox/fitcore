@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useState } from 'react';
 import { Award, Download, FileSpreadsheet, RotateCcw, Search, ShieldCheck } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
@@ -207,24 +208,27 @@ export default function AdminFinancePage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
             FINANCE &amp; RECONCILIATION / KẾ TOÁN &amp; ĐỐI SOÁT
           </p>
-          <h1 className="text-2xl font-extrabold uppercase tracking-tight">
+          <h1 className="text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">
             TRUNG TÂM TÀI CHÍNH &amp; KIỂM TOÁN
           </h1>
         </div>
-        <button
-          type="button"
-          disabled={exporting}
-          onClick={() => void handleExportCsv()}
-          className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
-        >
-          <Download className="h-4 w-4" />
-          <span>{exporting ? 'ĐANG XUẤT...' : 'XUẤT EXCEL (CSV)'}</span>
-        </button>
+        <div className="flex items-center gap-2.5">
+          <NotificationBell variant="light" />
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => void handleExportCsv()}
+            className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" />
+            <span>{exporting ? 'ĐANG XUẤT...' : 'XUẤT EXCEL (CSV)'}</span>
+          </button>
+        </div>
       </header>
 
       <main className="space-y-6 p-6">
@@ -275,50 +279,50 @@ export default function AdminFinancePage() {
           </button>
         </div>
 
-        {/* 4 Real Finance KPI Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#0A0A0A] bg-white p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              TỔNG THU (GROSS PAID)
-            </p>
-            <p className="mt-2 text-2xl font-extrabold tabular-nums">
-              {kpis ? formatVnd(kpis.grossRevenue) : '—'}
-            </p>
-            <p className="mt-2 text-xs text-zinc-500">
-              {kpis ? `${kpis.paidCount} hóa đơn PAID` : 'Đang tải...'}
-            </p>
-          </div>
-
-          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#16A34A] bg-white p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+        {/* 4 High-Contrast Finance KPI Cards */}
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="fc-kpi-hero p-5">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-400">
               DOANH THU RÒNG (NET)
             </p>
-            <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#16A34A]">
+            <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#10B981]">
               {kpis ? formatVnd(kpis.netRevenue) : '—'}
             </p>
-            <p className="mt-2 text-xs text-zinc-500">
+            <p className="mt-2 text-xs text-zinc-400">
               Chờ thu (PENDING): {kpis ? formatVnd(kpis.pendingAmount) : '—'}
             </p>
           </div>
 
-          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              TỔNG GIẢM VOUCHER
+          <div className="fc-card border-t-[4px] border-t-[#2563EB] p-5">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+              TỔNG THU (GROSS PAID)
             </p>
-            <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#FF5500]">
-              {kpis ? formatVnd(kpis.totalDiscount) : '—'}
+            <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#0A0A0A]">
+              {kpis ? formatVnd(kpis.grossRevenue) : '—'}
             </p>
-            <p className="mt-2 text-xs text-zinc-500">Chi phí ưu đãi đã áp dụng</p>
+            <p className="mt-2 text-xs font-medium text-slate-600">
+              {kpis ? `${kpis.paidCount} hóa đơn PAID` : 'Đang tải...'}
+            </p>
           </div>
 
-          <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#DC2626] bg-white p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+          <div className="fc-card border-t-[4px] border-t-[#D97706] p-5">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+              TỔNG GIẢM VOUCHER
+            </p>
+            <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#D97706]">
+              {kpis ? formatVnd(kpis.totalDiscount) : '—'}
+            </p>
+            <p className="mt-2 text-xs font-medium text-slate-600">Chi phí ưu đãi đã áp dụng</p>
+          </div>
+
+          <div className="fc-card border-t-[4px] border-t-[#DC2626] p-5">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
               TỔNG HOÀN TIỀN (REFUND)
             </p>
             <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#DC2626]">
               {kpis ? formatVnd(kpis.totalRefunded) : '—'}
             </p>
-            <p className="mt-2 text-xs text-zinc-500">
+            <p className="mt-2 text-xs font-medium text-slate-600">
               {kpis ? `${kpis.refundCount} lệnh hoàn tiền` : 'Đang tải...'}
             </p>
           </div>

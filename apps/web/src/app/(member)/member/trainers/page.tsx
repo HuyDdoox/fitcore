@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, Search, Star, User, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import {
   buildRecurringPtSlots,
   getPtTierLabel,
@@ -278,9 +279,9 @@ export default function MemberTrainersPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
             MEMBER PORTAL / HLV CÁ NHÂN
           </p>
           <h1 className="text-2xl font-extrabold uppercase tracking-tight">
@@ -288,22 +289,23 @@ export default function MemberTrainersPage() {
           </h1>
         </div>
         <div className="flex items-center gap-2.5 text-xs">
-          <span className="hidden border border-[#E4E4E7] bg-[#F5F5F7] px-3 py-2 font-bold uppercase text-zinc-700 sm:inline-block">
+          <span className="hidden border border-slate-300 bg-[#E8ECF2] px-3 py-2 font-bold uppercase text-slate-800 sm:inline-block">
             FITCORE QUẬN 1
           </span>
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm kiếm HLV..."
-              className="w-48 border border-[#E4E4E7] bg-[#F5F5F7] py-2 pl-9 pr-3 outline-none focus:border-[#FF5500]"
+              className="w-48 border border-slate-300 bg-[#F8FAFC] py-2 pl-9 pr-3 outline-none focus:border-[#FF5500]"
             />
           </div>
+          <NotificationBell variant="light" />
           <Link
             href="/member/profile"
             aria-label="Hồ sơ cá nhân"
-            className="flex h-9 w-9 items-center justify-center bg-[#0A0A0A] text-white transition hover:bg-[#FF5500]"
+            className="flex h-9 w-9 items-center justify-center border border-[#0A0A0A] bg-[#0A0A0A] text-white transition hover:border-[#FF5500] hover:bg-[#FF5500]"
           >
             <User className="h-4 w-4" />
           </Link>

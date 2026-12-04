@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Crown, Gift, Search, TicketPlus, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
@@ -160,12 +161,12 @@ export default function MemberVouchersPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
             MEMBER PORTAL / VÍ VOUCHER
           </p>
-          <h1 className="text-2xl font-extrabold uppercase tracking-tight">
+          <h1 className="text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">
             VÍ VOUCHER ƯU ĐÃI
           </h1>
         </div>
@@ -176,6 +177,7 @@ export default function MemberVouchersPage() {
           >
             ĐI THANH TOÁN →
           </Link>
+          <NotificationBell variant="light" />
           <Link
             href="/member/profile"
             aria-label="Hồ sơ cá nhân"

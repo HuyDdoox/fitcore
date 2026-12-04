@@ -233,7 +233,7 @@ export default function CommunityHubPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-65px)] bg-[#F5F5F7] text-[#0A0A0A]">
+    <div className="min-h-[calc(100vh-65px)] bg-[#E8ECF2] text-[#0A0A0A]">
       {/* Dark Editorial Header */}
       <section className="border-b border-[#262626] bg-[#0A0A0A] px-6 py-12 text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-6">
