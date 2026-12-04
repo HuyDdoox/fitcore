@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CLOUD_API_URL, resolveApiBaseUrl } from '../api';
+import { Role } from '@gympilot/shared';
+import {
+  clearSession,
+  DEFAULT_CLOUD_API_URL,
+  getCurrentUser,
+  resolveApiBaseUrl,
+  setSession,
+} from '../api';
 import { cn, formatVnd } from '../utils';
 
 describe('web utils', () => {
@@ -21,5 +28,25 @@ describe('web utils', () => {
     expect(resolveApiBaseUrl('https://fitcore-api-oylw.onrender.com/api/')).toBe(
       'https://fitcore-api-oylw.onrender.com/api'
     );
+  });
+
+  it('stores and clears in-memory auth session state cleanly', () => {
+    clearSession();
+    expect(getCurrentUser()).toBeNull();
+
+    setSession('test-access-token', {
+      id: 'usr_test_1',
+      email: 'member@gym.vn',
+      fullName: 'Test Member',
+      role: Role.MEMBER,
+      branchIds: ['branch_q1'],
+      isActive: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    expect(getCurrentUser()?.email).toBe('member@gym.vn');
+
+    clearSession();
+    expect(getCurrentUser()).toBeNull();
   });
 });
