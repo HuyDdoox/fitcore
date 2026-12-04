@@ -3,6 +3,7 @@ import { NotificationType } from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
 import { authMiddleware } from '../../middlewares/auth.middleware.js';
+import { realtimeHub } from '../realtime/realtime.hub.js';
 
 export interface NotificationRecord {
   id: string;
@@ -44,6 +45,11 @@ export class NotificationService {
     if (input.dedupeKey) {
       dedupeKeySet.add(input.dedupeKey);
     }
+
+    realtimeHub.notifyUser(input.userId, {
+      title: input.title,
+      type: input.type,
+    });
 
     // Best-effort persist to Supabase when DB is live
     if (process.env.NODE_ENV !== 'test' && process.env.DATABASE_URL) {

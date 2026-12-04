@@ -220,24 +220,52 @@ export const inMemoryUsers: Map<string, UserRecord> = new Map([
 
 let dbReachableCache: boolean | null = null;
 let lastCheckTime = 0;
+let bgRefreshInFlight = false;
+
+function refreshDbReachableBackground(): void {
+  if (bgRefreshInFlight) return;
+  bgRefreshInFlight = true;
+  const timeoutPromise = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 5000));
+  const queryPromise = prisma.$queryRaw`SELECT 1`.then(() => true).catch(() => false);
+  void Promise.race([queryPromise, timeoutPromise])
+    .then((ok) => {
+      dbReachableCache = ok;
+      lastCheckTime = Date.now();
+    })
+    .catch(() => {
+      dbReachableCache = false;
+      lastCheckTime = Date.now();
+    })
+    .finally(() => {
+      bgRefreshInFlight = false;
+    });
+}
 
 export async function isDatabaseReachable(): Promise<boolean> {
   if (process.env.NODE_ENV === 'test' || !process.env.DATABASE_URL) {
     return false;
   }
   const now = Date.now();
-  if (dbReachableCache !== null && now - lastCheckTime < 30000) {
-    return dbReachableCache;
+  if (dbReachableCache === true) {
+    const age = now - lastCheckTime;
+    if (age < 120_000) {
+      if (age >= 30_000) {
+        refreshDbReachableBackground();
+      }
+      return true;
+    }
+  } else if (dbReachableCache === false && now - lastCheckTime < 15_000) {
+    return false;
   }
   const timeoutPromise = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 5000));
   const queryPromise = prisma.$queryRaw`SELECT 1`.then(() => true).catch(() => false);
   try {
     dbReachableCache = await Promise.race([queryPromise, timeoutPromise]);
-    lastCheckTime = now;
+    lastCheckTime = Date.now();
     return dbReachableCache;
   } catch {
     dbReachableCache = false;
-    lastCheckTime = now;
+    lastCheckTime = Date.now();
     return false;
   }
 }

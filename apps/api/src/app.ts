@@ -23,6 +23,8 @@ import { trainerRoutes } from './modules/trainer/trainer.routes.js';
 import { staffRoutes } from './modules/staff/staff.routes.js';
 import { integrationRoutes } from './modules/integrations/integrations.routes.js';
 import { uploadRoutes, UPLOADS_ROOT_DIR } from './modules/uploads/upload.routes.js';
+import { realtimeRoutes } from './modules/realtime/realtime.routes.js';
+import { performanceMiddleware } from './middlewares/performance.middleware.js';
 import { authMiddleware } from './middlewares/auth.middleware.js';
 
 export const app: Express = express();
@@ -54,6 +56,7 @@ app.use(
 );
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+app.use(performanceMiddleware);
 app.use(
   '/uploads',
   express.static(UPLOADS_ROOT_DIR, {
@@ -147,6 +150,7 @@ app.use(`${API_PREFIX}/trainer`, trainerRoutes);
 app.use(`${API_PREFIX}/staff`, staffRoutes);
 app.use(`${API_PREFIX}/integrations`, integrationRoutes);
 app.use(`${API_PREFIX}/uploads`, uploadRoutes);
+app.use(`${API_PREFIX}/realtime`, realtimeRoutes);
 app.use(`${API_PREFIX}/audit-logs`, auditRoutes);
 
 // Backward compatible auth aliases

@@ -668,38 +668,49 @@ portalRoutes.get('/qr-token', authMiddleware, async (req: Request, res: Response
 
 portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: Response) => {
   if (await isDatabaseReachable()) {
-    const user = await prisma.user.findUnique({
-      where: { id: req.user!.id },
-      select: { id: true, fullName: true, email: true, role: true, avatarUrl: true },
-    });
-    const member = await prisma.member.findUnique({
-      where: { userId: req.user!.id },
-      include: {
-        homeBranch: { select: { id: true, code: true, name: true } },
-        memberships: {
-          where: { status: 'ACTIVE' },
-          include: { plan: true },
-          orderBy: { endDate: 'desc' },
-          take: 10,
-        },
-        bookings: {
-          where: { status: { in: ['BOOKED', 'WAITLISTED'] } },
-          include: {
-            classSession: {
-              include: { gymClass: true, trainer: { include: { user: true } } },
-            },
+    const [user, member, metricLogs] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: req.user!.id },
+        select: { id: true, fullName: true, email: true, role: true, avatarUrl: true },
+      }),
+      prisma.member.findUnique({
+        where: { userId: req.user!.id },
+        include: {
+          homeBranch: { select: { id: true, code: true, name: true } },
+          memberships: {
+            where: { status: 'ACTIVE' },
+            include: { plan: true },
+            orderBy: { endDate: 'desc' },
+            take: 10,
           },
-          orderBy: { createdAt: 'desc' },
-          take: 5,
+          bookings: {
+            where: { status: { in: ['BOOKED', 'WAITLISTED'] } },
+            include: {
+              classSession: {
+                include: { gymClass: true, trainer: { include: { user: true } } },
+              },
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 5,
+          },
+          memberVouchers: {
+            where: { status: 'AVAILABLE' },
+          },
+          _count: {
+            select: { checkIns: true, ptBookings: true },
+          },
         },
-        memberVouchers: {
-          where: { status: 'AVAILABLE' },
+      }),
+      prisma.auditLog.findMany({
+        where: {
+          entityId: req.user!.id,
+          entityType: 'BODY_METRIC',
+          action: 'BODY_METRIC_LOGGED',
         },
-        _count: {
-          select: { checkIns: true, ptBookings: true },
-        },
-      },
-    });
+        orderBy: { createdAt: 'desc' },
+        take: 2,
+      }),
+    ]);
 
     const now = new Date();
     const activeGymMembership =
@@ -714,13 +725,7 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
     const totalPtSessionsLeft = activePtPacks.reduce((sum, m) => sum + (m.sessionsLeft ?? 0), 0);
 
     const weekStart = getVietnamWeekStartDate(now);
-    const [
-      reservedPtSessions,
-      upcomingPtRows,
-      weeklyCheckInRows,
-      metricLogs,
-      memberPrefs,
-    ] = await Promise.all([
+    const [reservedPtSessions, upcomingPtRows, weeklyCheckInRows, memberPrefs] = await Promise.all([
       member
         ? prisma.ptBooking.count({
             where: {
@@ -754,15 +759,6 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
             select: { createdAt: true },
           })
         : Promise.resolve([]),
-      prisma.auditLog.findMany({
-        where: {
-          entityId: req.user!.id,
-          entityType: 'BODY_METRIC',
-          action: 'BODY_METRIC_LOGGED',
-        },
-        orderBy: { createdAt: 'desc' },
-        take: 2,
-      }),
       loadDbMemberPreferences(member?.id ?? req.user!.id),
     ]);
 
@@ -976,37 +972,30 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
 
 portalRoutes.get('/profile', authMiddleware, async (req: Request, res: Response) => {
   if (await isDatabaseReachable()) {
-    const user = await prisma.user.findUnique({
-      where: { id: req.user!.id },
-      select: { id: true, fullName: true, email: true, phone: true, avatarUrl: true, role: true, createdAt: true },
-    });
-    if (!user) {
-      res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.', code: 'NOT_FOUND' });
-      return;
-    }
-
-    const member = await prisma.member.findUnique({
-      where: { userId: user.id },
-      include: {
-        homeBranch: { select: { id: true, code: true, name: true, address: true } },
-        memberships: {
-          include: { plan: true },
-          orderBy: { createdAt: 'desc' },
-          take: 15,
+    const [user, member, latestMetricLog] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: req.user!.id },
+        select: { id: true, fullName: true, email: true, phone: true, avatarUrl: true, role: true, createdAt: true },
+      }),
+      prisma.member.findUnique({
+        where: { userId: req.user!.id },
+        include: {
+          homeBranch: { select: { id: true, code: true, name: true, address: true } },
+          memberships: {
+            include: { plan: true },
+            orderBy: { createdAt: 'desc' },
+            take: 15,
+          },
+          checkIns: {
+            include: { branch: { select: { name: true } } },
+            orderBy: { createdAt: 'desc' },
+            take: 30,
+          },
         },
-        checkIns: {
-          include: { branch: { select: { name: true } } },
-          orderBy: { createdAt: 'desc' },
-          take: 30,
-        },
-      },
-    });
-
-    const [preferences, latestMetricLog] = await Promise.all([
-      loadDbMemberPreferences(member?.id ?? user.id),
+      }),
       prisma.auditLog.findFirst({
         where: {
-          entityId: user.id,
+          entityId: req.user!.id,
           entityType: 'BODY_METRIC',
           action: 'BODY_METRIC_LOGGED',
         },
@@ -1014,6 +1003,13 @@ portalRoutes.get('/profile', authMiddleware, async (req: Request, res: Response)
         select: { afterJson: true },
       }),
     ]);
+
+    if (!user) {
+      res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.', code: 'NOT_FOUND' });
+      return;
+    }
+
+    const preferences = await loadDbMemberPreferences(member?.id ?? user.id);
 
     const latestWeightKg =
       latestMetricLog &&
@@ -1660,10 +1656,16 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
   }
 
   if (await isDatabaseReachable()) {
-    const trainer = await prisma.trainer.findFirst({
-      where: { id: parsed.data.trainerId, isActive: true, deletedAt: null },
-      include: { user: true, branch: true },
-    });
+    const [trainer, member] = await Promise.all([
+      prisma.trainer.findFirst({
+        where: { id: parsed.data.trainerId, isActive: true, deletedAt: null },
+        include: { user: true, branch: true },
+      }),
+      prisma.member.findUnique({
+        where: { userId: req.user!.id },
+        select: { id: true, homeBranchId: true },
+      }),
+    ]);
     if (!trainer) {
       res.status(404).json({
         success: false,
@@ -1672,11 +1674,6 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
       });
       return;
     }
-
-    const member = await prisma.member.findUnique({
-      where: { userId: req.user!.id },
-      select: { id: true, homeBranchId: true },
-    });
     if (!member) {
       res.status(404).json({
         success: false,
@@ -1686,16 +1683,26 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
       return;
     }
 
-    const activePtPacks = await prisma.membership.findMany({
-      where: {
-        memberId: member.id,
-        status: 'ACTIVE',
-        sessionsLeft: { gt: 0 },
-        plan: { type: 'PT_PACK' },
-        OR: [{ endDate: null }, { endDate: { gt: new Date() } }],
-      },
-      select: { id: true, sessionsLeft: true },
-    });
+    const nowDate = new Date();
+    const [activePtPacks, upcomingReservedCount] = await Promise.all([
+      prisma.membership.findMany({
+        where: {
+          memberId: member.id,
+          status: 'ACTIVE',
+          sessionsLeft: { gt: 0 },
+          plan: { type: 'PT_PACK' },
+          OR: [{ endDate: null }, { endDate: { gt: nowDate } }],
+        },
+        select: { id: true, sessionsLeft: true },
+      }),
+      prisma.ptBooking.count({
+        where: {
+          memberId: member.id,
+          status: { in: ['PENDING', 'CONFIRMED'] },
+          scheduledAt: { gt: nowDate },
+        },
+      }),
+    ]);
     const totalPtSessionsLeft = activePtPacks.reduce((sum, p) => sum + (p.sessionsLeft ?? 0), 0);
     if (totalPtSessionsLeft <= 0) {
       res.status(422).json({
@@ -1705,14 +1712,6 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
       });
       return;
     }
-
-    const upcomingReservedCount = await prisma.ptBooking.count({
-      where: {
-        memberId: member.id,
-        status: { in: ['PENDING', 'CONFIRMED'] },
-        scheduledAt: { gt: new Date() },
-      },
-    });
     const availableBookableSessions = Math.max(0, totalPtSessionsLeft - upcomingReservedCount);
     if (slotDates.length > availableBookableSessions) {
       res.status(422).json({
