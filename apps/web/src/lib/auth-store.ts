@@ -11,18 +11,26 @@ interface AuthState {
 }
 
 let bootstrapPromise: Promise<void> | null = null;
+let authEpoch = 0;
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   initialized: false,
 
   setAuth: (accessToken, user, refreshToken) => {
+    authEpoch += 1;
     setSession(accessToken, user, refreshToken);
+    bootstrapPromise = Promise.resolve();
     set({ user, initialized: true });
   },
 
   bootstrap: async () => {
+    if (get().user) {
+      set({ initialized: true });
+      return;
+    }
     if (bootstrapPromise) return bootstrapPromise;
+    const epochAtStart = authEpoch;
     const storedRefreshToken = getStoredRefreshToken();
     bootstrapPromise = apiClient
       .post<ApiResponse<AuthResponseDto>>(
@@ -30,6 +38,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         storedRefreshToken ? { refreshToken: storedRefreshToken } : {}
       )
       .then((res) => {
+        if (epochAtStart !== authEpoch) return;
         if (res.data.success) {
           setSession(
             res.data.data.tokens.accessToken,
@@ -43,6 +52,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         }
       })
       .catch(() => {
+        if (epochAtStart !== authEpoch) return;
         clearSession();
         set({ user: null, initialized: true });
       });
@@ -50,6 +60,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   logout: async () => {
+    authEpoch += 1;
     try {
       await apiClient.post('/auth/logout');
     } catch {

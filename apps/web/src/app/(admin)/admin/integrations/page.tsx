@@ -16,7 +16,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Role, type ApiResponse } from '@gympilot/shared';
-import { apiClient } from '@/lib/api';
+import { API_BASE_URL, apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 
@@ -77,10 +77,7 @@ const BANK_OPTIONS = [
   { shortName: 'OCB', code: 'OCB', label: 'OCB' },
 ];
 
-const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000/api').replace(
-  /\/+$/,
-  ''
-);
+const API_ORIGIN = API_BASE_URL;
 
 export default function AdminIntegrationsPage() {
   const { user } = useAuthStore();

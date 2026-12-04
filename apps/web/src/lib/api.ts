@@ -1,8 +1,25 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import type { ApiResponse, AuthResponseDto, UserDto } from '@gympilot/shared';
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'https://fitcore-api-oylw.onrender.com/api';
+export const DEFAULT_CLOUD_API_URL = 'https://fitcore-api-oylw.onrender.com/api';
+
+export function resolveApiBaseUrl(raw?: string): string {
+  const trimmed = (raw ?? '').trim().replace(/\/+$/, '');
+  if (!trimmed) return DEFAULT_CLOUD_API_URL;
+
+  if (
+    typeof window !== 'undefined' &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1' &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(trimmed)
+  ) {
+    return DEFAULT_CLOUD_API_URL;
+  }
+
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 const REFRESH_TOKEN_STORAGE_KEY = 'fitcore_rt';
 
 let inMemoryAccessToken: string | null = null;
