@@ -309,10 +309,10 @@ export default function PublicHomePage() {
                 {activeBanner.ctaLabel} <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
               <Link
-                href="/member"
-                className="inline-flex items-center gap-2 whitespace-nowrap border border-[#262626] bg-transparent px-5 py-3.5 text-white transition hover:border-white"
+                href="/memberships#trial"
+                className="inline-flex items-center gap-2 whitespace-nowrap border border-[#262626] bg-transparent px-5 py-3.5 text-white transition hover:border-[#FF5500] hover:text-[#FF5500]"
               >
-                MEMBER PORTAL
+                TẬP THỬ 0₫
               </Link>
             </div>
           </div>

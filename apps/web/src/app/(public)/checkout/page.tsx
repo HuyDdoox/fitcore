@@ -244,10 +244,17 @@ export default function CheckoutPage() {
       if (res.data.success) {
         setQrReported(false);
         setResult(res.data.data);
-        toast.success(
-          'Tạo hóa đơn thành công',
-          `Mã HĐ ${res.data.data.payment.invoiceCode} — vui lòng quét QR hoặc thanh toán tại quầy để nhân viên duyệt.`
-        );
+        if (res.data.data.payment.status === 'PAID') {
+          toast.success(
+            'Kích hoạt gói thành công!',
+            `Mã HĐ ${res.data.data.payment.invoiceCode} (0₫) đã kích hoạt tự động — thẻ QR của bạn đã sẵn sàng sử dụng ngay.`
+          );
+        } else {
+          toast.success(
+            'Tạo hóa đơn thành công',
+            `Mã HĐ ${res.data.data.payment.invoiceCode} — vui lòng quét QR hoặc thanh toán tại quầy để nhân viên duyệt.`
+          );
+        }
       }
     } catch (err) {
       const msg =
@@ -604,6 +611,12 @@ export default function CheckoutPage() {
               </div>
             </div>
 
+            {!result && total === 0 && currentPlan && (
+              <div className="mt-4 border border-[#16A34A] bg-[#16A34A]/10 p-3 text-xs font-semibold text-[#15803D]">
+                Đơn hàng 0₫ — Gói trải nghiệm sẽ được kích hoạt tự động ngay lập tức, không cần quét mã chuyển khoản.
+              </div>
+            )}
+
             {!result && (
               <button
                 type="button"
@@ -611,7 +624,11 @@ export default function CheckoutPage() {
                 onClick={handleCheckout}
                 className="mt-6 flex w-full items-center justify-center gap-2 bg-[#FF5500] py-4 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
               >
-                {submitting ? 'ĐANG TẠO HÓA ĐƠN...' : 'XÁC NHẬN THANH TOÁN'}{' '}
+                {submitting
+                  ? 'ĐANG XỬ LÝ...'
+                  : total === 0
+                    ? 'KÍCH HOẠT MIỄN PHÍ NGAY'
+                    : 'XÁC NHẬN THANH TOÁN'}{' '}
                 <ArrowRight className="h-4 w-4" />
               </button>
             )}

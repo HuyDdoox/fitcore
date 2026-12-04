@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Crown, Dumbbell, Gift, QrCode, Tag } from 'lucide-react';
+import { ArrowRight, Calendar, Check, Clock, Crown, Dumbbell, Gift, QrCode, Sparkles, Tag, Users } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { apiClient } from '@/lib/api';
@@ -45,6 +45,18 @@ interface PublicVoucherItem {
   validTo: string;
 }
 
+interface TrialClassSession {
+  id: string;
+  category: string;
+  name: string;
+  room: string;
+  trainerName: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: number;
+  bookedCount: number;
+}
+
 const PLAN_TYPE_LABELS: Record<string, string> = {
   DROP_IN: 'THEO NGÀY',
   WEEKLY: 'THEO TUẦN',
@@ -71,8 +83,13 @@ export default function MembershipsPage() {
   const [cycle, setCycle] = useState<Cycle>('ALL');
   const [plans, setPlans] = useState<ApiPlan[]>([]);
   const [vouchers, setVouchers] = useState<PublicVoucherItem[]>([]);
+  const [trialSessions, setTrialSessions] = useState<TrialClassSession[]>([]);
+  const [bookedSessionIds, setBookedSessionIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [claimingCode, setClaimingCode] = useState<string | null>(null);
+  const [claimingTrial, setClaimingTrial] = useState(false);
+  const [trialActivated, setTrialActivated] = useState(false);
+  const [bookingSessionId, setBookingSessionId] = useState<string | null>(null);
 
   useEffect(() => {
     void Promise.all([
@@ -93,12 +110,117 @@ export default function MembershipsPage() {
           if (res.data.success) setVouchers(res.data.data);
         })
         .catch(() => setVouchers([])),
+      apiClient
+        .get<ApiResponse<TrialClassSession[]>>('/classes/sessions')
+        .then((res) => {
+          if (res.data.success) {
+            const nowMs = Date.now();
+            const upcoming = res.data.data
+              .filter((s) => new Date(s.startsAt).getTime() > nowMs)
+              .slice(0, 4);
+            setTrialSessions(upcoming);
+          }
+        })
+        .catch(() => setTrialSessions([])),
     ]).finally(() => setLoading(false));
   }, []);
 
-  const visiblePlans = cycle === 'ALL' ? plans : plans.filter((p) => p.type === cycle);
+  useEffect(() => {
+    if (!user) {
+      setBookedSessionIds([]);
+      return;
+    }
+    void apiClient
+      .get<ApiResponse<Array<{ sessionId: string }>>>('/classes/my-bookings')
+      .then((res) => {
+        if (res.data.success) {
+          setBookedSessionIds(res.data.data.map((b) => b.sessionId));
+        }
+      })
+      .catch(() => {});
+  }, [user]);
+
+  const trialPlan = plans.find((p) => p.price === 0) ?? null;
+  const paidPlans = plans.filter((p) => p.price > 0);
+  const visiblePlans = cycle === 'ALL' ? paidPlans : paidPlans.filter((p) => p.type === cycle);
   const publicVouchers = vouchers.filter((v) => v.audience === 'PUBLIC');
   const memberOnlyVouchers = vouchers.filter((v) => v.audience === 'MEMBER_ONLY');
+
+  const handleClaimFreeTrial = async () => {
+    if (!trialPlan) return;
+    if (!user) {
+      toast.info(
+        'Đăng nhập hoặc tạo tài khoản miễn phí',
+        'Tạo tài khoản trong 10 giây để nhận Vé Tập Thử 0₫ và Thẻ QR Check-in ngay lập tức.'
+      );
+      router.push(`/login?mode=register&redirect=${encodeURIComponent('/memberships#trial')}`);
+      return;
+    }
+    setClaimingTrial(true);
+    try {
+      const res = await apiClient.post<ApiResponse<{ payment: { invoiceCode: string } }>>(
+        '/payments/checkout',
+        {
+          planId: trialPlan.id,
+          branchId: 'Q1-MAIN',
+          method: 'CASH',
+          idempotencyKey: `web-trial-${user.id}-${Date.now()}`,
+        }
+      );
+      if (res.data.success) {
+        setTrialActivated(true);
+        toast.success(
+          'Đã kích hoạt Vé Tập Thử 0₫ thành công!',
+          'Thẻ QR động 60s đã sẵn sàng tại Member Portal — bạn cũng có thể bấm Đặt Học Thử ngay bên cạnh.'
+        );
+      }
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể nhận Vé Tập Thử lúc này.';
+      toast.error('Chưa thể nhận Vé Tập Thử', msg);
+    } finally {
+      setClaimingTrial(false);
+    }
+  };
+
+  const handleBookTrialClass = async (session: TrialClassSession) => {
+    if (!user) {
+      toast.info(
+        'Vui lòng đăng nhập để giữ chỗ học thử',
+        `Tạo tài khoản miễn phí để đặt lớp ${session.name} cùng HLV ${session.trainerName}.`
+      );
+      router.push(`/login?mode=register&redirect=${encodeURIComponent('/memberships#trial')}`);
+      return;
+    }
+    setBookingSessionId(session.id);
+    try {
+      const res = await apiClient.post<ApiResponse<{ status: string }>>(
+        `/classes/sessions/${session.id}/book`
+      );
+      if (res.data.success) {
+        setBookedSessionIds((prev) => (prev.includes(session.id) ? prev : [...prev, session.id]));
+        setTrialSessions((prev) =>
+          prev.map((s) =>
+            s.id === session.id ? { ...s, bookedCount: Math.min(s.capacity, s.bookedCount + 1) } : s
+          )
+        );
+        toast.success(
+          res.data.data.status === 'WAITLISTED'
+            ? `Đã vào hàng chờ lớp ${session.name}`
+            : `Đã đặt lịch học thử ${session.name}!`,
+          'Xem chi tiết lịch học và mã QR check-in tại Member Portal.'
+        );
+      }
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể đặt lớp học thử lúc này.';
+      toast.error('Đặt lớp học thử thất bại', msg);
+    } finally {
+      setBookingSessionId(null);
+    }
+  };
 
   const handleClaimVoucher = async (v: PublicVoucherItem) => {
     if (!user) {
@@ -204,6 +326,175 @@ export default function MembershipsPage() {
           </div>
         </div>
       </section>
+
+      {/* Dedicated 0 VND Free Trial Pass & Live Trial Class Schedule */}
+      {(trialPlan || trialSessions.length > 0) && (
+        <section id="trial" className="border-b border-[#E4E4E7] bg-[#F5F5F7] px-6 py-10">
+          <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-12">
+            {/* Left: Free 0 VND Trial Pass Card */}
+            <div className="flex flex-col justify-between border border-[#0A0A0A] border-t-[3px] border-t-[#FF5500] bg-[#0A0A0A] p-7 text-white lg:col-span-5">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 bg-[#FF5500] px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-white">
+                    <Sparkles className="h-3 w-3" /> ƯU ĐÃI TRẢI NGHIỆM 0₫
+                  </span>
+                  <span className="border border-[#262626] px-2 py-1 font-mono text-[10px] font-bold uppercase text-zinc-400">
+                    GIỚI HẠN 01 LẦN / TÀI KHOẢN
+                  </span>
+                </div>
+
+                <h2 className="mt-4 text-2xl font-extrabold uppercase leading-tight tracking-tight">
+                  {trialPlan?.name ?? 'VÉ TẬP THỬ & LỚP HỌC THỬ 0₫ (3 NGÀY)'}
+                </h2>
+                <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                  {trialPlan?.description ??
+                    'Trải nghiệm miễn phí 1 buổi tập tự do khu máy Olympic hoặc tham gia 1 lớp học thử Studio cùng HLV FitCore trong 3 ngày.'}
+                </p>
+
+                <div className="mt-5 flex items-baseline gap-3 border-y border-[#262626] py-3">
+                  <span className="text-3xl font-extrabold tabular-nums text-[#FF5500]">0 ₫</span>
+                  <span className="text-sm font-bold text-zinc-500 line-through">180.000 ₫</span>
+                  <span className="ml-auto font-mono text-[11px] font-bold uppercase text-[#16A34A]">
+                    KÍCH HOẠT TỨC THÌ
+                  </span>
+                </div>
+
+                <ul className="mt-5 space-y-2.5 text-xs text-zinc-200">
+                  <li className="flex items-start gap-2">
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
+                    <span>Cấp ngay Thẻ QR Động 60s tập tự do toàn khu tạ Olympic &amp; Cardio</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
+                    <span>Hoặc chọn giữ chỗ 01 ca Lớp Học Thử Yoga / Pilates / HIIT / Boxing</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
+                    <span>Tặng kèm quyền săn mã giảm 50% (TRIAL50) &amp; 300.000₫ (WELCOME300K)</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="mt-6">
+                {trialActivated ? (
+                  <Link
+                    href="/member"
+                    className="flex w-full items-center justify-center gap-2 bg-[#16A34A] py-3.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#15803D]"
+                  >
+                    ĐÃ KÍCH HOẠT — MỞ THẺ QR TẬP NGAY <ArrowRight className="h-4 w-4" />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={claimingTrial || !trialPlan}
+                    onClick={() => void handleClaimFreeTrial()}
+                    className="flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
+                  >
+                    {claimingTrial ? 'ĐANG KÍCH HOẠT VÉ 0₫...' : 'NHẬN VÉ TẬP THỬ 0₫ NGAY'}{' '}
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Right: Live Upcoming Trial Class Schedule */}
+            <div className="flex flex-col justify-between border border-[#E4E4E7] bg-white p-7 lg:col-span-7">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-4">
+                  <div>
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
+                      LỊCH STUDIO QUẬN 1 • ĐĂNG KÝ HỌC THỬ TRỰC TIẾP
+                    </p>
+                    <h3 className="mt-1 text-lg font-extrabold uppercase tracking-tight">
+                      LỚP HỌC THỬ SẮP DIỄN RA
+                    </h3>
+                  </div>
+                  <Link
+                    href="/member/classes"
+                    className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase text-[#FF5500] hover:underline"
+                  >
+                    XEM TOÀN BỘ LỊCH <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+
+                {trialSessions.length === 0 ? (
+                  <p className="py-10 text-center text-xs text-zinc-500">
+                    Lịch lớp học thử tuần mới đang được cập nhật. Bạn vẫn có thể nhận Vé Tập Thử 0₫ bên cạnh để tập tự do ngay!
+                  </p>
+                ) : (
+                  <div className="mt-4 divide-y divide-[#E4E4E7]">
+                    {trialSessions.map((s) => {
+                      const spotsLeft = Math.max(0, s.capacity - s.bookedCount);
+                      const isBooked = bookedSessionIds.includes(s.id);
+                      const timeLabel = new Date(s.startsAt).toLocaleString('vi-VN', {
+                        timeZone: 'Asia/Ho_Chi_Minh',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        day: '2-digit',
+                        month: '2-digit',
+                      });
+                      return (
+                        <div
+                          key={s.id}
+                          className="flex flex-wrap items-center justify-between gap-4 py-3.5"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase text-[#FF5500]">
+                                {s.category}
+                              </span>
+                              <span className="text-xs font-extrabold uppercase text-[#0A0A0A]">
+                                {s.name}
+                              </span>
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
+                              <span className="inline-flex items-center gap-1 font-mono font-semibold text-zinc-700">
+                                <Clock className="h-3 w-3 text-[#FF5500]" /> {timeLabel}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <Calendar className="h-3 w-3" /> {s.room} • HLV {s.trainerName}
+                              </span>
+                              <span className="inline-flex items-center gap-1 font-bold text-[#16A34A]">
+                                <Users className="h-3 w-3" /> Còn {spotsLeft}/{s.capacity} chỗ
+                              </span>
+                            </div>
+                          </div>
+
+                          {isBooked ? (
+                            <Link
+                              href="/member/classes"
+                              className="shrink-0 border border-[#16A34A] bg-[#16A34A]/10 px-3.5 py-2 text-[10px] font-extrabold uppercase tracking-wider text-[#16A34A]"
+                            >
+                              ĐÃ ĐẶT CHỖ ✓
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={bookingSessionId === s.id}
+                              onClick={() => void handleBookTrialClass(s)}
+                              className="shrink-0 border border-[#0A0A0A] bg-white px-3.5 py-2 text-[10px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white disabled:opacity-50"
+                            >
+                              {bookingSessionId === s.id
+                                ? 'ĐANG GIỮ CHỖ...'
+                                : spotsLeft > 0
+                                  ? 'ĐẶT HỌC THỬ'
+                                  : 'VÀO HÀNG CHỜ'}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-4 border-t border-[#E4E4E7] pt-3 text-[11px] text-zinc-500">
+                Mẹo: Nhận <strong>Vé Tập Thử 0₫</strong> bên trái rồi bấm <strong>ĐẶT HỌC THỬ</strong> — Lễ tân &amp; HLV sẽ thấy tên bạn ngay trên danh sách điểm danh Studio.
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Light Alabaster Pricing Grid — Pixel-Locked Slots */}
       <section className="mx-auto max-w-7xl px-6 py-12">
@@ -433,7 +724,7 @@ export default function MembershipsPage() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
           <p className="text-base font-extrabold uppercase tracking-tight sm:text-lg">
             ƯU ĐÃI HỘI VIÊN —{' '}
-            <span className="text-[#FF5500]">GIẢM ĐẾN 300.000₫ / 20%</span> KHI ÁP MÃ TẠI CHECKOUT
+            <span className="text-[#FF5500]">TẬP THỬ 0₫ &amp; GIẢM ĐẾN 50% / 1.200.000₫</span> KHI ÁP MÃ TẠI CHECKOUT
           </p>
           <Link
             href="/checkout"
