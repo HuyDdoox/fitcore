@@ -12,11 +12,11 @@ import { apiClient } from '@/lib/api';
 const SPACE_SECTIONS: StorySection[] = [
   {
     num: '01',
-    tag: 'KIẾN TRÚC TỐI GIẢN 0PX',
+    tag: 'KHÔNG GIAN ĐẲNG CẤP',
     titleWhite: 'KHÔNG GIAN STUDIO',
     titleOrange: 'ĐẲNG CẤP QUẬN 1',
     description:
-      'Thiết kế theo triết lý Swiss Architectural với tường bê tông trần, hệ đèn LED tuyến tính ánh cam ấm và hệ thống lọc khí chuẩn quốc tế. Mọi góc nhìn đều truyền cảm hứng tập luyện tập trung tuyệt đối.',
+      'Không gian kiến trúc tối giản hiện đại với tường bê tông trần, hệ đèn LED tuyến tính ánh cam ấm và hệ thống lọc khí chuẩn quốc tế. Mọi góc nhìn đều truyền cảm hứng tập luyện tập trung tuyệt đối.',
     highlights: [
       'Cổng Check-in QR không chạm chỉ 0.5 giây',
       'Hệ thống tủ đồ thông minh & phòng xông hơi cao cấp',
@@ -61,7 +61,7 @@ const SPACE_SECTIONS: StorySection[] = [
     titleWhite: 'STUDIO LỚP NHÓM',
     titleOrange: 'BỨT PHÁ MỖI NGÀY',
     description:
-      'Hệ thống phòng Studio cách âm chuyên biệt cho Yoga Flow, HIIT Blast và Boxing Core. Đặt lịch trực tuyến 1 chạm, tự động quản lý danh sách chờ FIFO công bằng và minh bạch.',
+      'Hệ thống phòng Studio cách âm chuyên biệt cho Yoga Flow, HIIT Blast và Boxing Core. Đặt lịch trực tuyến 1 chạm, tự động quản lý danh sách chờ công bằng và minh bạch.',
     highlights: [
       'Hơn 40 khung giờ lớp nhóm mỗi tuần từ sáng sớm đến tối muộn',
       'Âm thanh & ánh sáng sân khấu tạo động lực tối đa',

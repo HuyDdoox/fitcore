@@ -2,15 +2,24 @@
 
 import { useEffect, useState } from 'react';
 import { Package, Pencil, Plus, Trash2 } from 'lucide-react';
-import type { ApiResponse } from '@gympilot/shared';
+import { Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
 
-type PlanTypeValue = 'MONTHLY' | 'QUARTERLY' | 'SESSION_PACK' | 'DROP_IN';
+type PlanTypeValue =
+  | 'DROP_IN'
+  | 'WEEKLY'
+  | 'MONTHLY'
+  | 'QUARTERLY'
+  | 'YEARLY'
+  | 'SESSION_PACK'
+  | 'PT_PACK';
 
 interface PlanItem {
   id: string;
+  branchId?: string | null;
   name: string;
   type: PlanTypeValue;
   price: number;
@@ -21,6 +30,7 @@ interface PlanItem {
 }
 
 const EMPTY_PLAN = {
+  branchId: '',
   name: '',
   type: 'MONTHLY' as PlanTypeValue,
   price: 990000,
@@ -31,15 +41,22 @@ const EMPTY_PLAN = {
 };
 
 export default function AdminPlansPage() {
+  const { user } = useAuthStore();
+  const isSuperAdmin = user?.role === Role.SUPER_ADMIN;
   const [plans, setPlans] = useState<PlanItem[]>([]);
+  const [branches, setBranches] = useState<BranchDto[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_PLAN);
 
   const loadPlans = async () => {
     try {
-      const res = await apiClient.get<ApiResponse<PlanItem[]>>('/plans');
-      if (res.data.success) setPlans(res.data.data);
+      const [planRes, brRes] = await Promise.all([
+        apiClient.get<ApiResponse<PlanItem[]>>('/plans'),
+        apiClient.get<ApiResponse<BranchDto[]>>('/branches'),
+      ]);
+      if (planRes.data.success) setPlans(planRes.data.data);
+      if (brRes.data.success) setBranches(brRes.data.data);
     } catch {
       toast.error('Lỗi tải dữ liệu', 'Không thể tải danh sách gói tập lúc này.');
     }
@@ -49,15 +66,25 @@ export default function AdminPlansPage() {
     void loadPlans();
   }, []);
 
+  const allowedBranches = isSuperAdmin
+    ? branches
+    : branches.filter((b) => user?.branchIds.includes(b.id));
+
+  const branchNameMap = new Map(branches.map((b) => [b.id, b.name]));
+
   const openCreate = () => {
     setEditingId(null);
-    setForm(EMPTY_PLAN);
+    setForm({
+      ...EMPTY_PLAN,
+      branchId: isSuperAdmin ? '' : (allowedBranches[0]?.id ?? user?.branchIds[0] ?? ''),
+    });
     setShowForm(true);
   };
 
   const openEdit = (p: PlanItem) => {
     setEditingId(p.id);
     setForm({
+      branchId: p.branchId ?? '',
       name: p.name,
       type: p.type,
       price: p.price,
@@ -72,6 +99,7 @@ export default function AdminPlansPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const payload = {
+      branchId: form.branchId ? form.branchId : null,
       name: form.name.trim(),
       type: form.type,
       price: Number(form.price),
@@ -161,10 +189,13 @@ export default function AdminPlansPage() {
                   onChange={(e) => setForm({ ...form, type: e.target.value as PlanTypeValue })}
                   className="mt-1 w-full border border-[#E4E4E7] bg-white px-3 py-2"
                 >
-                  <option value="MONTHLY">MONTHLY (Theo tháng)</option>
-                  <option value="QUARTERLY">QUARTERLY (Theo quý)</option>
+                  <option value="DROP_IN">DROP_IN (Theo ngày / Vé lẻ)</option>
+                  <option value="WEEKLY">WEEKLY (Theo tuần — 7 ngày)</option>
+                  <option value="MONTHLY">MONTHLY (Theo tháng — 30 ngày)</option>
+                  <option value="QUARTERLY">QUARTERLY (Theo quý — 90 ngày)</option>
+                  <option value="YEARLY">YEARLY (Theo năm — 365 ngày)</option>
                   <option value="SESSION_PACK">SESSION_PACK (Theo buổi)</option>
-                  <option value="DROP_IN">DROP_IN (Vé lẻ)</option>
+                  <option value="PT_PACK">PT_PACK (HLV kèm 1:1)</option>
                 </select>
               </div>
               <div>
@@ -209,6 +240,26 @@ export default function AdminPlansPage() {
                   className="mt-1 w-full border border-[#E4E4E7] px-3 py-2"
                 />
               </div>
+              <div className="sm:col-span-3">
+                <label className="block font-bold text-zinc-600">
+                  Phạm vi chi nhánh áp dụng (All-Access vs Riêng chi nhánh)
+                </label>
+                <select
+                  aria-label="Phạm vi chi nhánh áp dụng"
+                  value={form.branchId}
+                  onChange={(e) => setForm({ ...form, branchId: e.target.value })}
+                  className="mt-1 w-full border border-[#E4E4E7] bg-white px-3 py-2 font-semibold outline-none focus:border-[#0A0A0A]"
+                >
+                  {isSuperAdmin && (
+                    <option value="">Toàn chuỗi FitCore (All-Access liên chi nhánh)</option>
+                  )}
+                  {allowedBranches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      Riêng chi nhánh: {b.name} ({b.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="mt-4 flex items-center gap-3">
               <button
@@ -239,6 +290,7 @@ export default function AdminPlansPage() {
                 <tr>
                   <th className="px-5 py-3">TÊN GÓI</th>
                   <th className="px-5 py-3">LOẠI</th>
+                  <th className="px-5 py-3">PHẠM VI</th>
                   <th className="px-5 py-3">GIÁ BÁN</th>
                   <th className="px-5 py-3">THỜI HẠN / BUỔI</th>
                   <th className="px-5 py-3">TRẠNG THÁI</th>
@@ -253,6 +305,17 @@ export default function AdminPlansPage() {
                       <p className="text-zinc-500">{p.description ?? '—'}</p>
                     </td>
                     <td className="px-5 py-3.5 font-mono text-[11px] font-bold">{p.type}</td>
+                    <td className="px-5 py-3.5">
+                      {!p.branchId ? (
+                        <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase text-[#FF5500]">
+                          ALL-ACCESS
+                        </span>
+                      ) : (
+                        <span className="border border-[#E4E4E7] bg-[#F5F5F7] px-2 py-0.5 text-[10px] font-bold text-zinc-700">
+                          {branchNameMap.get(p.branchId) ?? p.branchId}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-5 py-3.5 font-extrabold text-[#FF5500]">
                       {formatVnd(p.price)}
                     </td>

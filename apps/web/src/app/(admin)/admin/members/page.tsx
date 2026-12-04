@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Eye, Gift, Pencil, Plus, Search, Trash2, Upload, Users, X } from 'lucide-react';
 import { Role, type ApiResponse } from '@gympilot/shared';
 import { MemberCsvImportModal } from '@/components/admin/MemberCsvImportModal';
+import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
@@ -30,6 +31,12 @@ interface MembersResponsePayload {
   members?: MemberItem[];
   items?: MemberItem[];
   total?: number;
+  pagination?: {
+    page: number;
+    limit: number;
+    totalItems: number;
+    totalPages: number;
+  };
 }
 
 interface MemberSummaryData {
@@ -72,9 +79,13 @@ interface VoucherOption {
 
 export default function AdminMembersPage() {
   const { user } = useAuthStore();
+  const { selectedBranchId } = useAdminBranchStore();
   const canDelete = user?.role === Role.SUPER_ADMIN || user?.role === Role.BRANCH_MANAGER;
 
   const [members, setMembers] = useState<MemberItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [vouchers, setVouchers] = useState<VoucherOption[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -106,23 +117,44 @@ export default function AdminMembersPage() {
   const [subReason, setSubReason] = useState('');
   const [subBusyId, setSubBusyId] = useState<string | null>(null);
 
+  const requestSeqRef = useRef(0);
+
   const loadMembers = useCallback(async () => {
+    const reqId = ++requestSeqRef.current;
     try {
       const params = new URLSearchParams();
+      params.set('page', String(page));
+      params.set('limit', '15');
+      if (selectedBranchId && selectedBranchId !== 'ALL') {
+        params.set('branchId', selectedBranchId);
+      }
       if (search.trim()) params.set('search', search.trim());
       if (statusFilter !== 'ALL') params.set('status', statusFilter);
       const res = await apiClient.get<ApiResponse<MembersResponsePayload | MemberItem[]>>(
         `/members${params.toString() ? `?${params.toString()}` : ''}`
       );
+      if (reqId !== requestSeqRef.current) return;
       if (res.data.success) {
         const raw = res.data.data;
         const list = Array.isArray(raw) ? raw : raw.members ?? raw.items ?? [];
         setMembers(list);
+        if (!Array.isArray(raw) && raw.pagination) {
+          setTotalItems(raw.pagination.totalItems);
+          setTotalPages(Math.max(1, raw.pagination.totalPages));
+        } else {
+          setTotalItems(list.length);
+          setTotalPages(1);
+        }
       }
     } catch {
+      if (reqId !== requestSeqRef.current) return;
       toast.error('Yêu cầu đăng nhập', 'Vui lòng đăng nhập tài khoản Quản trị / Lễ tân tại /login.');
     }
-  }, [search, statusFilter]);
+  }, [page, selectedBranchId, search, statusFilter]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [selectedBranchId, search, statusFilter]);
 
   useEffect(() => {
     void loadMembers();
@@ -391,7 +423,7 @@ export default function AdminMembersPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] px-6 py-4">
             <div className="flex items-center gap-2 text-sm font-extrabold uppercase">
               <Users className="h-4 w-4 text-[#FF5500]" />
-              <span>DANH SÁCH HỘI VIÊN ({members.length})</span>
+              <span>DANH SÁCH HỘI VIÊN ({totalItems || members.length})</span>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <div className="flex items-center border border-[#E4E4E7] bg-[#F5F5F7] px-3 py-2">
@@ -494,6 +526,30 @@ export default function AdminMembersPage() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E4E4E7] bg-[#F5F5F7] px-6 py-3 text-xs">
+            <span className="font-mono font-bold text-zinc-600">
+              Trang {page} / {totalPages} • Tổng {totalItems || members.length} hội viên
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="border border-[#0A0A0A] bg-white px-3.5 py-1.5 text-[11px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                ← TRANG TRƯỚC
+              </button>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="border border-[#0A0A0A] bg-white px-3.5 py-1.5 text-[11px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                TRANG SAU →
+              </button>
+            </div>
           </div>
         </div>
       </main>
@@ -665,6 +721,11 @@ export default function AdminMembersPage() {
                   <p className="mb-2 font-extrabold uppercase text-zinc-500">
                     GÓI HỘI VIÊN ({summary.memberships.length})
                   </p>
+                  {!canDelete && summary.memberships.some((ms) => ms.status === 'ACTIVE' || ms.status === 'FROZEN') && (
+                    <p className="mb-2 border border-[#E4E4E7] bg-[#F5F5F7] px-3 py-2 text-[11px] text-zinc-600">
+                      Chế độ chỉ xem: Chỉ Quản lý chi nhánh / Super Admin mới có quyền đóng băng hoặc hủy gói hội viên.
+                    </p>
+                  )}
                   {canDelete && summary.memberships.some((ms) => ms.status === 'ACTIVE' || ms.status === 'FROZEN') && (
                     <div className="mb-2">
                       <input

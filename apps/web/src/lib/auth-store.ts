@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import type { ApiResponse, AuthResponseDto, UserDto } from '@gympilot/shared';
-import { apiClient, clearSession, setSession } from '@/lib/api';
+import { apiClient, clearSession, getStoredRefreshToken, setSession } from '@/lib/api';
 
 interface AuthState {
   user: UserDto | null;
   initialized: boolean;
-  setAuth: (accessToken: string, user: UserDto) => void;
+  setAuth: (accessToken: string, user: UserDto, refreshToken?: string) => void;
   bootstrap: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -16,18 +16,26 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   initialized: false,
 
-  setAuth: (accessToken, user) => {
-    setSession(accessToken, user);
+  setAuth: (accessToken, user, refreshToken) => {
+    setSession(accessToken, user, refreshToken);
     set({ user, initialized: true });
   },
 
   bootstrap: async () => {
     if (bootstrapPromise) return bootstrapPromise;
+    const storedRefreshToken = getStoredRefreshToken();
     bootstrapPromise = apiClient
-      .post<ApiResponse<AuthResponseDto>>('/auth/refresh-token')
+      .post<ApiResponse<AuthResponseDto>>(
+        '/auth/refresh-token',
+        storedRefreshToken ? { refreshToken: storedRefreshToken } : {}
+      )
       .then((res) => {
         if (res.data.success) {
-          setSession(res.data.data.tokens.accessToken, res.data.data.user);
+          setSession(
+            res.data.data.tokens.accessToken,
+            res.data.data.user,
+            res.data.data.tokens.refreshToken
+          );
           set({ user: res.data.data.user, initialized: true });
         } else {
           clearSession();

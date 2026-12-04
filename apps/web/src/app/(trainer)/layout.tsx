@@ -1,20 +1,34 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
+  Bell,
   CalendarCheck2,
   CalendarClock,
+  CheckCheck,
   Home,
   LogOut,
   UserCheck,
+  X,
 } from 'lucide-react';
-import { Role } from '@gympilot/shared';
+import { Role, type ApiResponse } from '@gympilot/shared';
 import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
+import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+
+interface TrainerNotification {
+  id: string;
+  type: string;
+  title: string;
+  content: string;
+  isRead: boolean;
+  sentAt?: string;
+  createdAt?: string;
+}
 
 const ALLOWED_ROLES: Role[] = [Role.TRAINER, Role.BRANCH_MANAGER, Role.SUPER_ADMIN];
 
@@ -34,6 +48,17 @@ export default function TrainerLayout({
   const pathname = usePathname();
   const router = useRouter();
   const { user, initialized, logout } = useAuthStore();
+  const [notifications, setNotifications] = useState<TrainerNotification[]>([]);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      const res = await apiClient.get<ApiResponse<TrainerNotification[]>>('/notifications');
+      if (res.data.success) setNotifications(res.data.data);
+    } catch {
+      // ignore transient network errors
+    }
+  }, []);
 
   useEffect(() => {
     if (!initialized) return;
@@ -45,8 +70,31 @@ export default function TrainerLayout({
     if (!ALLOWED_ROLES.includes(user.role)) {
       toast.error('Không có quyền truy cập', 'Khu vực này chỉ dành cho Huấn luyện viên.');
       router.replace('/403');
+      return;
     }
-  }, [initialized, user, router]);
+    void loadNotifications();
+  }, [initialized, user, router, loadNotifications]);
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  const markRead = async (id: string) => {
+    try {
+      await apiClient.patch(`/notifications/${id}/read`);
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    } catch {
+      // ignore
+    }
+  };
+
+  const markAllRead = async () => {
+    try {
+      await apiClient.patch('/notifications/read-all');
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      toast.success('Đã đánh dấu đọc tất cả thông báo');
+    } catch {
+      toast.error('Không thể cập nhật thông báo');
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -70,13 +118,31 @@ export default function TrainerLayout({
           <FitCoreLogo href="/" badge="COACH" />
         </div>
 
-        <div className="border-b border-[#262626] px-4 py-4">
+        <div className="border-b border-[#262626] px-4 py-4 space-y-2.5">
           <div className="border border-[#262626] bg-[#161616] px-3 py-2.5 text-[11px]">
             <p className="truncate font-bold text-white">{user.fullName}</p>
             <p className="mt-0.5 font-mono font-bold uppercase tracking-wider text-[#FF5500]">
               {user.role}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setNotifOpen(true);
+              void loadNotifications();
+            }}
+            className="flex w-full items-center justify-between border border-[#262626] bg-[#161616] px-3 py-2 text-[11px] font-extrabold uppercase text-zinc-200 transition hover:border-[#FF5500] hover:text-white"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Bell className="h-3.5 w-3.5 text-[#FF5500]" />
+              THÔNG BÁO CA DẠY
+            </span>
+            {unreadCount > 0 && (
+              <span className="bg-[#FF5500] px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
+                {unreadCount}
+              </span>
+            )}
+          </button>
         </div>
 
         <nav className="flex-1 py-3">
@@ -112,7 +178,112 @@ export default function TrainerLayout({
       </aside>
 
       {/* Main Alabaster Canvas */}
-      <div className="flex min-w-0 flex-1 flex-col pb-16 lg:pb-0">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col pb-16 lg:pb-0">
+        {/* Mobile Topbar with Notifications & Logout (< 1024px) */}
+        <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#262626] bg-[#0A0A0A] px-4 py-3 text-white lg:hidden">
+          <FitCoreLogo href="/" badge="COACH" />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Thông báo"
+              onClick={() => {
+                setNotifOpen(true);
+                void loadNotifications();
+              }}
+              className="relative inline-flex items-center justify-center border border-[#262626] bg-[#161616] p-2 text-zinc-200 hover:border-[#FF5500]"
+            >
+              <Bell className="h-4 w-4 text-[#FF5500]" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 bg-[#FF5500] px-1 font-mono text-[9px] font-black text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="inline-flex items-center gap-1.5 border border-[#262626] bg-[#161616] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-zinc-200 hover:border-[#FF5500] hover:text-white"
+            >
+              <LogOut className="h-3.5 w-3.5 text-[#FF5500]" />
+              <span>ĐĂNG XUẤT</span>
+            </button>
+          </div>
+        </div>
+
+        {children}
+      </div>
+
+      {/* Slide-over Trainer Notification Drawer */}
+      {notifOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/70">
+          <div className="flex h-full w-full max-w-md flex-col border-l border-[#0A0A0A] bg-white">
+            <div className="flex items-center justify-between bg-[#0A0A0A] px-5 py-4 text-white">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
+                  COACH ALERTS / THÔNG BÁO PT &amp; LỚP HỌC
+                </p>
+                <h2 className="text-sm font-extrabold uppercase">
+                  HỘP THƯ THÔNG BÁO ({unreadCount} CHƯA ĐỌC)
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Đóng thông báo"
+                onClick={() => setNotifOpen(false)}
+                className="text-zinc-400 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {unreadCount > 0 && (
+              <div className="flex justify-end border-b border-[#E4E4E7] bg-[#F5F5F7] px-5 py-2.5">
+                <button
+                  type="button"
+                  onClick={() => void markAllRead()}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase text-[#FF5500] hover:underline"
+                >
+                  <CheckCheck className="h-3.5 w-3.5" /> ĐỌC TẤT CẢ
+                </button>
+              </div>
+            )}
+
+            <div className="flex-1 divide-y divide-[#E4E4E7] overflow-y-auto">
+              {notifications.length === 0 ? (
+                <p className="p-8 text-center text-xs text-zinc-500">
+                  Chưa có thông báo nào. Khi học viên đặt hoặc hủy lịch PT 1:1, thông báo sẽ hiện ngay tại đây.
+                </p>
+              ) : (
+                notifications.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => {
+                      if (!n.isRead) void markRead(n.id);
+                    }}
+                    className={`block w-full px-5 py-4 text-left text-xs transition hover:bg-[#F5F5F7] ${
+                      n.isRead ? 'bg-white' : 'border-l-[3px] border-l-[#FF5500] bg-orange-50/40'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-extrabold uppercase text-[#0A0A0A]">{n.title}</p>
+                      {!n.isRead && (
+                        <span className="shrink-0 bg-[#FF5500] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                          MỚI
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-zinc-600">{n.content}</p>
+                    <p className="mt-1.5 font-mono text-[10px] text-zinc-400">
+                      {new Date(n.sentAt ?? n.createdAt ?? Date.now()).toLocaleString('vi-VN')}
+                    </p>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Mobile Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#262626] bg-[#0A0A0A] text-white lg:hidden">

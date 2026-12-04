@@ -3,10 +3,21 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Check, Star, X } from 'lucide-react';
+import { ArrowRight, Banknote, Check, Star, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
+import { formatVnd } from '@/lib/utils';
+
+interface TrainerCommissionResponse {
+  totals: {
+    totalCompletedSessions: number;
+    totalConfirmedSessions: number;
+    totalGrossRevenue: number;
+    totalCommissionAmount: number;
+    commissionRate: number;
+  };
+}
 
 interface TrainerOverviewData {
   trainer: {
@@ -54,6 +65,17 @@ export default function TrainerOverviewPage() {
     queryFn: async () => {
       const res = await apiClient.get<ApiResponse<TrainerOverviewData>>('/trainer/overview');
       return res.data.success ? res.data.data : null;
+    },
+    retry: false,
+  });
+
+  const { data: commissionData } = useQuery({
+    queryKey: ['trainer-own-commission'],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiResponse<TrainerCommissionResponse>>(
+        '/reports/trainer-commissions'
+      );
+      return res.data.success ? res.data.data.totals : null;
     },
     retry: false,
   });
@@ -167,6 +189,36 @@ export default function TrainerOverviewPage() {
                 </Link>
               </div>
             </div>
+
+            {/* Trainer PT 1:1 Commission Summary Strip */}
+            <section className="grid gap-4 border border-[#0A0A0A] bg-[#0A0A0A] p-5 text-white sm:grid-cols-3">
+              <div className="border-l-[3px] border-[#FF5500] pl-4">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  <Banknote className="h-3.5 w-3.5 text-[#FF5500]" />
+                  BUỔI PT 1:1 ĐÃ HOÀN THÀNH
+                </p>
+                <p className="mt-1.5 text-2xl font-extrabold tabular-nums">
+                  {commissionData?.totalCompletedSessions ?? 0}{' '}
+                  <span className="text-xs font-semibold text-zinc-400">buổi</span>
+                </p>
+              </div>
+              <div className="border-l-[3px] border-[#262626] pl-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  DOANH THU DẠY PT 1:1
+                </p>
+                <p className="mt-1.5 text-2xl font-extrabold tabular-nums">
+                  {formatVnd(commissionData?.totalGrossRevenue ?? 0)}
+                </p>
+              </div>
+              <div className="border-l-[3px] border-[#16A34A] pl-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  HOA HỒNG THỰC NHẬN (35%)
+                </p>
+                <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-[#FF5500]">
+                  {formatVnd(commissionData?.totalCommissionAmount ?? 0)}
+                </p>
+              </div>
+            </section>
 
             <div className="grid gap-6 lg:grid-cols-12">
               {/* Quick-Approve Pending PT Requests */}

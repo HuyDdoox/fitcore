@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Layers, Plus, Trash2, X } from 'lucide-react';
+import { CalendarDays, Layers, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
@@ -15,6 +15,7 @@ interface GymClassCatalogItem {
   categoryName: string;
   name: string;
   description: string | null;
+  imageUrl?: string | null;
   capacity: number;
   durationMin: number;
   isActive: boolean;
@@ -54,6 +55,13 @@ function defaultEndLocal(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
 }
 
+function toLocalInputValue(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return defaultStartLocal();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export default function AdminClassesPage() {
   const { user } = useAuthStore();
   const { selectedBranchId } = useAdminBranchStore();
@@ -72,6 +80,7 @@ export default function AdminClassesPage() {
   const [catCapacity, setCatCapacity] = useState(16);
   const [catDuration, setCatDuration] = useState(60);
   const [catDesc, setCatDesc] = useState('');
+  const [catImageUrl, setCatImageUrl] = useState('/images/classes/hiit-blast.jpg');
 
   const [showSessionModal, setShowSessionModal] = useState(false);
   const [sessBranchId, setSessBranchId] = useState('branch_q1');
@@ -81,7 +90,16 @@ export default function AdminClassesPage() {
   const [sessStart, setSessStart] = useState(defaultStartLocal);
   const [sessEnd, setSessEnd] = useState(defaultEndLocal);
   const [sessCapacity, setSessCapacity] = useState(15);
+  const [sessWeeks, setSessWeeks] = useState(1);
   const [submitting, setSubmitting] = useState(false);
+
+  // Edit existing session modal state
+  const [editingSession, setEditingSession] = useState<ClassSessionItem | null>(null);
+  const [editTrainerId, setEditTrainerId] = useState('');
+  const [editRoom, setEditRoom] = useState('');
+  const [editStart, setEditStart] = useState('');
+  const [editEnd, setEditEnd] = useState('');
+  const [editCapacity, setEditCapacity] = useState(15);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -149,6 +167,7 @@ export default function AdminClassesPage() {
     setCatCapacity(16);
     setCatDuration(60);
     setCatDesc('');
+    setCatImageUrl('/images/classes/hiit-blast.jpg');
     setShowCatalogModal(true);
   };
 
@@ -167,7 +186,17 @@ export default function AdminClassesPage() {
     setSessRoom('Studio 01');
     setSessStart(defaultStartLocal());
     setSessEnd(defaultEndLocal());
+    setSessWeeks(1);
     setShowSessionModal(true);
+  };
+
+  const openEditSessionModal = (s: ClassSessionItem) => {
+    setEditingSession(s);
+    setEditTrainerId(s.trainerId || '');
+    setEditRoom(s.room);
+    setEditStart(toLocalInputValue(s.startsAt));
+    setEditEnd(toLocalInputValue(s.endsAt));
+    setEditCapacity(s.capacity);
   };
 
   const handleCreateCatalog = async (e: React.FormEvent) => {
@@ -181,6 +210,7 @@ export default function AdminClassesPage() {
         capacity: Number(catCapacity),
         durationMin: Number(catDuration),
         description: catDesc.trim() || null,
+        imageUrl: catImageUrl.trim() || null,
       });
       if (res.data.success) {
         toast.success('Đã tạo môn học mới', res.data.data.name);
@@ -205,25 +235,80 @@ export default function AdminClassesPage() {
     }
     setSubmitting(true);
     try {
-      const res = await apiClient.post<ApiResponse<ClassSessionItem>>('/classes/sessions', {
-        branchId: sessBranchId,
-        classId: sessClassId,
-        trainerId: sessTrainerId || null,
-        room: sessRoom.trim(),
-        startsAt: new Date(sessStart).toISOString(),
-        endsAt: new Date(sessEnd).toISOString(),
-        capacity: Number(sessCapacity),
-      });
-      if (res.data.success) {
-        toast.success('Đã xếp lịch ca dạy mới', `${res.data.data.name} • ${res.data.data.room}`);
-        setShowSessionModal(false);
-        await loadData();
+      const weeks = Math.max(1, Math.min(8, Number(sessWeeks) || 1));
+      if (weeks > 1) {
+        const res = await apiClient.post<ApiResponse<{ createdCount: number }>>(
+          '/classes/sessions/batch-weekly',
+          {
+            branchId: sessBranchId,
+            classId: sessClassId,
+            trainerId: sessTrainerId || null,
+            room: sessRoom.trim(),
+            startsAt: new Date(sessStart).toISOString(),
+            endsAt: new Date(sessEnd).toISOString(),
+            capacity: Number(sessCapacity),
+            weeks,
+          }
+        );
+        if (res.data.success) {
+          toast.success(
+            `Đã xếp lịch định kỳ ${res.data.data.createdCount} tuần liên tiếp!`,
+            `Phòng ${sessRoom.trim()} đã kiểm tra sạch trùng phòng và trùng HLV.`
+          );
+          setShowSessionModal(false);
+          await loadData();
+        }
+      } else {
+        const res = await apiClient.post<ApiResponse<ClassSessionItem>>('/classes/sessions', {
+          branchId: sessBranchId,
+          classId: sessClassId,
+          trainerId: sessTrainerId || null,
+          room: sessRoom.trim(),
+          startsAt: new Date(sessStart).toISOString(),
+          endsAt: new Date(sessEnd).toISOString(),
+          capacity: Number(sessCapacity),
+        });
+        if (res.data.success) {
+          toast.success('Đã xếp lịch ca dạy mới', `${res.data.data.name} • ${res.data.data.room}`);
+          setShowSessionModal(false);
+          await loadData();
+        }
       }
     } catch (err) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
         'Không thể tạo ca dạy mới.';
       toast.error('Thao tác thất bại', msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUpdateSession = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSession) return;
+    setSubmitting(true);
+    try {
+      const res = await apiClient.patch<ApiResponse<ClassSessionItem>>(
+        `/classes/sessions/${editingSession.id}`,
+        {
+          trainerId: editTrainerId || undefined,
+          room: editRoom.trim(),
+          startsAt: new Date(editStart).toISOString(),
+          endsAt: new Date(editEnd).toISOString(),
+          capacity: Number(editCapacity),
+        }
+      );
+      if (res.data.success) {
+        toast.success('Đã cập nhật ca dạy', `${editingSession.name} • ${editRoom.trim()}`);
+        setEditingSession(null);
+        await loadData();
+      }
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể cập nhật ca dạy (kiểm tra trùng phòng hoặc trùng lịch HLV).';
+      toast.error('Cập nhật thất bại', msg);
     } finally {
       setSubmitting(false);
     }
@@ -293,19 +378,33 @@ export default function AdminClassesPage() {
           {catalog.length === 0 ? (
             <p className="text-xs text-zinc-500">Chưa có môn học nào.</p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {catalog.map((c) => (
-                <div key={c.id} className="border border-[#E4E4E7] bg-[#F5F5F7] p-3 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
-                      {c.categoryName}
-                    </span>
-                    <span className="font-mono text-[10px] font-bold text-zinc-500">
-                      {c.durationMin}P • {c.capacity} CHỖ
-                    </span>
+                <div key={c.id} className="overflow-hidden border border-[#E4E4E7] bg-[#F5F5F7] text-xs">
+                  {c.imageUrl && (
+                    <div className="relative h-28 w-full bg-[#0A0A0A]">
+                      <img
+                        src={c.imageUrl}
+                        alt={c.name}
+                        className="h-full w-full object-cover opacity-90"
+                      />
+                    </div>
+                  )}
+                  <div className="p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                        {c.categoryName}
+                      </span>
+                      <span className="font-mono text-[10px] font-bold text-zinc-500">
+                        {c.durationMin}P • {c.capacity} CHỖ
+                      </span>
+                    </div>
+                    <p className="mt-2 font-extrabold uppercase">{c.name}</p>
+                    {c.description && (
+                      <p className="mt-1 line-clamp-2 text-[11px] text-zinc-600">{c.description}</p>
+                    )}
+                    <p className="mt-1 text-[10px] font-semibold text-zinc-500">{c.branchName}</p>
                   </div>
-                  <p className="mt-2 font-extrabold uppercase">{c.name}</p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">{c.branchName}</p>
                 </div>
               ))}
             </div>
@@ -359,13 +458,22 @@ export default function AdminClassesPage() {
                         {s.bookedCount} / {s.capacity}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => void handleCancelSession(s)}
-                          className="inline-flex items-center gap-1 border border-[#DC2626] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
-                        >
-                          <Trash2 className="h-3 w-3" /> HỦY BUỔI HỌC
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditSessionModal(s)}
+                            className="inline-flex items-center gap-1 border border-[#0A0A0A] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                          >
+                            <Pencil className="h-3 w-3" /> SỬA CA DẠY
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleCancelSession(s)}
+                            className="inline-flex items-center gap-1 border border-[#DC2626] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
+                          >
+                            <Trash2 className="h-3 w-3" /> HỦY BUỔI HỌC
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -454,6 +562,17 @@ export default function AdminClassesPage() {
                     className="w-full border border-[#E4E4E7] px-3 py-2 text-sm outline-none"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="mb-1 block font-bold uppercase text-zinc-600">
+                  Ảnh minh họa lớp học (URL / thư viện)
+                </label>
+                <input
+                  value={catImageUrl}
+                  onChange={(e) => setCatImageUrl(e.target.value)}
+                  placeholder="/images/classes/yoga-flow.jpg"
+                  className="w-full border border-[#E4E4E7] px-3 py-2 font-mono text-xs outline-none"
+                />
               </div>
               <div>
                 <label className="mb-1 block font-bold uppercase text-zinc-600">Mô tả</label>
@@ -605,6 +724,25 @@ export default function AdminClassesPage() {
                 </div>
               </div>
 
+              <div className="border border-[#E4E4E7] bg-[#F5F5F7] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="font-bold uppercase text-zinc-700">
+                    Lặp lịch hàng tuần (1 – 8 tuần)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={8}
+                    value={sessWeeks}
+                    onChange={(e) => setSessWeeks(Number(e.target.value))}
+                    className="w-20 border border-[#0A0A0A] bg-white px-2.5 py-1 font-mono text-sm font-bold text-center outline-none"
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  Nhập lớn hơn 1 để tự động tạo ca dạy lặp lại cùng khung giờ mỗi tuần (tự kiểm tra trùng phòng &amp; trùng HLV).
+                </p>
+              </div>
+
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -618,7 +756,118 @@ export default function AdminClassesPage() {
                   disabled={submitting}
                   className="bg-[#FF5500] px-5 py-2 font-extrabold uppercase text-white hover:bg-[#E04B00]"
                 >
-                  {submitting ? 'ĐANG LƯU...' : 'XÁC NHẬN XẾP LỊCH'}
+                  {submitting
+                    ? 'ĐANG LƯU...'
+                    : sessWeeks > 1
+                      ? `TẠO CHUỖI ${sessWeeks} TUẦN`
+                      : 'XÁC NHẬN XẾP LỊCH'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 3: Edit Class Session */}
+      {editingSession && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-lg border border-[#0A0A0A] bg-white">
+            <div className="flex items-center justify-between bg-[#0A0A0A] px-5 py-4 text-white">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
+                  ĐIỀU CHỈNH LỊCH CA DẠY
+                </p>
+                <h3 className="text-sm font-extrabold uppercase">{editingSession.name}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingSession(null)}
+                aria-label="Đóng"
+                className="text-zinc-400 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={(e) => void handleUpdateSession(e)} className="space-y-4 p-5 text-xs">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <label className="mb-1 block font-bold uppercase text-zinc-600">
+                    Đổi Huấn luyện viên
+                  </label>
+                  <select
+                    aria-label="Đổi HLV ca dạy"
+                    value={editTrainerId}
+                    onChange={(e) => setEditTrainerId(e.target.value)}
+                    className="w-full border border-[#E4E4E7] bg-white px-3 py-2 text-sm outline-none"
+                  >
+                    {trainers.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold uppercase text-zinc-600">Sĩ số *</label>
+                  <input
+                    type="number"
+                    min={Math.max(1, editingSession.bookedCount)}
+                    max={100}
+                    required
+                    value={editCapacity}
+                    onChange={(e) => setEditCapacity(Number(e.target.value))}
+                    className="w-full border border-[#E4E4E7] px-3 py-2 text-sm outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-bold uppercase text-zinc-600">Phòng tập *</label>
+                <input
+                  required
+                  value={editRoom}
+                  onChange={(e) => setEditRoom(e.target.value)}
+                  className="w-full border border-[#E4E4E7] px-3 py-2 text-sm outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-bold uppercase text-zinc-600">Bắt đầu *</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={editStart}
+                    onChange={(e) => setEditStart(e.target.value)}
+                    className="w-full border border-[#E4E4E7] px-3 py-2 text-sm outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold uppercase text-zinc-600">Kết thúc *</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={editEnd}
+                    onChange={(e) => setEditEnd(e.target.value)}
+                    className="w-full border border-[#E4E4E7] px-3 py-2 text-sm outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingSession(null)}
+                  className="border border-[#E4E4E7] px-4 py-2 font-bold uppercase text-zinc-600"
+                >
+                  HỦY
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="bg-[#0A0A0A] px-5 py-2 font-extrabold uppercase text-white hover:bg-[#FF5500]"
+                >
+                  {submitting ? 'ĐANG LƯU...' : 'LƯU THAY ĐỔI'}
                 </button>
               </div>
             </form>

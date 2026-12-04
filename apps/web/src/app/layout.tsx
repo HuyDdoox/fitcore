@@ -12,9 +12,9 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: 'FITCORE — Nền tảng Gym & Fitness Đa chi nhánh (Swiss Architectural)',
+  title: 'FITCORE — Hệ Thống Phòng Tập & Huấn Luyện Cá Nhân Chuẩn Quốc Tế',
   description:
-    'Hệ thống quản lý phòng tập chuẩn Swiss Architectural 0px: Public Website, Member Portal với Ví Voucher & QR Check-in, và Admin Dashboard 6 vai trò.',
+    'Hệ thống phòng tập thể hình, lớp nhóm Studio và huấn luyện viên cá nhân PT 1:1 chuẩn quốc tế tại TP.HCM.',
 };
 
 export default function RootLayout({

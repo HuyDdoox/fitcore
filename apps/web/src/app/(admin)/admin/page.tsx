@@ -10,8 +10,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, Search, User } from 'lucide-react';
+import { Building2, Download, FileText, Search, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { InvoiceDetailModal } from '@/components/invoices/InvoiceDetailModal';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { formatVnd } from '@/lib/utils';
@@ -26,6 +27,16 @@ interface OverviewData {
     vouchersRedeemed: number;
   };
   planDistribution: Array<{ name: string; percent: number }>;
+  branchComparison?: Array<{
+    branchId: string;
+    code: string;
+    name: string;
+    status: string;
+    revenue: number;
+    activeSubscriptions: number;
+    checkIns: number;
+    classOccupancyPct: number;
+  }>;
   recentPayments?: Array<{
     id: string;
     invoiceCode: string;
@@ -43,6 +54,7 @@ export default function AdminOverviewPage() {
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [search, setSearch] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null);
 
   useEffect(() => {
     const query =
@@ -119,7 +131,7 @@ export default function AdminOverviewPage() {
 
           <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              TỔNG DOANH THU (PAID)
+              TỔNG DOANH THU ĐÃ THU
             </p>
             <p className="mt-2 text-3xl font-extrabold tabular-nums">
               {kpis ? formatVnd(kpis.totalRevenue) : '—'}
@@ -149,7 +161,7 @@ export default function AdminOverviewPage() {
         <div className="grid gap-6 lg:grid-cols-12">
           <div className="border border-[#E4E4E7] bg-white p-6 lg:col-span-8">
             <h2 className="text-base font-extrabold uppercase tracking-tight">
-              PHÂN BỔ GÓI HỘI VIÊN (%) — DỮ LIỆU THẬT
+              TỶ TRỌNG GÓI HỘI VIÊN (%)
             </h2>
             <div className="mt-4 h-60 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -188,6 +200,66 @@ export default function AdminOverviewPage() {
           </div>
         </div>
 
+        {/* Multi-Branch Performance & Class Occupancy Leaderboard */}
+        {(overview?.branchComparison ?? []).length > 0 && (
+          <section className="border border-[#0A0A0A] bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] px-6 py-4">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-[#FF5500]" />
+                <h2 className="text-base font-extrabold uppercase tracking-tight">
+                  BẢNG SO SÁNH HIỆU SUẤT LIÊN CHI NHÁNH &amp; TỶ LỆ LẤP ĐẦY LỚP
+                </h2>
+              </div>
+              <span className="font-mono text-[11px] font-bold uppercase text-zinc-500">
+                {overview!.branchComparison!.length} CHI NHÁNH
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
+                  <tr>
+                    <th className="px-6 py-3">CHI NHÁNH</th>
+                    <th className="px-6 py-3 text-right">DOANH THU PAID</th>
+                    <th className="px-6 py-3 text-right">GÓI ACTIVE</th>
+                    <th className="px-6 py-3 text-right">LƯỢT CHECK-IN</th>
+                    <th className="px-6 py-3">LẤP ĐẦY LỚP NHÓM</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
+                  {overview!.branchComparison!.map((b) => (
+                    <tr key={b.branchId} className="hover:bg-[#F5F5F7]/60">
+                      <td className="px-6 py-3.5">
+                        <p className="font-extrabold uppercase">{b.name}</p>
+                        <p className="font-mono text-[10px] text-zinc-500">
+                          {b.code} • {b.status}
+                        </p>
+                      </td>
+                      <td className="px-6 py-3.5 text-right font-extrabold text-[#FF5500]">
+                        {formatVnd(b.revenue)}
+                      </td>
+                      <td className="px-6 py-3.5 text-right font-mono font-bold">
+                        {b.activeSubscriptions}
+                      </td>
+                      <td className="px-6 py-3.5 text-right font-mono font-bold">{b.checkIns}</td>
+                      <td className="px-6 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-2.5 w-28 bg-[#F5F5F7]">
+                            <div
+                              className="h-full bg-[#0A0A0A]"
+                              style={{ width: `${Math.min(100, b.classOccupancyPct)}%` }}
+                            />
+                          </div>
+                          <span className="font-mono font-bold">{b.classOccupancyPct}%</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
         {/* Recent Transactions Table */}
         <div id="members" className="border border-[#E4E4E7] bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] px-6 py-4">
@@ -214,30 +286,54 @@ export default function AdminOverviewPage() {
                   <th className="px-6 py-3">GÓI TẬP</th>
                   <th className="px-6 py-3">SỐ TIỀN</th>
                   <th className="px-6 py-3">TRẠNG THÁI</th>
+                  <th className="px-6 py-3 text-right">CHI TIẾT</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
                 {payments.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-6 py-6 text-center text-zinc-500">
+                    <td colSpan={6} className="px-6 py-6 text-center text-zinc-500">
                       Chưa có giao dịch nào.
                     </td>
                   </tr>
                 ) : (
                   payments.map((row) => (
                     <tr key={row.id} className="hover:bg-[#F5F5F7]/60">
-                      <td className="px-6 py-3.5 font-mono font-bold">{row.invoiceCode}</td>
+                      <td className="px-6 py-3.5 font-mono font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setDetailInvoiceId(row.id)}
+                          className="underline-offset-2 hover:text-[#FF5500] hover:underline"
+                        >
+                          {row.invoiceCode}
+                        </button>
+                      </td>
                       <td className="px-6 py-3.5 font-bold">{row.memberName}</td>
                       <td className="px-6 py-3.5 font-semibold">{row.planName}</td>
                       <td className="px-6 py-3.5 font-bold">{formatVnd(row.finalAmount)}</td>
                       <td className="px-6 py-3.5">
                         <span
                           className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
-                            row.status === 'PAID' ? 'bg-[#16A34A]' : 'bg-[#FF5500]'
+                            row.status === 'PAID'
+                              ? 'bg-[#16A34A]'
+                              : row.status === 'PENDING'
+                                ? 'bg-[#FF5500]'
+                                : row.status === 'REFUNDED'
+                                  ? 'bg-[#0A0A0A]'
+                                  : 'bg-zinc-500'
                           }`}
                         >
                           {row.status}
                         </span>
+                      </td>
+                      <td className="px-6 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setDetailInvoiceId(row.id)}
+                          className="inline-flex items-center gap-1 border border-[#0A0A0A] px-2.5 py-1 text-[10px] font-extrabold uppercase hover:bg-[#0A0A0A] hover:text-white"
+                        >
+                          <FileText className="h-3 w-3" /> XEM
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -247,6 +343,11 @@ export default function AdminOverviewPage() {
           </div>
         </div>
       </main>
+
+      <InvoiceDetailModal
+        paymentId={detailInvoiceId}
+        onClose={() => setDetailInvoiceId(null)}
+      />
     </div>
   );
 }

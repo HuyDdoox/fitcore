@@ -55,7 +55,7 @@ export function PublicFooter() {
             <ArrowLeft className="h-3.5 w-3.5 text-[#FF5500]" /> TRANG CHỦ
           </Link>
           <span className="hidden font-mono text-[11px] font-bold uppercase tracking-widest text-zinc-500 sm:inline">
-            FITCORE STUDIO • NAVIGATION
+            FITCORE SIGNATURE
           </span>
         </div>
       </div>
@@ -96,7 +96,7 @@ export function PublicFooter() {
             </li>
             <li>
               <Link href="/community" className="transition hover:text-white">
-                Cộng đồng &amp; Đánh giá thật
+                Cộng đồng &amp; Cẩm nang
               </Link>
             </li>
             <li>
@@ -147,7 +147,7 @@ export function PublicFooter() {
       <div className="border-t border-[#262626] px-6 py-4">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
           <span>© 2026 FITCORE STUDIO VIETNAM</span>
-          <span>0PX SWISS ARCHITECTURAL PLATFORM</span>
+          <span>FITNESS &amp; PERFORMANCE CLUB</span>
         </div>
       </div>
     </footer>

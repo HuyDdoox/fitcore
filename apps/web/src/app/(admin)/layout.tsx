@@ -10,6 +10,7 @@ import {
   CreditCard,
   FileSpreadsheet,
   Home,
+  KeyRound,
   LogOut,
   Menu,
   MessageSquareQuote,
@@ -48,7 +49,7 @@ const ADMIN_NAV: Array<{
   { href: '/admin/staff', label: 'HLV & Nhân sự', icon: UserCog, roles: [Role.SUPER_ADMIN, Role.BRANCH_MANAGER] },
   { href: '/admin/vouchers', label: 'Quản lý Voucher', icon: Ticket, roles: [Role.SUPER_ADMIN, Role.BRANCH_MANAGER, Role.ACCOUNTANT] },
   { href: '/admin/banners', label: 'Banner Trang chủ', icon: BarChart3, roles: [Role.SUPER_ADMIN, Role.BRANCH_MANAGER] },
-  { href: '/admin/reviews', label: 'Duyệt Đánh giá', icon: MessageSquareQuote, roles: [Role.SUPER_ADMIN, Role.BRANCH_MANAGER] },
+  { href: '/admin/reviews', label: 'Cộng đồng & Bài viết', icon: MessageSquareQuote, roles: [Role.SUPER_ADMIN, Role.BRANCH_MANAGER] },
   { href: '/admin/payments', label: 'Thanh toán & QR', icon: CreditCard, roles: [Role.SUPER_ADMIN, Role.BRANCH_MANAGER, Role.RECEPTIONIST, Role.ACCOUNTANT] },
   { href: '/admin/branches', label: 'Chi nhánh', icon: Building2, roles: [Role.SUPER_ADMIN, Role.BRANCH_MANAGER] },
   { href: '/admin/integrations', label: 'Cổng SePay & Email/ZNS', icon: Plug, roles: [Role.SUPER_ADMIN] },
@@ -64,6 +65,11 @@ export default function AdminLayout({
   const { user, initialized, logout } = useAuthStore();
   const { selectedBranchId, setSelectedBranchId } = useAdminBranchStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingPw, setSavingPw] = useState(false);
 
   const { data: branches = FALLBACK_BRANCHES } = useQuery({
     queryKey: ['branches'],
@@ -107,6 +113,34 @@ export default function AdminLayout({
     await logout();
     toast.info('Đã đăng xuất', 'Phiên làm việc quản trị đã kết thúc.');
     router.push('/login');
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      toast.error('Mật khẩu chưa đạt yêu cầu', 'Mật khẩu mới phải có ít nhất 8 ký tự.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error('Xác nhận chưa khớp', 'Mật khẩu xác nhận không khớp với mật khẩu mới.');
+      return;
+    }
+    setSavingPw(true);
+    try {
+      await apiClient.post('/auth/change-password', { currentPassword, newPassword });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPwModalOpen(false);
+      toast.success('Đổi mật khẩu thành công!', 'Mật khẩu mới đã được áp dụng cho tài khoản.');
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Đổi mật khẩu thất bại. Kiểm tra lại mật khẩu hiện tại.';
+      toast.error('Không thể đổi mật khẩu', msg);
+    } finally {
+      setSavingPw(false);
+    }
   };
 
   if (!initialized || !user || user.role === Role.MEMBER || user.role === Role.TRAINER) {
@@ -174,7 +208,15 @@ export default function AdminLayout({
           })}
         </nav>
 
-        <div className="border-t border-[#262626] p-4">
+        <div className="space-y-1 border-t border-[#262626] p-4">
+          <button
+            type="button"
+            onClick={() => setPwModalOpen(true)}
+            className="flex w-full items-center gap-2.5 px-2 py-2 text-xs font-bold uppercase tracking-wider text-zinc-400 transition hover:text-[#FF5500]"
+          >
+            <KeyRound className="h-4 w-4" />
+            <span>ĐỔI MẬT KHẨU</span>
+          </button>
           <button
             type="button"
             onClick={() => void handleLogout()}
@@ -245,7 +287,18 @@ export default function AdminLayout({
               })}
             </nav>
 
-            <div className="border-t border-[#262626] p-4">
+            <div className="space-y-1 border-t border-[#262626] p-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setPwModalOpen(true);
+                }}
+                className="flex w-full items-center gap-2.5 px-2 py-2 text-xs font-bold uppercase tracking-wider text-zinc-400 transition hover:text-[#FF5500]"
+              >
+                <KeyRound className="h-4 w-4" />
+                <span>ĐỔI MẬT KHẨU</span>
+              </button>
               <button
                 type="button"
                 onClick={() => void handleLogout()}
@@ -282,6 +335,88 @@ export default function AdminLayout({
 
         {children}
       </div>
+
+      {/* Self-service Change Password Modal for Admin/Staff */}
+      {pwModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md border border-[#0A0A0A] bg-white">
+            <div className="flex items-center justify-between bg-[#0A0A0A] px-5 py-4 text-white">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
+                  BẢO MẬT TÀI KHOẢN ({user.role})
+                </p>
+                <h3 className="text-sm font-extrabold uppercase">ĐỔI MẬT KHẨU ĐĂNG NHẬP</h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Đóng"
+                onClick={() => setPwModalOpen(false)}
+                className="text-zinc-400 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={(e) => void handleChangePassword(e)} className="space-y-4 p-5 text-xs">
+              <div>
+                <label className="mb-1 block font-bold uppercase text-zinc-600">
+                  Mật khẩu hiện tại *
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full border border-[#E4E4E7] px-3 py-2.5 text-sm outline-none focus:border-[#0A0A0A]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-bold uppercase text-zinc-600">
+                  Mật khẩu mới (tối thiểu 8 ký tự) *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full border border-[#E4E4E7] px-3 py-2.5 text-sm outline-none focus:border-[#0A0A0A]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-bold uppercase text-zinc-600">
+                  Xác nhận mật khẩu mới *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full border border-[#E4E4E7] px-3 py-2.5 text-sm outline-none focus:border-[#0A0A0A]"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPwModalOpen(false)}
+                  className="border border-[#E4E4E7] px-4 py-2 font-bold uppercase text-zinc-600"
+                >
+                  HỦY
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPw}
+                  className="bg-[#FF5500] px-5 py-2 font-extrabold uppercase text-white hover:bg-[#E04B00] disabled:opacity-50"
+                >
+                  {savingPw ? 'ĐANG LƯU...' : 'CẬP NHẬT MẬT KHẨU'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
