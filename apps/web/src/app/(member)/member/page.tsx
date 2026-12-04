@@ -187,7 +187,8 @@ export default function MemberOverviewPage() {
               VÍ VOUCHER KHẢ DỤNG
             </p>
             <p className="mt-2 text-3xl font-extrabold tabular-nums">
-              {String(me?.availableVouchers ?? 0).padStart(2, '0')} Voucher
+              {me?.availableVouchers ?? 0}{' '}
+              <span className="text-sm font-semibold text-zinc-400">Voucher</span>
             </p>
             <div className="mt-3 flex items-center justify-between text-xs">
               <span className="text-zinc-500">Áp dụng khi thanh toán</span>
