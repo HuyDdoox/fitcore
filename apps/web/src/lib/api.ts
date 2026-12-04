@@ -2,7 +2,7 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import type { ApiResponse, AuthResponseDto, UserDto } from '@gympilot/shared';
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000/api';
+  process.env.NEXT_PUBLIC_API_URL ?? 'https://fitcore-api-oylw.onrender.com/api';
 const REFRESH_TOKEN_STORAGE_KEY = 'fitcore_rt';
 
 let inMemoryAccessToken: string | null = null;
