@@ -2,10 +2,13 @@ import { expect, test } from '@playwright/test';
 import { loginViaUi } from './helpers';
 
 function randomFutureDateIso(): { dateVal: string; timeVal: string } {
-  // Pick a unique future date 10..60 days ahead + random hour so reruns never collide
+  // Pick a unique future date 10..60 days ahead in Vietnam UTC+7 (never Sunday off-day)
   const daysAhead = 10 + Math.floor(Math.random() * 50);
-  const target = new Date(Date.now() + daysAhead * 86_400_000);
-  const dateVal = target.toISOString().slice(0, 10);
+  const vnTarget = new Date(Date.now() + daysAhead * 86_400_000 + 7 * 3_600_000);
+  if (vnTarget.getUTCDay() === 0) {
+    vnTarget.setUTCDate(vnTarget.getUTCDate() + 1);
+  }
+  const dateVal = vnTarget.toISOString().slice(0, 10);
   const hour = 9 + Math.floor(Math.random() * 10);
   const timeVal = `${String(hour).padStart(2, '0')}:00`;
   return { dateVal, timeVal };

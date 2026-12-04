@@ -97,8 +97,11 @@ const DAY_LABELS: Record<number, string> = {
 };
 
 function defaultTomorrowDate(): string {
-  const d = new Date(Date.now() + 24 * 3_600_000);
-  return d.toISOString().slice(0, 10);
+  const vnTomorrow = new Date(Date.now() + 24 * 3_600_000 + 7 * 3_600_000);
+  if (vnTomorrow.getUTCDay() === 0) {
+    vnTomorrow.setUTCDate(vnTomorrow.getUTCDate() + 1);
+  }
+  return vnTomorrow.toISOString().slice(0, 10);
 }
 
 export default function PublicTrainerDetailPage() {
@@ -172,7 +175,7 @@ export default function PublicTrainerDetailPage() {
   const handleBookPt = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!trainer) return;
-    const iso = new Date(`${dateVal}T${timeVal}:00`).toISOString();
+    const iso = new Date(`${dateVal}T${timeVal}:00+07:00`).toISOString();
     setSubmitting(true);
     setBookedSuccess(null);
     try {
