@@ -42,6 +42,20 @@ const CreatePtBookingSchema = z.object({
   note: z.string().trim().max(300, 'Ghi chú tối đa 300 ký tự.').optional(),
 });
 
+const VN_OFFSET_MS = 7 * 3_600_000;
+
+export function getVietnamHourAndDay(date: Date): { hour: number; day: number } {
+  const vnTime = new Date(date.getTime() + VN_OFFSET_MS);
+  return {
+    hour: vnTime.getUTCHours(),
+    day: vnTime.getUTCDay(),
+  };
+}
+
+function formatVietnamDateTime(date: Date): string {
+  return date.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+}
+
 interface BodyMetricRecord {
   id: string;
   memberId: string;
@@ -1008,9 +1022,8 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
       return;
     }
 
-    // Check Trainer working hours & off-days
-    const schedHour = scheduledDate.getHours();
-    const schedDay = scheduledDate.getDay();
+    // Check Trainer working hours & off-days in Vietnam timezone (UTC+7)
+    const { hour: schedHour, day: schedDay } = getVietnamHourAndDay(scheduledDate);
     if (
       trainer.offDays.includes(schedDay) ||
       schedHour < trainer.workStartHour ||
@@ -1078,7 +1091,7 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
       userId: trainer.userId,
       type: NotificationType.BOOKING_CONFIRMATION,
       title: `Yêu cầu đặt lịch PT 1:1 mới từ ${req.user!.fullName}`,
-      content: `Học viên ${req.user!.fullName} vừa đặt lịch PT lúc ${scheduledDate.toLocaleString('vi-VN')} (${parsed.data.durationMin} phút).`,
+      content: `Học viên ${req.user!.fullName} vừa đặt lịch PT lúc ${formatVietnamDateTime(scheduledDate)} (${parsed.data.durationMin} phút).`,
       dedupeKey: `pt_req_trainer_${created.id}`,
     });
 
@@ -1146,12 +1159,11 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
     }
   }
 
-  // Offline Trainer schedule override check
+  // Offline Trainer schedule override check in Vietnam timezone (UTC+7)
   const offlineSched =
     offlineTrainerScheduleStore.get(trainer.userId) ?? offlineTrainerScheduleStore.get(trainer.id);
   if (offlineSched) {
-    const schedHour = scheduledDate.getHours();
-    const schedDay = scheduledDate.getDay();
+    const { hour: schedHour, day: schedDay } = getVietnamHourAndDay(scheduledDate);
     if (
       offlineSched.offDays.includes(schedDay) ||
       schedHour < offlineSched.workStartHour ||
@@ -1218,7 +1230,7 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
     userId: trainer.userId,
     type: NotificationType.BOOKING_CONFIRMATION,
     title: `Yêu cầu đặt lịch PT 1:1 mới từ ${req.user!.fullName}`,
-    content: `Học viên ${req.user!.fullName} vừa đặt lịch PT lúc ${scheduledDate.toLocaleString('vi-VN')} (${parsed.data.durationMin} phút).`,
+    content: `Học viên ${req.user!.fullName} vừa đặt lịch PT lúc ${formatVietnamDateTime(scheduledDate)} (${parsed.data.durationMin} phút).`,
     dedupeKey: `pt_req_trainer_${rec.id}`,
   });
   res.status(201).json({ success: true, data: rec });
@@ -1276,7 +1288,7 @@ portalRoutes.patch('/pt-bookings/:id/cancel', authMiddleware, async (req: Reques
       userId: existing.trainer.userId,
       type: NotificationType.BOOKING_CONFIRMATION,
       title: `Học viên đã hủy lịch PT 1:1`,
-      content: `${req.user!.fullName} vừa hủy lịch PT lúc ${existing.scheduledAt.toLocaleString('vi-VN')}.`,
+      content: `${req.user!.fullName} vừa hủy lịch PT lúc ${formatVietnamDateTime(existing.scheduledAt)}.`,
       dedupeKey: `pt_cancel_trainer_${updated.id}`,
     });
 
@@ -1318,7 +1330,7 @@ portalRoutes.patch('/pt-bookings/:id/cancel', authMiddleware, async (req: Reques
       userId: offlineTrainer.userId,
       type: NotificationType.BOOKING_CONFIRMATION,
       title: `Học viên đã hủy lịch PT 1:1`,
-      content: `${req.user!.fullName} vừa hủy lịch PT lúc ${new Date(rec.scheduledAt).toLocaleString('vi-VN')}.`,
+      content: `${req.user!.fullName} vừa hủy lịch PT lúc ${formatVietnamDateTime(new Date(rec.scheduledAt))}.`,
       dedupeKey: `pt_cancel_trainer_${rec.id}`,
     });
   }

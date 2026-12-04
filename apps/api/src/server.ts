@@ -1,3 +1,5 @@
+process.env.TZ = process.env.TZ || 'Asia/Ho_Chi_Minh';
+
 import { app } from './app.js';
 import { env } from './config/env.js';
 import { API_PREFIX } from './config/constants.js';

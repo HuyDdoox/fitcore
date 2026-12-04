@@ -150,15 +150,16 @@ describe('Six-Role Operational Closure (Accountant, Receptionist, Trainer, Manag
     expect(prof.body.data.trainer.workEndHour).toBe(18);
     expect(prof.body.data.trainer.offDays).toEqual([0]);
 
-    // Helper: pick next weekday (Tuesday) so it's never Sunday
-    const baseDay = new Date(Date.now() + 7 * 86_400_000);
-    while (baseDay.getDay() !== 2) {
-      baseDay.setDate(baseDay.getDate() + 1);
+    // Helper: pick next weekday (Tuesday in Vietnam UTC+7) so it's never Sunday
+    const baseVn = new Date(Date.now() + 7 * 86_400_000 + 7 * 3_600_000);
+    while (baseVn.getUTCDay() !== 2) {
+      baseVn.setUTCDate(baseVn.getUTCDate() + 1);
     }
+    const baseDateStr = baseVn.toISOString().slice(0, 10);
+    const vnSlot = (hhmm: string) => new Date(`${baseDateStr}T${hhmm}:00+07:00`);
 
-    // 2. Member tries to book at 21:00 -> 422 OUTSIDE_TRAINER_HOURS
-    const lateSlot = new Date(baseDay);
-    lateSlot.setHours(21, 0, 0, 0);
+    // 2. Member tries to book at 21:00 VN -> 422 OUTSIDE_TRAINER_HOURS
+    const lateSlot = vnSlot('21:00');
     const lateRes = await request(app)
       .post('/api/portal/pt-bookings')
       .set('Authorization', `Bearer ${memberToken}`)
@@ -170,11 +171,9 @@ describe('Six-Role Operational Closure (Accountant, Receptionist, Trainer, Manag
     expect(lateRes.status).toBe(422);
     expect(lateRes.body.code).toBe('OUTSIDE_TRAINER_HOURS');
 
-    // 3. Manager schedules a group class for usr_trn_q1 at 10:00 - 11:00 on baseDay
-    const clsStart = new Date(baseDay);
-    clsStart.setHours(10, 0, 0, 0);
-    const clsEnd = new Date(baseDay);
-    clsEnd.setHours(11, 0, 0, 0);
+    // 3. Manager schedules a group class for usr_trn_q1 at 10:00 - 11:00 VN on baseDay
+    const clsStart = vnSlot('10:00');
+    const clsEnd = vnSlot('11:00');
 
     const sessRes = await request(app)
       .post('/api/classes/sessions')
@@ -190,9 +189,8 @@ describe('Six-Role Operational Closure (Accountant, Receptionist, Trainer, Manag
       });
     expect(sessRes.status).toBe(201);
 
-    // Member tries to book PT at 10:30 overlapping trainer's class -> 409 PT_CLASS_CONFLICT
-    const overlapSlot = new Date(baseDay);
-    overlapSlot.setHours(10, 30, 0, 0);
+    // Member tries to book PT at 10:30 VN overlapping trainer's class -> 409 PT_CLASS_CONFLICT
+    const overlapSlot = vnSlot('10:30');
     const conflictRes = await request(app)
       .post('/api/portal/pt-bookings')
       .set('Authorization', `Bearer ${memberToken}`)
@@ -204,9 +202,8 @@ describe('Six-Role Operational Closure (Accountant, Receptionist, Trainer, Manag
     expect(conflictRes.status).toBe(409);
     expect(conflictRes.body.code).toBe('PT_CLASS_CONFLICT');
 
-    // 4. Valid PT booking at 14:00 succeeds & creates Trainer notification
-    const validSlot = new Date(baseDay);
-    validSlot.setHours(14, 0, 0, 0);
+    // 4. Valid PT booking at 14:00 VN succeeds & creates Trainer notification
+    const validSlot = vnSlot('14:00');
     const validPt = await request(app)
       .post('/api/portal/pt-bookings')
       .set('Authorization', `Bearer ${memberToken}`)

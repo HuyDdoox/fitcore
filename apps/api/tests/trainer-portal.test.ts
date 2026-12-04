@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
+import { getVietnamHourAndDay } from '../src/modules/member-portal/portal.routes.js';
+import { offlineTrainerScheduleStore } from '../src/modules/trainer/trainer.store.js';
 
 describe('Role Trainer Portal API (Overview, Assigned Roster, PT 1:1 Lifecycle, Clients InBody, Profile)', () => {
   async function loginAs(email: string) {
@@ -159,5 +161,61 @@ describe('Role Trainer Portal API (Overview, Assigned Roster, PT 1:1 Lifecycle, 
       .set('Authorization', `Bearer ${trainerToken}`);
     expect(prof.status).toBe(200);
     expect(prof.body.data.trainer.specialty).toBe('Strength & Hypertrophy • CSCS');
+  });
+
+  it('Evaluates PT 1:1 working hours (06:00-21:00) and offDays in Vietnam UTC+7 even when server runs in UTC', async () => {
+    // 10/12/2026 09:00 VN (+07:00) == 2026-12-10T02:00:00.000Z (Thursday)
+    expect(getVietnamHourAndDay(new Date('2026-12-10T02:00:00.000Z'))).toEqual({ hour: 9, day: 4 });
+    // 07/12/2026 06:00 VN (+07:00) == 2026-12-06T23:00:00.000Z (Monday VN, Sunday UTC)
+    expect(getVietnamHourAndDay(new Date('2026-12-06T23:00:00.000Z'))).toEqual({ hour: 6, day: 1 });
+    // 10/12/2026 05:00 VN (+07:00) == 2026-12-09T22:00:00.000Z (outside 06:00-21:00)
+    expect(getVietnamHourAndDay(new Date('2026-12-09T22:00:00.000Z'))).toEqual({ hour: 5, day: 4 });
+
+    const memberToken = await loginAs('member@gym.vn');
+    offlineTrainerScheduleStore.set('usr_trn_q1', {
+      workStartHour: 6,
+      workEndHour: 21,
+      offDays: [0],
+    });
+
+    try {
+      // 09:00 Vietnam time on Thursday 10/12/2026 -> MUST succeed (201) even under TZ=UTC
+      const okRes = await request(app)
+        .post('/api/portal/pt-bookings')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({
+          trainerId: 't1',
+          scheduledAt: '2026-12-10T02:00:00.000Z',
+          durationMin: 60,
+          note: 'Test 09:00 giờ VN trên server UTC',
+        });
+      expect(okRes.status).toBe(201);
+
+      // 05:00 Vietnam time -> MUST be rejected (422 OUTSIDE_TRAINER_HOURS)
+      const earlyRes = await request(app)
+        .post('/api/portal/pt-bookings')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({
+          trainerId: 't1',
+          scheduledAt: '2026-12-09T22:00:00.000Z',
+          durationMin: 60,
+        });
+      expect(earlyRes.status).toBe(422);
+      expect(earlyRes.body.code).toBe('OUTSIDE_TRAINER_HOURS');
+
+      // Sunday 13/12/2026 10:00 Vietnam time -> MUST be rejected (422 offDay 0)
+      const sundayRes = await request(app)
+        .post('/api/portal/pt-bookings')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({
+          trainerId: 't1',
+          scheduledAt: '2026-12-13T03:00:00.000Z',
+          durationMin: 60,
+        });
+      expect(sundayRes.status).toBe(422);
+      expect(sundayRes.body.code).toBe('OUTSIDE_TRAINER_HOURS');
+    } finally {
+      offlineTrainerScheduleStore.delete('usr_trn_q1');
+    }
   });
 });

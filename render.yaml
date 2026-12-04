@@ -8,6 +8,8 @@ services:
     startCommand: npm --prefix apps/api run start
     healthCheckPath: /api/health
     envVars:
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION

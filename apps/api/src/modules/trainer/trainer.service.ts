@@ -481,7 +481,9 @@ export class TrainerService {
         },
       });
 
-      const formattedTime = booking.scheduledAt.toLocaleString('vi-VN');
+      const formattedTime = booking.scheduledAt.toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+      });
       const titleMap: Record<typeof input.status, string> = {
         CONFIRMED: `HLV ${booking.trainer.user.fullName} đã xác nhận lịch PT 1:1`,
         COMPLETED: `Hoàn thành buổi tập PT 1:1 cùng ${booking.trainer.user.fullName}`,
