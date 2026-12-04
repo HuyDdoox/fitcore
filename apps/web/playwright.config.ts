@@ -14,7 +14,7 @@ export default defineConfig({
     ['html', { open: 'never', outputFolder: 'playwright-report' }],
   ],
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'https://fitcore.vercel.app',
+    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'https://fitcore-huydo2.vercel.app',
     channel: 'chrome',
     headless: true,
     viewport: { width: 1366, height: 850 },
