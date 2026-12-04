@@ -1,18 +1,22 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { Bell, ClipboardList, Plus, User } from 'lucide-react';
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+
+const MemberInBodyLineChart = dynamic(
+  () => import('@/components/charts/MemberInBodyLineChart').then((m) => m.MemberInBodyLineChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center bg-[#F5F5F7] font-mono text-xs font-bold uppercase text-zinc-400">
+        ĐANG TẢI BIỂU ĐỒ...
+      </div>
+    ),
+  }
+);
 
 interface BodyMetric {
   id: string;
@@ -213,16 +217,7 @@ export default function MemberProgressPage() {
             BIỂU ĐỒ CÂN NẶNG &amp; TỶ LỆ MỠ
           </h2>
           <div className="mt-5 h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" />
-                <XAxis dataKey="date" stroke="#71717A" fontSize={12} />
-                <YAxis stroke="#71717A" fontSize={12} />
-                <Tooltip />
-                <Line type="linear" dataKey="weight" name="Cân nặng (kg)" stroke="#0A0A0A" strokeWidth={2.5} />
-                <Line type="linear" dataKey="fat" name="Tỷ lệ mỡ (%)" stroke="#FF5500" strokeWidth={2.5} />
-              </LineChart>
-            </ResponsiveContainer>
+            <MemberInBodyLineChart data={chartData} />
           </div>
         </div>
 

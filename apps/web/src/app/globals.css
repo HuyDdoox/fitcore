@@ -44,3 +44,29 @@
     @apply antialiased selection:bg-[#FF5500] selection:text-white;
   }
 }
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+.fitcore-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #ff5500 #e4e4e7;
+}
+
+.fitcore-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.fitcore-scroll::-webkit-scrollbar-track {
+  background: #e4e4e7;
+}
+
+.fitcore-scroll::-webkit-scrollbar-thumb {
+  background: #0a0a0a;
+}
+
+.fitcore-scroll::-webkit-scrollbar-thumb:hover {
+  background: #ff5500;
+}

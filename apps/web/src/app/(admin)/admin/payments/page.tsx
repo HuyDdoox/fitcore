@@ -1,14 +1,19 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, CreditCard, FileText, QrCode, RotateCcw, Search, X, XCircle } from 'lucide-react';
 import { Role, type ApiResponse } from '@gympilot/shared';
-import { InvoiceDetailModal } from '@/components/invoices/InvoiceDetailModal';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
+
+const InvoiceDetailModal = dynamic(
+  () => import('@/components/invoices/InvoiceDetailModal').then((m) => m.InvoiceDetailModal),
+  { ssr: false }
+);
 
 const PAGE_SIZE = 15;
 
@@ -658,11 +663,13 @@ export default function AdminPaymentsCheckInPage() {
           </div>
         </div>
       )}
-      <InvoiceDetailModal
-        paymentId={detailInvoiceId}
-        defaultPrintMode={detailPrintMode}
-        onClose={() => setDetailInvoiceId(null)}
-      />
+      {detailInvoiceId && (
+        <InvoiceDetailModal
+          paymentId={detailInvoiceId}
+          defaultPrintMode={detailPrintMode}
+          onClose={() => setDetailInvoiceId(null)}
+        />
+      )}
     </div>
   );
 }

@@ -348,6 +348,8 @@ export default function PublicTrainerDetailPage() {
                     <img
                       src={trainer.avatarUrl}
                       alt={trainer.name}
+                      decoding="async"
+                      fetchPriority="high"
                       className="h-full w-full object-cover object-top"
                     />
                   ) : (

@@ -13,6 +13,7 @@ import {
   type PtBookingMode,
 } from '@/lib/pt-booking-slots';
 import { toast } from '@/lib/toast';
+import { useLazySlice } from '@/lib/use-lazy-slice';
 import { formatVnd } from '@/lib/utils';
 
 interface ApiTrainer {
@@ -194,6 +195,13 @@ export default function MemberTrainersPage() {
         t.tags.some((tag) => tag.toLowerCase().includes(q))
     );
   }, [trainers, search]);
+
+  const {
+    visibleItems: renderedTrainers,
+    hasMore: hasMoreTrainers,
+    sentinelRef: memberTrainerSentinelRef,
+    loadMore: loadMoreTrainers,
+  } = useLazySlice(visible, 6, 6);
 
   const handleBookPt = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -393,18 +401,21 @@ export default function MemberTrainersPage() {
             Không tìm thấy huấn luyện viên phù hợp với bộ lọc.
           </div>
         ) : (
-          <div className="grid gap-5 md:grid-cols-3">
-            {visible.map((t) => (
-              <div key={t.id} className="flex flex-col justify-between border border-[#E4E4E7] bg-white">
-                <div>
-                  <div className="relative flex h-52 items-end justify-between overflow-hidden bg-[#0A0A0A] p-4 text-white">
-                    {t.avatarUrl && (
-                      <img
-                        src={t.avatarUrl}
-                        alt={t.name}
-                        className="absolute inset-0 h-full w-full object-cover object-top opacity-85"
-                      />
-                    )}
+          <>
+            <div className="grid gap-5 md:grid-cols-3">
+              {renderedTrainers.map((t) => (
+                <div key={t.id} className="cv-auto flex flex-col justify-between border border-[#E4E4E7] bg-white">
+                  <div>
+                    <div className="relative flex h-52 items-end justify-between overflow-hidden bg-[#0A0A0A] p-4 text-white">
+                      {t.avatarUrl && (
+                        <img
+                          src={t.avatarUrl}
+                          alt={t.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="absolute inset-0 h-full w-full object-cover object-top opacity-85"
+                        />
+                      )}
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/25 to-transparent" />
                     <span className="relative z-10 border-l-[3px] border-[#FF5500] bg-black/70 pl-2.5 pr-2 py-0.5 text-xs font-bold uppercase tracking-wider text-zinc-200">
                       {t.branchName ?? 'FITCORE COACH'}
@@ -478,7 +489,19 @@ export default function MemberTrainersPage() {
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+            {hasMoreTrainers && (
+              <div ref={memberTrainerSentinelRef} className="pt-2 text-center">
+                <button
+                  type="button"
+                  onClick={loadMoreTrainers}
+                  className="border border-[#0A0A0A] bg-white px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                >
+                  TẢI THÊM HUẤN LUYỆN VIÊN ({renderedTrainers.length}/{visible.length})
+                </button>
+              </div>
+            )}
+          </>
         )}
 
         {/* Persisted Member PT Bookings Table */}

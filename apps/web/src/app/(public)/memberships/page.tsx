@@ -9,6 +9,7 @@ import { PublicFooter } from '@/components/layout/PublicFooter';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+import { useLazySlice } from '@/lib/use-lazy-slice';
 import { formatVnd } from '@/lib/utils';
 
 type Cycle =
@@ -143,6 +144,12 @@ export default function MembershipsPage() {
   const trialPlan = plans.find((p) => p.price === 0) ?? null;
   const paidPlans = plans.filter((p) => p.price > 0);
   const visiblePlans = cycle === 'ALL' ? paidPlans : paidPlans.filter((p) => p.type === cycle);
+  const {
+    visibleItems: renderedPlans,
+    hasMore: hasMorePlans,
+    sentinelRef: planSentinelRef,
+    loadMore: loadMorePlans,
+  } = useLazySlice(visiblePlans, 8, 8);
   const publicVouchers = vouchers.filter((v) => v.audience === 'PUBLIC');
   const memberOnlyVouchers = vouchers.filter((v) => v.audience === 'MEMBER_ONLY');
 
@@ -507,8 +514,9 @@ export default function MembershipsPage() {
             Chưa có gói tập nào thuộc nhóm này.
           </div>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {visiblePlans.map((plan, idx) => {
+          <>
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {renderedPlans.map((plan, idx) => {
               const featured = plan.type === 'QUARTERLY' || plan.type === 'YEARLY';
               const isPtPack = plan.type === 'PT_PACK';
               const features = isPtPack
@@ -535,7 +543,7 @@ export default function MembershipsPage() {
               return (
                 <article
                   key={plan.id}
-                  className={`relative flex flex-col justify-between border p-7 ${
+                  className={`cv-auto relative flex flex-col justify-between border p-7 ${
                     featured
                       ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
                       : 'border-[#E4E4E7] bg-white text-[#0A0A0A]'
@@ -595,7 +603,19 @@ export default function MembershipsPage() {
                 </article>
               );
             })}
-          </div>
+            </div>
+            {hasMorePlans && (
+              <div ref={planSentinelRef} className="mt-8 text-center">
+                <button
+                  type="button"
+                  onClick={loadMorePlans}
+                  className="border border-[#0A0A0A] bg-white px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                >
+                  XEM THÊM GÓI HỘI VIÊN ({renderedPlans.length}/{visiblePlans.length})
+                </button>
+              </div>
+            )}
+          </>
         )}
       </section>
 

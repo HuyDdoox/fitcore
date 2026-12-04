@@ -1,21 +1,25 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { Award, Download, FileSpreadsheet, RotateCcw, Search, ShieldCheck } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
+
+const FinanceDailyBarChart = dynamic(
+  () => import('@/components/charts/FinanceDailyBarChart').then((m) => m.FinanceDailyBarChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center bg-[#F5F5F7] font-mono text-xs font-bold uppercase text-zinc-400">
+        ĐANG TẢI BIỂU ĐỒ...
+      </div>
+    ),
+  }
+);
 
 interface FinanceReportData {
   branchScope: string;
@@ -335,21 +339,7 @@ export default function AdminFinancePage() {
                   ĐANG TẢI BIỂU ĐỒ...
                 </div>
               ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={report?.dailySeries ?? []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" vertical={false} />
-                    <XAxis dataKey="date" stroke="#71717A" fontSize={12} />
-                    <YAxis stroke="#71717A" fontSize={11} />
-                    <Tooltip />
-                    <Bar dataKey="paid" name="Thực thu (VND)" fill="#0A0A0A" radius={[0, 0, 0, 0]} />
-                    <Bar
-                      dataKey="refunded"
-                      name="Hoàn tiền (VND)"
-                      fill="#FF5500"
-                      radius={[0, 0, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
+                <FinanceDailyBarChart data={report?.dailySeries ?? []} />
               )}
             </div>
           </section>

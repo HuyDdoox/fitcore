@@ -336,6 +336,8 @@ export default function PublicHomePage() {
             <img
               src={bannerImg}
               alt={activeBanner.tabLabel}
+              decoding="async"
+              fetchPriority="high"
               className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
             />
 

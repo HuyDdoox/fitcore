@@ -249,6 +249,8 @@ export default function MemberClassesPage() {
                         <img
                           src={cls.imageUrl}
                           alt={cls.name}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover opacity-85"
                         />
                       ) : null}

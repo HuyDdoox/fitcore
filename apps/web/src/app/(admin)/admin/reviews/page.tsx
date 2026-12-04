@@ -15,6 +15,7 @@ import {
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
+import { useLazySlice } from '@/lib/use-lazy-slice';
 
 type PostCategory = 'WORKOUT_GUIDE' | 'NUTRITION' | 'BEGINNER' | 'MOTIVATION';
 
@@ -235,6 +236,13 @@ export default function AdminCommunityPage() {
     return true;
   });
 
+  const {
+    visibleItems: renderedReviews,
+    hasMore: hasMoreReviews,
+    sentinelRef: adminReviewSentinelRef,
+    loadMore: loadMoreReviews,
+  } = useLazySlice(visibleReviews, 12, 12);
+
   return (
     <div className="flex flex-1 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-white px-6 py-4">
@@ -327,12 +335,13 @@ export default function AdminCommunityPage() {
                 Không có bài đánh giá nào trong mục này.
               </div>
             ) : (
-              <div className="space-y-4">
-                {visibleReviews.map((r) => (
-                  <div
-                    key={r.id}
-                    className="flex flex-col justify-between gap-4 border border-[#E4E4E7] bg-white p-5 sm:flex-row sm:items-start"
-                  >
+              <>
+                <div className="space-y-4">
+                  {renderedReviews.map((r) => (
+                    <div
+                      key={r.id}
+                      className="cv-auto flex flex-col justify-between gap-4 border border-[#E4E4E7] bg-white p-5 sm:flex-row sm:items-start"
+                    >
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2 text-[10px] font-extrabold uppercase">
                         <span
@@ -426,7 +435,19 @@ export default function AdminCommunityPage() {
                     </div>
                   </div>
                 ))}
-              </div>
+                </div>
+                {hasMoreReviews && (
+                  <div ref={adminReviewSentinelRef} className="pt-2 text-center">
+                    <button
+                      type="button"
+                      onClick={loadMoreReviews}
+                      className="border border-[#0A0A0A] bg-white px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                    >
+                      TẢI THÊM ĐÁNH GIÁ ({renderedReviews.length}/{visibleReviews.length})
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </>
         ) : loadingPosts ? (
@@ -449,6 +470,8 @@ export default function AdminCommunityPage() {
                     <img
                       src={p.imageUrl}
                       alt={p.title}
+                      loading="lazy"
+                      decoding="async"
                       className="hidden h-20 w-32 shrink-0 border border-[#0A0A0A] object-cover sm:block"
                     />
                   )}

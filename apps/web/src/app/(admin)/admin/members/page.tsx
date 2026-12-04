@@ -661,6 +661,8 @@ export default function AdminMembersPage() {
                     <img
                       src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&margin=4&data=${encodeURIComponent(summary.member.qrToken)}`}
                       alt="QR hội viên"
+                      loading="lazy"
+                      decoding="async"
                       className="h-32 w-32 bg-white object-contain"
                     />
                     <p className="mt-2 break-all text-center font-mono text-[10px] font-bold">

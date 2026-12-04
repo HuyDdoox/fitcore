@@ -274,6 +274,8 @@ export default function AdminBannersPage() {
                     <img
                       src={form.imageUrl}
                       alt="Xem trước Banner"
+                      loading="lazy"
+                      decoding="async"
                       className="h-12 w-24 border border-[#0A0A0A] object-cover"
                     />
                     <span className="truncate font-mono text-[10px] text-zinc-600">

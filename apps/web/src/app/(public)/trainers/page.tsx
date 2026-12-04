@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   Award,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { ApiResponse, BranchDto } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { useLazySlice } from '@/lib/use-lazy-slice';
 import { formatVnd } from '@/lib/utils';
 
 interface PublicTrainerItem {
@@ -43,30 +45,25 @@ interface PublicTrainerItem {
 const SPECIALTY_TABS = ['TẤT CẢ', 'TĂNG CƠ', 'GIẢM MỠ', 'YOGA', 'BOXING', 'PHỤC HỒI'];
 
 export default function PublicTrainersDirectoryPage() {
-  const [trainers, setTrainers] = useState<PublicTrainerItem[]>([]);
-  const [branches, setBranches] = useState<BranchDto[]>([]);
-  const [loading, setLoading] = useState(true);
   const [selectedTag, setSelectedTag] = useState('TẤT CẢ');
   const [selectedBranch, setSelectedBranch] = useState('ALL');
   const [search, setSearch] = useState('');
 
-  useEffect(() => {
-    setLoading(true);
-    void Promise.all([
-      apiClient
-        .get<ApiResponse<PublicTrainerItem[]>>('/trainers')
-        .then((res) => {
-          if (res.data.success) setTrainers(res.data.data);
-        })
-        .catch(() => {}),
-      apiClient
-        .get<ApiResponse<BranchDto[]>>('/branches')
-        .then((res) => {
-          if (res.data.success) setBranches(res.data.data);
-        })
-        .catch(() => {}),
-    ]).finally(() => setLoading(false));
-  }, []);
+  const { data: trainers = [], isLoading: loading } = useQuery({
+    queryKey: ['public-trainers'],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiResponse<PublicTrainerItem[]>>('/trainers');
+      return res.data.success ? res.data.data : [];
+    },
+  });
+
+  const { data: branches = [] } = useQuery({
+    queryKey: ['public-branches'],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiResponse<BranchDto[]>>('/branches');
+      return res.data.success ? res.data.data : [];
+    },
+  });
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -83,6 +80,13 @@ export default function PublicTrainersDirectoryPage() {
       );
     });
   }, [trainers, selectedBranch, selectedTag, search]);
+
+  const {
+    visibleItems: visibleTrainers,
+    hasMore: hasMoreTrainers,
+    sentinelRef: trainerSentinelRef,
+    loadMore: loadMoreTrainers,
+  } = useLazySlice(filtered, 6, 6);
 
   return (
     <div className="min-h-[calc(100vh-65px)] bg-[#0A0A0A] text-white">
@@ -189,25 +193,28 @@ export default function PublicTrainersDirectoryPage() {
             </button>
           </div>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((t) => (
-              <article
-                key={t.id}
-                className="group flex flex-col justify-between border border-[#262626] bg-[#161616] transition hover:border-[#FF5500]"
-              >
-                <div>
-                  {/* Portrait Header — Fixed Height + object-top for clean Vietnamese PT framing */}
-                  <Link
-                    href={`/trainers/${t.id}`}
-                    className="relative flex h-64 items-end justify-between overflow-hidden bg-[#0A0A0A] p-4"
-                  >
-                    {t.avatarUrl ? (
-                      <img
-                        src={t.avatarUrl}
-                        alt={t.name}
-                        className="absolute inset-0 h-full w-full object-cover object-top opacity-90 transition duration-500 group-hover:scale-105"
-                      />
-                    ) : (
+          <>
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {visibleTrainers.map((t) => (
+                <article
+                  key={t.id}
+                  className="cv-auto group flex flex-col justify-between border border-[#262626] bg-[#161616] transition hover:border-[#FF5500]"
+                >
+                  <div>
+                    {/* Portrait Header — Fixed Height + object-top for clean Vietnamese PT framing */}
+                    <Link
+                      href={`/trainers/${t.id}`}
+                      className="relative flex h-64 items-end justify-between overflow-hidden bg-[#0A0A0A] p-4"
+                    >
+                      {t.avatarUrl ? (
+                        <img
+                          src={t.avatarUrl}
+                          alt={t.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="absolute inset-0 h-full w-full object-cover object-top opacity-90 transition duration-500 group-hover:scale-105"
+                        />
+                      ) : (
                       <div className="absolute inset-0 flex items-center justify-center bg-[#111111] text-5xl font-black tracking-tighter text-zinc-800">
                         {t.name.slice(0, 2).toUpperCase()}
                       </div>
@@ -318,7 +325,19 @@ export default function PublicTrainersDirectoryPage() {
                 </div>
               </article>
             ))}
-          </div>
+            </div>
+            {hasMoreTrainers && (
+              <div ref={trainerSentinelRef} className="mt-8 text-center">
+                <button
+                  type="button"
+                  onClick={loadMoreTrainers}
+                  className="border border-[#FF5500] bg-[#161616] px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#FF5500]"
+                >
+                  XEM THÊM HUẤN LUYỆN VIÊN ({visibleTrainers.length}/{filtered.length})
+                </button>
+              </div>
+            )}
+          </>
         )}
       </section>
     </div>

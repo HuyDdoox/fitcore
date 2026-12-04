@@ -9,6 +9,7 @@ import {
 } from '../api';
 import { cn, formatVnd } from '../utils';
 import { buildRecurringPtSlots } from '../pt-booking-slots';
+import { computeNextSliceCount } from '../use-lazy-slice';
 
 describe('web utils', () => {
   it('merges tailwind classes cleanly', () => {
@@ -88,5 +89,11 @@ describe('web utils', () => {
     expect(monthly).toHaveLength(12);
     expect(monthly[0]?.dateStr).toBe('2026-12-07');
     expect(monthly[11]?.dateStr).toBe('2027-01-01');
+  });
+
+  it('computes progressive lazy slice bounds safely without exceeding total', () => {
+    expect(computeNextSliceCount(6, 6, 31)).toBe(12);
+    expect(computeNextSliceCount(30, 6, 31)).toBe(31);
+    expect(computeNextSliceCount(10, 5, 0)).toBe(0);
   });
 });

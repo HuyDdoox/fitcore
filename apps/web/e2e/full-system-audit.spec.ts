@@ -132,8 +132,10 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
 
     // 6. Post verified member review on /community
     await page.goto('/community');
-    await expect(page.getByRole('heading', { name: 'TRẢI NGHIỆM THẬT TỪ HỘI VIÊN' })).toBeVisible();
-    await page.getByRole('button', { name: 'VIẾT ĐÁNH GIÁ' }).click();
+    await expect(
+      page.getByRole('heading', { name: /KIẾN THỨC TẬP LUYỆN & TRẢI NGHIỆM HỘI VIÊN/i })
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'VIẾT ĐÁNH GIÁ' }).first().click();
     const reviewTitle = `Đánh giá Audit E2E ${shortId}`;
     await page
       .getByPlaceholder('VD: Không gian rất sạch, HLV hướng dẫn cực kỳ tận tâm')

@@ -1,21 +1,29 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { Building2, Download, FileText, Search, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
-import { InvoiceDetailModal } from '@/components/invoices/InvoiceDetailModal';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { formatVnd } from '@/lib/utils';
+
+const AdminPlanBarChart = dynamic(
+  () => import('@/components/charts/AdminPlanBarChart').then((m) => m.AdminPlanBarChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center bg-[#F5F5F7] font-mono text-xs font-bold uppercase text-zinc-400">
+        ĐANG TẢI BIỂU ĐỒ...
+      </div>
+    ),
+  }
+);
+
+const InvoiceDetailModal = dynamic(
+  () => import('@/components/invoices/InvoiceDetailModal').then((m) => m.InvoiceDetailModal),
+  { ssr: false }
+);
 
 interface OverviewData {
   branchScope: string;
@@ -164,15 +172,7 @@ export default function AdminOverviewPage() {
               TỶ TRỌNG GÓI HỘI VIÊN (%)
             </h2>
             <div className="mt-4 h-60 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" vertical={false} />
-                  <XAxis dataKey="name" stroke="#71717A" fontSize={12} />
-                  <YAxis stroke="#71717A" fontSize={12} />
-                  <Tooltip />
-                  <Bar dataKey="percent" name="Tỷ trọng (%)" fill="#FF5500" radius={[0, 0, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <AdminPlanBarChart data={chartData} />
             </div>
           </div>
 
@@ -344,10 +344,12 @@ export default function AdminOverviewPage() {
         </div>
       </main>
 
-      <InvoiceDetailModal
-        paymentId={detailInvoiceId}
-        onClose={() => setDetailInvoiceId(null)}
-      />
+      {detailInvoiceId && (
+        <InvoiceDetailModal
+          paymentId={detailInvoiceId}
+          onClose={() => setDetailInvoiceId(null)}
+        />
+      )}
     </div>
   );
 }
