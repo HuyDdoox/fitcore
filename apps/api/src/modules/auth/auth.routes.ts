@@ -12,3 +12,4 @@ authRoutes.post('/reset-password', (req, res) => authController.resetPassword(re
 authRoutes.post('/change-password', authMiddleware, (req, res) => authController.changePassword(req, res));
 authRoutes.post('/logout', (req, res) => authController.logout(req, res));
 authRoutes.get('/me', authMiddleware, (req, res) => authController.getMe(req, res));
+authRoutes.patch('/me/profile', authMiddleware, (req, res) => authController.updateSelfProfile(req, res));

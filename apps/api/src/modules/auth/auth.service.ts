@@ -806,6 +806,94 @@ export class AuthService {
     if (!mem) throw new Error('Không tìm thấy người dùng.');
     return toSafeUserDto(mem);
   }
+
+  async updateSelfProfile(
+    userId: string,
+    email: string,
+    input: { fullName: string; phone?: string | null; avatarUrl?: string | null },
+    ipAddress?: string
+  ) {
+    const phoneClean =
+      input.phone !== undefined
+        ? input.phone && input.phone.trim() !== ''
+          ? input.phone.trim()
+          : null
+        : undefined;
+    const avatarClean =
+      input.avatarUrl !== undefined
+        ? input.avatarUrl && input.avatarUrl.trim() !== ''
+          ? input.avatarUrl.trim()
+          : null
+        : undefined;
+
+    if (await isDatabaseReachable()) {
+      const updated = await prisma.user.update({
+        where: { id: userId },
+        data: {
+          fullName: input.fullName.trim(),
+          ...(phoneClean !== undefined ? { phone: phoneClean } : {}),
+          ...(avatarClean !== undefined ? { avatarUrl: avatarClean } : {}),
+        },
+        include: { branchRoles: { select: { branchId: true } } },
+      });
+
+      await auditService.log({
+        actorId: updated.id,
+        actorRole: updated.role as Role,
+        branchId: updated.branchRoles[0]?.branchId ?? null,
+        action: 'USER_SELF_PROFILE_UPDATED',
+        entityType: 'USER',
+        entityId: updated.id,
+        outcome: AuditOutcome.SUCCESS,
+        afterJson: { fullName: updated.fullName, phone: updated.phone },
+        ipAddress,
+      });
+
+      return toSafeUserDto({
+        id: updated.id,
+        email: updated.email,
+        passwordHash: updated.passwordHash,
+        fullName: updated.fullName,
+        phone: updated.phone,
+        avatarUrl: updated.avatarUrl,
+        role: updated.role as Role,
+        branchIds: updated.branchRoles.map((b) => b.branchId),
+        isActive: updated.isActive,
+        createdAt: updated.createdAt,
+        updatedAt: updated.updatedAt,
+      });
+    }
+
+    let mem = inMemoryUsers.get(email.toLowerCase());
+    if (!mem) {
+      for (const candidate of inMemoryUsers.values()) {
+        if (candidate.id === userId) {
+          mem = candidate;
+          break;
+        }
+      }
+    }
+    if (!mem) throw new Error('Không tìm thấy người dùng.');
+
+    mem.fullName = input.fullName.trim();
+    if (phoneClean !== undefined) mem.phone = phoneClean;
+    if (avatarClean !== undefined) mem.avatarUrl = avatarClean;
+    mem.updatedAt = new Date();
+
+    await auditService.log({
+      actorId: mem.id,
+      actorRole: mem.role,
+      branchId: mem.branchIds[0] ?? null,
+      action: 'USER_SELF_PROFILE_UPDATED',
+      entityType: 'USER',
+      entityId: mem.id,
+      outcome: AuditOutcome.SUCCESS,
+      afterJson: { fullName: mem.fullName, phone: mem.phone },
+      ipAddress,
+    });
+
+    return toSafeUserDto(mem);
+  }
 }
 
 export const authService = new AuthService();

@@ -7,6 +7,7 @@ import {
   ForgotPasswordSchema,
   ResetPasswordSchema,
   ChangePasswordSchema,
+  UpdateSelfProfileSchema,
 } from './auth.schema.js';
 import {
   clearRefreshCookie,
@@ -260,6 +261,47 @@ export class AuthController {
         success: false,
         message: error instanceof Error ? error.message : 'Không tìm thấy người dùng.',
         code: 'NOT_FOUND',
+      });
+    }
+  }
+
+  async updateSelfProfile(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: 'Yêu cầu xác thực tài khoản.',
+        code: 'UNAUTHORIZED',
+      });
+      return;
+    }
+
+    const parsed = UpdateSelfProfileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        message: parsed.error.issues[0]?.message || 'Thông tin hồ sơ không hợp lệ.',
+        code: 'VALIDATION_ERROR',
+      });
+      return;
+    }
+
+    try {
+      const user = await authService.updateSelfProfile(
+        req.user.id,
+        req.user.email,
+        parsed.data,
+        req.ip
+      );
+      res.status(200).json({
+        success: true,
+        data: user,
+        message: 'Đã cập nhật thông tin cá nhân!',
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Cập nhật hồ sơ thất bại.',
+        code: 'UPDATE_PROFILE_FAILED',
       });
     }
   }

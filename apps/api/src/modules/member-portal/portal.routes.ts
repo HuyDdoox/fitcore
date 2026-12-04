@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { Router, type Request, type Response } from 'express';
-import { AuditOutcome, MembershipStatus, NotificationType, PlanType, Role } from '@gympilot/shared';
+import {
+  AuditOutcome,
+  MembershipStatus,
+  NotificationType,
+  PlanType,
+  Role,
+  SubscriptionEventType,
+} from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
@@ -33,6 +40,25 @@ const UpdateProfileSchema = z.object({
   heightCm: z.coerce.number().min(100, 'Chiều cao tối thiểu 100cm.').max(250, 'Chiều cao tối đa 250cm.').optional().nullable(),
   notes: z.string().trim().max(300, 'Ghi chú sức khỏe tối đa 300 ký tự.').optional().nullable(),
   avatarUrl: z.string().trim().max(500, 'URL ảnh đại diện tối đa 500 ký tự.').optional().nullable(),
+  goals: z.array(z.string().trim().min(1).max(40)).max(6).optional(),
+  emergencyContactName: z.string().trim().max(100).optional().nullable(),
+  emergencyContactPhone: z
+    .string()
+    .trim()
+    .regex(/^[0-9+\-\s]{8,15}$/, 'Số điện thoại liên hệ khẩn cấp không hợp lệ.')
+    .optional()
+    .or(z.literal(''))
+    .nullable(),
+  weeklyGoalSessions: z.coerce.number().int().min(1).max(7).optional(),
+});
+
+const MemberFreezeSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(5, 'Vui lòng nhập lý do bảo lưu tối thiểu 5 ký tự.')
+    .max(200)
+    .optional(),
 });
 
 const CreatePtBookingSchema = z
@@ -146,6 +172,67 @@ export const progressStore: BodyMetricRecord[] = [
 
 export const ptBookingStore = new Map<string, PtBookingRecord>();
 
+interface MemberPreferences {
+  goals: string[];
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  weeklyGoalSessions: number;
+}
+
+const DEFAULT_PREFERENCES: MemberPreferences = {
+  goals: [],
+  emergencyContactName: null,
+  emergencyContactPhone: null,
+  weeklyGoalSessions: 4,
+};
+
+function getVietnamWeekStartDate(now = new Date()): Date {
+  const vnNow = new Date(now.getTime() + VN_OFFSET_MS);
+  const day = vnNow.getUTCDay(); // 0=Sun..6=Sat
+  const daysSinceMonday = day === 0 ? 6 : day - 1;
+  const mondayVnUtcMs = Date.UTC(
+    vnNow.getUTCFullYear(),
+    vnNow.getUTCMonth(),
+    vnNow.getUTCDate() - daysSinceMonday,
+    0,
+    0,
+    0,
+    0
+  );
+  return new Date(mondayVnUtcMs - VN_OFFSET_MS);
+}
+
+async function loadDbMemberPreferences(entityId: string): Promise<MemberPreferences> {
+  const latestLog = await prisma.auditLog.findFirst({
+    where: {
+      entityType: 'MEMBER',
+      entityId,
+      action: 'MEMBER_PROFILE_UPDATED',
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { afterJson: true },
+  });
+  const json = (latestLog?.afterJson ?? {}) as Record<string, unknown>;
+  const goals = Array.isArray(json.goals)
+    ? json.goals.filter((g): g is string => typeof g === 'string' && g.trim().length > 0).slice(0, 6)
+    : [];
+  const emergencyContactName =
+    typeof json.emergencyContactName === 'string' && json.emergencyContactName.trim() !== ''
+      ? json.emergencyContactName.trim()
+      : null;
+  const emergencyContactPhone =
+    typeof json.emergencyContactPhone === 'string' && json.emergencyContactPhone.trim() !== ''
+      ? json.emergencyContactPhone.trim()
+      : null;
+  const weeklyGoalSessions =
+    typeof json.weeklyGoalSessions === 'number' &&
+    json.weeklyGoalSessions >= 1 &&
+    json.weeklyGoalSessions <= 7
+      ? Math.round(json.weeklyGoalSessions)
+      : 4;
+  return { goals, emergencyContactName, emergencyContactPhone, weeklyGoalSessions };
+}
+
 const inMemoryProfileStore = new Map<
   string,
   {
@@ -156,6 +243,10 @@ const inMemoryProfileStore = new Map<
     heightCm?: number | null;
     notes: string | null;
     avatarUrl?: string | null;
+    goals?: string[];
+    emergencyContactName?: string | null;
+    emergencyContactPhone?: string | null;
+    weeklyGoalSessions?: number;
   }
 >();
 
@@ -621,15 +712,79 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
     );
     const activePtPrimary = activePtPacks[0] ?? null;
     const totalPtSessionsLeft = activePtPacks.reduce((sum, m) => sum + (m.sessionsLeft ?? 0), 0);
-    const reservedPtSessions = member
-      ? await prisma.ptBooking.count({
-          where: {
-            memberId: member.id,
-            status: { in: ['PENDING', 'CONFIRMED'] },
-            scheduledAt: { gt: now },
-          },
-        })
-      : 0;
+
+    const weekStart = getVietnamWeekStartDate(now);
+    const [
+      reservedPtSessions,
+      upcomingPtRows,
+      weeklyCheckInRows,
+      metricLogs,
+      memberPrefs,
+    ] = await Promise.all([
+      member
+        ? prisma.ptBooking.count({
+            where: {
+              memberId: member.id,
+              status: { in: ['PENDING', 'CONFIRMED'] },
+              scheduledAt: { gt: now },
+            },
+          })
+        : Promise.resolve(0),
+      member
+        ? prisma.ptBooking.findMany({
+            where: {
+              memberId: member.id,
+              status: { in: ['PENDING', 'CONFIRMED'] },
+              scheduledAt: { gt: now },
+            },
+            include: {
+              trainer: { include: { user: { select: { fullName: true } } } },
+              branch: { select: { name: true } },
+            },
+            orderBy: { scheduledAt: 'asc' },
+            take: 5,
+          })
+        : Promise.resolve([]),
+      member
+        ? prisma.checkIn.findMany({
+            where: {
+              memberId: member.id,
+              createdAt: { gte: weekStart },
+            },
+            select: { createdAt: true },
+          })
+        : Promise.resolve([]),
+      prisma.auditLog.findMany({
+        where: {
+          entityId: req.user!.id,
+          entityType: 'BODY_METRIC',
+          action: 'BODY_METRIC_LOGGED',
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 2,
+      }),
+      loadDbMemberPreferences(member?.id ?? req.user!.id),
+    ]);
+
+    const checkedInDaysSet = new Set<number>();
+    for (const c of weeklyCheckInRows) {
+      checkedInDaysSet.add(getVietnamHourAndDay(c.createdAt).day);
+    }
+
+    const parseMetric = (l: (typeof metricLogs)[number] | undefined) => {
+      if (!l) return null;
+      const payload = (l.afterJson ?? {}) as Record<string, unknown>;
+      return {
+        date: typeof payload.date === 'string' ? payload.date : l.createdAt.toLocaleDateString('vi-VN'),
+        weightKg: typeof payload.weightKg === 'number' ? payload.weightKg : 0,
+        bodyFatPct: typeof payload.bodyFatPct === 'number' ? payload.bodyFatPct : 0,
+        muscleMassKg: typeof payload.muscleMassKg === 'number' ? payload.muscleMassKg : 0,
+        bmi: typeof payload.bmi === 'number' ? payload.bmi : 0,
+      };
+    };
+    const latestMetric = parseMetric(metricLogs[0]);
+    const prevMetric = parseMetric(metricLogs[1]);
+
     const totalPtPackSessions = activePtPacks.reduce(
       (sum, m) => sum + (m.plan.totalSessions ?? 0),
       0
@@ -658,6 +813,7 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
               startDate: activeGymMembership.startDate,
               endDate: activeGymMembership.endDate,
               daysLeft,
+              totalDurationDays: activeGymMembership.plan.durationDays,
               sessionsLeft: activeGymMembership.sessionsLeft,
             }
           : null,
@@ -678,6 +834,35 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
         totalCheckIns: member?._count.checkIns ?? 0,
         totalPtBookings: member?._count.ptBookings ?? 0,
         availableVouchers: member?.memberVouchers.length ?? 0,
+        weeklyStreak: {
+          checkedInDays: Array.from(checkedInDaysSet),
+          weekCount: checkedInDaysSet.size,
+          weeklyGoal: memberPrefs.weeklyGoalSessions,
+        },
+        bodyMetricSummary: latestMetric
+          ? {
+              latest: latestMetric,
+              weightDeltaKg: prevMetric
+                ? Number((latestMetric.weightKg - prevMetric.weightKg).toFixed(1))
+                : null,
+              bodyFatDeltaPct: prevMetric
+                ? Number((latestMetric.bodyFatPct - prevMetric.bodyFatPct).toFixed(1))
+                : null,
+              muscleDeltaKg: prevMetric
+                ? Number((latestMetric.muscleMassKg - prevMetric.muscleMassKg).toFixed(1))
+                : null,
+            }
+          : null,
+        upcomingPtBookings: upcomingPtRows.map((p) => ({
+          id: p.id,
+          status: p.status,
+          trainerName: p.trainer.user.fullName,
+          trainerSpecialty: p.trainer.specialty ?? 'Personal Trainer',
+          branchName: p.branch.name,
+          scheduledAt: p.scheduledAt,
+          durationMin: p.durationMin,
+          note: p.note,
+        })),
         upcomingBookings: (member?.bookings ?? []).map((b) => ({
           id: b.id,
           status: b.status,
@@ -702,16 +887,23 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
   );
   const offlinePtPrimary = offlinePtPacks[0] ?? null;
   const offlineTotalPtLeft = offlinePtPacks.reduce((sum, m) => sum + (m.sessionsLeft ?? 0), 0);
-  const offlineReservedPt = Array.from(ptBookingStore.values()).filter(
-    (b) =>
-      b.memberId === req.user!.id &&
-      (b.status === 'PENDING' || b.status === 'CONFIRMED') &&
-      b.scheduledAt.getTime() > Date.now()
-  ).length;
+  const offlineUpcomingPts = Array.from(ptBookingStore.values())
+    .filter(
+      (b) =>
+        b.memberId === req.user!.id &&
+        (b.status === 'PENDING' || b.status === 'CONFIRMED') &&
+        b.scheduledAt.getTime() > Date.now()
+    )
+    .sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
+  const offlineReservedPt = offlineUpcomingPts.length;
   const offlineTotalPtCap = offlinePtPacks.reduce(
     (sum, m) => sum + (PLAN_CATALOG.get(m.planId)?.totalSessions ?? 0),
     0
   );
+  const offlineMetrics = progressStore.filter((p) => p.memberId === req.user!.id);
+  const offlineLatest = offlineMetrics[0] ?? null;
+  const offlinePrev = offlineMetrics[1] ?? null;
+  const offlineProfile = inMemoryProfileStore.get(req.user!.id);
 
   res.status(200).json({
     success: true,
@@ -728,6 +920,7 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
         planType: 'MONTHLY',
         status: 'ACTIVE',
         daysLeft: 28,
+        totalDurationDays: 30,
         sessionsLeft: null,
       },
       activePtMembership: offlinePtPrimary
@@ -747,6 +940,35 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
       totalCheckIns: 12,
       totalPtBookings: Array.from(ptBookingStore.values()).filter((b) => b.memberId === req.user!.id).length,
       availableVouchers: 2,
+      weeklyStreak: {
+        checkedInDays: [1, 3],
+        weekCount: 2,
+        weeklyGoal: offlineProfile?.weeklyGoalSessions ?? 4,
+      },
+      bodyMetricSummary: offlineLatest
+        ? {
+            latest: offlineLatest,
+            weightDeltaKg: offlinePrev
+              ? Number((offlineLatest.weightKg - offlinePrev.weightKg).toFixed(1))
+              : null,
+            bodyFatDeltaPct: offlinePrev
+              ? Number((offlineLatest.bodyFatPct - offlinePrev.bodyFatPct).toFixed(1))
+              : null,
+            muscleDeltaKg: offlinePrev
+              ? Number((offlineLatest.muscleMassKg - offlinePrev.muscleMassKg).toFixed(1))
+              : null,
+          }
+        : null,
+      upcomingPtBookings: offlineUpcomingPts.slice(0, 5).map((p) => ({
+        id: p.id,
+        status: p.status,
+        trainerName: p.trainerName,
+        trainerSpecialty: p.trainerSpecialty,
+        branchName: p.branchName,
+        scheduledAt: p.scheduledAt,
+        durationMin: p.durationMin,
+        note: p.note,
+      })),
       upcomingBookings: [],
     },
   });
@@ -767,13 +989,37 @@ portalRoutes.get('/profile', authMiddleware, async (req: Request, res: Response)
       where: { userId: user.id },
       include: {
         homeBranch: { select: { id: true, code: true, name: true, address: true } },
+        memberships: {
+          include: { plan: true },
+          orderBy: { createdAt: 'desc' },
+          take: 15,
+        },
         checkIns: {
           include: { branch: { select: { name: true } } },
           orderBy: { createdAt: 'desc' },
-          take: 20,
+          take: 30,
         },
       },
     });
+
+    const [preferences, latestMetricLog] = await Promise.all([
+      loadDbMemberPreferences(member?.id ?? user.id),
+      prisma.auditLog.findFirst({
+        where: {
+          entityId: user.id,
+          entityType: 'BODY_METRIC',
+          action: 'BODY_METRIC_LOGGED',
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { afterJson: true },
+      }),
+    ]);
+
+    const latestWeightKg =
+      latestMetricLog &&
+      typeof (latestMetricLog.afterJson as Record<string, unknown>)?.weightKg === 'number'
+        ? ((latestMetricLog.afterJson as Record<string, unknown>).weightKg as number)
+        : null;
 
     const dynamicQr = member?.qrToken ? generateDynamicQrToken(member.qrToken) : null;
 
@@ -796,6 +1042,33 @@ portalRoutes.get('/profile', authMiddleware, async (req: Request, res: Response)
               homeBranch: member.homeBranch,
             }
           : null,
+        preferences,
+        latestWeightKg,
+        memberships: (member?.memberships ?? []).map((m) => {
+          const daysLeft = m.endDate
+            ? Math.max(0, Math.ceil((m.endDate.getTime() - Date.now()) / 86_400_000))
+            : null;
+          const eligibleFreeze =
+            m.status === 'ACTIVE' &&
+            ((m.plan.durationDays ?? 0) >= 30 ||
+              m.plan.type === 'MONTHLY' ||
+              m.plan.type === 'QUARTERLY' ||
+              m.plan.type === 'YEARLY');
+          return {
+            id: m.id,
+            planName: m.plan.name,
+            planType: m.plan.type,
+            status: m.status,
+            startDate: m.startDate,
+            endDate: m.endDate,
+            daysLeft,
+            sessionsLeft: m.sessionsLeft,
+            totalSessions: m.plan.totalSessions,
+            durationDays: m.plan.durationDays,
+            canFreeze: eligibleFreeze,
+            canUnfreeze: m.status === 'FROZEN',
+          };
+        }),
         checkIns: (member?.checkIns ?? []).map((c) => ({
           id: c.id,
           method: c.method,
@@ -810,6 +1083,37 @@ portalRoutes.get('/profile', authMiddleware, async (req: Request, res: Response)
 
   const saved = inMemoryProfileStore.get(req.user!.id);
   const dynOffline = generateDynamicQrToken('QR-Q1-MEMBER-001');
+  const offlineMemberships = Array.from(membershipStore.values())
+    .filter((m) => m.memberId === req.user!.id)
+    .map((m) => {
+      const plan = PLAN_CATALOG.get(m.planId);
+      const durationDays = plan?.durationDays ?? null;
+      const planType = plan?.type ?? PlanType.MONTHLY;
+      const daysLeft = m.endDate
+        ? Math.max(0, Math.ceil((m.endDate.getTime() - Date.now()) / 86_400_000))
+        : null;
+      return {
+        id: m.id,
+        planName: plan?.name ?? m.planId,
+        planType,
+        status: m.status,
+        startDate: m.startDate,
+        endDate: m.endDate,
+        daysLeft,
+        sessionsLeft: m.sessionsLeft,
+        totalSessions: plan?.totalSessions ?? null,
+        durationDays,
+        canFreeze:
+          m.status === MembershipStatus.ACTIVE &&
+          ((durationDays ?? 0) >= 30 ||
+            planType === PlanType.MONTHLY ||
+            planType === PlanType.QUARTERLY ||
+            planType === PlanType.YEARLY),
+        canUnfreeze: m.status === MembershipStatus.FROZEN,
+      };
+    });
+  const offlineWeight = progressStore.find((p) => p.memberId === req.user!.id)?.weightKg ?? null;
+
   res.status(200).json({
     success: true,
     data: {
@@ -834,6 +1138,14 @@ portalRoutes.get('/profile', authMiddleware, async (req: Request, res: Response)
         joinedAt: new Date().toISOString(),
         homeBranch: { id: 'branch_q1', code: 'Q1-MAIN', name: 'Gym Signature — Quận 1', address: 'Quận 1, TP.HCM' },
       },
+      preferences: {
+        goals: saved?.goals ?? DEFAULT_PREFERENCES.goals,
+        emergencyContactName: saved?.emergencyContactName ?? null,
+        emergencyContactPhone: saved?.emergencyContactPhone ?? null,
+        weeklyGoalSessions: saved?.weeklyGoalSessions ?? 4,
+      },
+      latestWeightKg: offlineWeight,
+      memberships: offlineMemberships,
       checkIns: [],
     },
   });
@@ -902,6 +1214,27 @@ portalRoutes.patch('/profile', authMiddleware, async (req: Request, res: Respons
       });
     }
 
+    const prevPrefs = await loadDbMemberPreferences(existingMember?.id ?? req.user!.id);
+    const nextPrefs: MemberPreferences = {
+      goals: parsed.data.goals !== undefined ? parsed.data.goals : prevPrefs.goals,
+      emergencyContactName:
+        parsed.data.emergencyContactName !== undefined
+          ? parsed.data.emergencyContactName && parsed.data.emergencyContactName.trim() !== ''
+            ? parsed.data.emergencyContactName.trim()
+            : null
+          : prevPrefs.emergencyContactName,
+      emergencyContactPhone:
+        parsed.data.emergencyContactPhone !== undefined
+          ? parsed.data.emergencyContactPhone && parsed.data.emergencyContactPhone.trim() !== ''
+            ? parsed.data.emergencyContactPhone.trim()
+            : null
+          : prevPrefs.emergencyContactPhone,
+      weeklyGoalSessions:
+        parsed.data.weeklyGoalSessions !== undefined
+          ? parsed.data.weeklyGoalSessions
+          : prevPrefs.weeklyGoalSessions,
+    };
+
     await auditService.log({
       actorId: req.user!.id,
       actorRole: req.user!.role,
@@ -910,7 +1243,12 @@ portalRoutes.patch('/profile', authMiddleware, async (req: Request, res: Respons
       entityType: 'MEMBER',
       entityId: existingMember?.id ?? req.user!.id,
       outcome: AuditOutcome.SUCCESS,
-      afterJson: { fullName: parsed.data.fullName, phone: phoneClean, gender: genderClean },
+      afterJson: {
+        fullName: parsed.data.fullName,
+        phone: phoneClean,
+        gender: genderClean,
+        ...nextPrefs,
+      },
     });
 
     res.status(200).json({
@@ -932,6 +1270,7 @@ portalRoutes.patch('/profile', authMiddleware, async (req: Request, res: Respons
               homeBranch: updatedMember.homeBranch,
             }
           : null,
+        preferences: nextPrefs,
       },
     });
     return;
@@ -941,6 +1280,20 @@ portalRoutes.patch('/profile', authMiddleware, async (req: Request, res: Respons
   const nextAvatar = avatarUpdate !== undefined ? avatarUpdate : (prevProfile?.avatarUrl ?? null);
   const nextHeight =
     parsed.data.heightCm !== undefined ? parsed.data.heightCm : (prevProfile?.heightCm ?? null);
+  const nextGoals = parsed.data.goals !== undefined ? parsed.data.goals : (prevProfile?.goals ?? []);
+  const nextEmergencyName =
+    parsed.data.emergencyContactName !== undefined
+      ? parsed.data.emergencyContactName?.trim() || null
+      : (prevProfile?.emergencyContactName ?? null);
+  const nextEmergencyPhone =
+    parsed.data.emergencyContactPhone !== undefined
+      ? parsed.data.emergencyContactPhone?.trim() || null
+      : (prevProfile?.emergencyContactPhone ?? null);
+  const nextWeeklyGoal =
+    parsed.data.weeklyGoalSessions !== undefined
+      ? parsed.data.weeklyGoalSessions
+      : (prevProfile?.weeklyGoalSessions ?? 4);
+
   inMemoryProfileStore.set(req.user!.id, {
     fullName: parsed.data.fullName,
     phone: phoneClean,
@@ -949,6 +1302,10 @@ portalRoutes.patch('/profile', authMiddleware, async (req: Request, res: Respons
     heightCm: nextHeight,
     notes: notesClean,
     avatarUrl: nextAvatar,
+    goals: nextGoals,
+    emergencyContactName: nextEmergencyName,
+    emergencyContactPhone: nextEmergencyPhone,
+    weeklyGoalSessions: nextWeeklyGoal,
   });
 
   res.status(200).json({
@@ -971,8 +1328,248 @@ portalRoutes.patch('/profile', authMiddleware, async (req: Request, res: Respons
         notes: notesClean,
         status: 'ACTIVE',
       },
+      preferences: {
+        goals: nextGoals,
+        emergencyContactName: nextEmergencyName,
+        emergencyContactPhone: nextEmergencyPhone,
+        weeklyGoalSessions: nextWeeklyGoal,
+      },
     },
   });
+});
+
+portalRoutes.post('/memberships/:id/freeze', authMiddleware, async (req: Request, res: Response) => {
+  const parsed = MemberFreezeSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      message: parsed.error.issues[0]?.message || 'Lý do bảo lưu không hợp lệ.',
+      code: 'VALIDATION_ERROR',
+    });
+    return;
+  }
+  const reason = parsed.data.reason ?? 'Hội viên chủ động tạm bảo lưu gói tập trên Member Portal';
+  const subId = req.params.id;
+
+  if (await isDatabaseReachable()) {
+    const sub = await prisma.membership.findUnique({
+      where: { id: subId },
+      include: { member: { select: { userId: true } }, plan: true },
+    });
+    if (!sub) {
+      res.status(404).json({ success: false, message: 'Không tìm thấy gói hội viên.', code: 'NOT_FOUND' });
+      return;
+    }
+    if (sub.member.userId !== req.user!.id) {
+      res.status(403).json({
+        success: false,
+        message: 'Bạn không thể thao tác bảo lưu gói tập của hội viên khác.',
+        code: 'FORBIDDEN',
+      });
+      return;
+    }
+    if (sub.status !== 'ACTIVE') {
+      res.status(409).json({
+        success: false,
+        message: 'Chỉ có thể tạm bảo lưu gói tập đang ở trạng thái ACTIVE.',
+        code: 'CONFLICT',
+      });
+      return;
+    }
+    const eligible =
+      (sub.plan.durationDays ?? 0) >= 30 ||
+      sub.plan.type === 'MONTHLY' ||
+      sub.plan.type === 'QUARTERLY' ||
+      sub.plan.type === 'YEARLY';
+    if (!eligible) {
+      res.status(422).json({
+        success: false,
+        message: 'Chỉ hỗ trợ tự bảo lưu cho gói từ 30 ngày trở lên (Tháng / Quý / Năm / Gói PT 12 buổi).',
+        code: 'FREEZE_NOT_ELIGIBLE',
+      });
+      return;
+    }
+
+    const updated = await prisma.membership.update({
+      where: { id: sub.id },
+      data: {
+        status: 'FROZEN',
+        events: { create: { type: 'FROZEN', reason, actorId: req.user!.id } },
+      },
+    });
+
+    await auditService.log({
+      actorId: req.user!.id,
+      actorRole: req.user!.role,
+      branchId: sub.branchId,
+      action: 'SUBSCRIPTION_FROZEN',
+      entityType: 'MEMBERSHIP',
+      entityId: sub.id,
+      outcome: AuditOutcome.SUCCESS,
+      afterJson: { reason, selfService: true },
+    });
+
+    notificationService.createWithDedupe({
+      userId: req.user!.id,
+      type: NotificationType.MEMBERSHIP_EXPIRING,
+      title: `Đã tạm bảo lưu gói ${sub.plan.name}`,
+      content: `Gói tập của bạn đã được đóng băng tạm thời (${reason}). Khi quay lại tập, bấm "Mở lại gói" để hệ thống tự động cộng bù số ngày đã nghỉ.`,
+      dedupeKey: `self_freeze_${sub.id}_${Date.now()}`,
+    });
+
+    res.status(200).json({ success: true, data: updated });
+    return;
+  }
+
+  const sub = membershipStore.get(subId);
+  if (!sub) {
+    res.status(404).json({ success: false, message: 'Không tìm thấy gói hội viên.', code: 'NOT_FOUND' });
+    return;
+  }
+  if (sub.memberId !== req.user!.id) {
+    res.status(403).json({
+      success: false,
+      message: 'Bạn không thể thao tác bảo lưu gói tập của hội viên khác.',
+      code: 'FORBIDDEN',
+    });
+    return;
+  }
+  if (sub.status !== MembershipStatus.ACTIVE) {
+    res.status(409).json({
+      success: false,
+      message: 'Chỉ có thể tạm bảo lưu gói tập đang ở trạng thái ACTIVE.',
+      code: 'CONFLICT',
+    });
+    return;
+  }
+  const plan = PLAN_CATALOG.get(sub.planId);
+  const eligible =
+    (plan?.durationDays ?? 0) >= 30 ||
+    plan?.type === PlanType.MONTHLY ||
+    plan?.type === PlanType.QUARTERLY ||
+    plan?.type === PlanType.YEARLY;
+  if (!eligible) {
+    res.status(422).json({
+      success: false,
+      message: 'Chỉ hỗ trợ tự bảo lưu cho gói từ 30 ngày trở lên (Tháng / Quý / Năm / Gói PT 12 buổi).',
+      code: 'FREEZE_NOT_ELIGIBLE',
+    });
+    return;
+  }
+
+  sub.status = MembershipStatus.FROZEN;
+  sub.events.push({ type: SubscriptionEventType.FROZEN, reason, at: new Date() });
+  res.status(200).json({ success: true, data: sub });
+});
+
+portalRoutes.post('/memberships/:id/unfreeze', authMiddleware, async (req: Request, res: Response) => {
+  const reason =
+    typeof req.body?.reason === 'string' && req.body.reason.trim().length >= 3
+      ? req.body.reason.trim()
+      : 'Hội viên chủ động mở lại gói tập trên Member Portal';
+  const subId = req.params.id;
+
+  if (await isDatabaseReachable()) {
+    const sub = await prisma.membership.findUnique({
+      where: { id: subId },
+      include: {
+        member: { select: { userId: true } },
+        plan: true,
+        events: {
+          where: { type: 'FROZEN' },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+      },
+    });
+    if (!sub) {
+      res.status(404).json({ success: false, message: 'Không tìm thấy gói hội viên.', code: 'NOT_FOUND' });
+      return;
+    }
+    if (sub.member.userId !== req.user!.id) {
+      res.status(403).json({
+        success: false,
+        message: 'Bạn không thể thao tác mở lại gói tập của hội viên khác.',
+        code: 'FORBIDDEN',
+      });
+      return;
+    }
+    if (sub.status !== 'FROZEN') {
+      res.status(409).json({
+        success: false,
+        message: 'Chỉ có thể mở lại gói tập đang ở trạng thái FROZEN.',
+        code: 'CONFLICT',
+      });
+      return;
+    }
+
+    const now = new Date();
+    const frozenAt = sub.events[0]?.createdAt ?? sub.updatedAt;
+    const frozenMs = Math.max(0, now.getTime() - frozenAt.getTime());
+    const compensatedEndDate = sub.endDate ? new Date(sub.endDate.getTime() + frozenMs) : null;
+
+    const updated = await prisma.membership.update({
+      where: { id: sub.id },
+      data: {
+        status: 'ACTIVE',
+        endDate: compensatedEndDate,
+        events: { create: { type: 'UNFROZEN', reason, actorId: req.user!.id } },
+      },
+    });
+
+    await auditService.log({
+      actorId: req.user!.id,
+      actorRole: req.user!.role,
+      branchId: sub.branchId,
+      action: 'SUBSCRIPTION_UNFROZEN',
+      entityType: 'MEMBERSHIP',
+      entityId: sub.id,
+      outcome: AuditOutcome.SUCCESS,
+      afterJson: { reason, selfService: true, compensatedEndDate: compensatedEndDate?.toISOString() ?? null },
+    });
+
+    notificationService.createWithDedupe({
+      userId: req.user!.id,
+      type: NotificationType.BOOKING_CONFIRMATION,
+      title: `Đã kích hoạt lại gói ${sub.plan.name}`,
+      content: `Chào mừng bạn quay trở lại tập luyện! Hệ thống đã tự động cộng bù thời gian bảo lưu vào hạn sử dụng của gói.`,
+      dedupeKey: `self_unfreeze_${sub.id}_${Date.now()}`,
+    });
+
+    res.status(200).json({ success: true, data: updated });
+    return;
+  }
+
+  const sub = membershipStore.get(subId);
+  if (!sub) {
+    res.status(404).json({ success: false, message: 'Không tìm thấy gói hội viên.', code: 'NOT_FOUND' });
+    return;
+  }
+  if (sub.memberId !== req.user!.id) {
+    res.status(403).json({
+      success: false,
+      message: 'Bạn không thể thao tác mở lại gói tập của hội viên khác.',
+      code: 'FORBIDDEN',
+    });
+    return;
+  }
+  if (sub.status !== MembershipStatus.FROZEN) {
+    res.status(409).json({
+      success: false,
+      message: 'Chỉ có thể mở lại gói tập đang ở trạng thái FROZEN.',
+      code: 'CONFLICT',
+    });
+    return;
+  }
+
+  const frozenEvent = [...sub.events].reverse().find((e) => e.type === SubscriptionEventType.FROZEN);
+  const frozenMs = frozenEvent ? Math.max(0, Date.now() - frozenEvent.at.getTime()) : 0;
+  if (sub.endDate) {
+    sub.endDate = new Date(sub.endDate.getTime() + frozenMs);
+  }
+  sub.status = MembershipStatus.ACTIVE;
+  sub.events.push({ type: SubscriptionEventType.UNFROZEN, reason, at: new Date() });
+  res.status(200).json({ success: true, data: sub });
 });
 
 portalRoutes.get('/pt-bookings', authMiddleware, async (req: Request, res: Response) => {

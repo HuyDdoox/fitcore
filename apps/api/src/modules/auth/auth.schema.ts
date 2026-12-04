@@ -26,3 +26,15 @@ export const ChangePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại.'),
   newPassword: z.string().min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự.'),
 });
+
+export const UpdateSelfProfileSchema = z.object({
+  fullName: z.string().trim().min(2, 'Họ và tên phải có ít nhất 2 ký tự.').max(100),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[0-9+\-\s]{8,15}$/, 'Số điện thoại không hợp lệ.')
+    .optional()
+    .or(z.literal(''))
+    .nullable(),
+  avatarUrl: z.string().trim().max(500, 'URL ảnh đại diện tối đa 500 ký tự.').optional().nullable(),
+});

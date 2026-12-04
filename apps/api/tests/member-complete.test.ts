@@ -206,4 +206,107 @@ describe('Role Member Complete Flows (Password, My Bookings, Claim Voucher, Prof
       .set('Authorization', `Bearer ${token}`);
     expect(cancelledAgain.status).toBe(409);
   });
+
+  it('PATCH /api/auth/me/profile & self-service Freeze/Unfreeze enforce ownership and 30-day eligibility', async () => {
+    const recLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'reception.q1@gym.vn', password: 'Gym@123456' });
+    const recToken = recLogin.body.data.tokens.accessToken as string;
+
+    // 1. Staff updates own self-profile via PATCH /api/auth/me/profile
+    const selfUpd = await request(app)
+      .patch('/api/auth/me/profile')
+      .set('Authorization', `Bearer ${recToken}`)
+      .send({ fullName: 'Lê Hoàng Lễ Tân Q1', phone: '0901999888' });
+    expect(selfUpd.status).toBe(200);
+    expect(selfUpd.body.data.fullName).toBe('Lê Hoàng Lễ Tân Q1');
+
+    // 2. Register two members
+    const regA = await request(app).post('/api/auth/register').send({
+      fullName: 'Hội Viên Bảo Lưu A',
+      email: `freeze.a.${Date.now()}@gmail.com`,
+      password: 'Password@123',
+    });
+    const regB = await request(app).post('/api/auth/register').send({
+      fullName: 'Hội Viên B',
+      email: `freeze.b.${Date.now()}@gmail.com`,
+      password: 'Password@123',
+    });
+    const userAId = regA.body.data.user.id as string;
+    const tokenA = regA.body.data.tokens.accessToken as string;
+    const tokenB = regB.body.data.tokens.accessToken as string;
+
+    // Member A gets a 1-day pass (not freeze-eligible) & a 30-day monthly plan (freeze-eligible)
+    const dayBuy = await request(app)
+      .post('/api/payments/checkout')
+      .set('Authorization', `Bearer ${recToken}`)
+      .send({
+        memberId: userAId,
+        planId: 'plan_day',
+        branchId: 'branch_q1',
+        method: 'CASH',
+        autoConfirmCash: true,
+        idempotencyKey: `freeze-day-${Date.now()}`,
+      });
+    expect(dayBuy.status).toBe(201);
+    const daySubId = dayBuy.body.data.membership.id as string;
+
+    const monthBuy = await request(app)
+      .post('/api/payments/checkout')
+      .set('Authorization', `Bearer ${recToken}`)
+      .send({
+        memberId: userAId,
+        planId: 'plan_basic',
+        branchId: 'branch_q1',
+        method: 'CASH',
+        autoConfirmCash: true,
+        idempotencyKey: `freeze-month-${Date.now()}`,
+      });
+    expect(monthBuy.status).toBe(201);
+    const monthSubId = monthBuy.body.data.membership.id as string;
+
+    // 1-day pass cannot be frozen -> 422 FREEZE_NOT_ELIGIBLE
+    const denyDay = await request(app)
+      .post(`/api/portal/memberships/${daySubId}/freeze`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ reason: 'Đi công tác ngắn ngày' });
+    expect(denyDay.status).toBe(422);
+    expect(denyDay.body.code).toBe('FREEZE_NOT_ELIGIBLE');
+
+    // Member B cannot freeze Member A's subscription -> 403 FORBIDDEN
+    const denyOther = await request(app)
+      .post(`/api/portal/memberships/${monthSubId}/freeze`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({ reason: 'Thử đóng băng gói người khác' });
+    expect(denyOther.status).toBe(403);
+
+    // Member A freezes own 30-day subscription -> 200 FROZEN -> unfreezes -> 200 ACTIVE
+    const frozen = await request(app)
+      .post(`/api/portal/memberships/${monthSubId}/freeze`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ reason: 'Đi công tác Hà Nội 1 tuần' });
+    expect(frozen.status).toBe(200);
+    expect(frozen.body.data.status).toBe('FROZEN');
+
+    const unfrozen = await request(app)
+      .post(`/api/portal/memberships/${monthSubId}/unfreeze`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ reason: 'Đã quay về TP.HCM tập lại' });
+    expect(unfrozen.status).toBe(200);
+    expect(unfrozen.body.data.status).toBe('ACTIVE');
+
+    // Overview & Profile return enriched weeklyStreak & memberships fields
+    const ov = await request(app)
+      .get('/api/portal/member-overview')
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(ov.status).toBe(200);
+    expect(ov.body.data.weeklyStreak.weeklyGoal).toBeGreaterThanOrEqual(1);
+    expect(Array.isArray(ov.body.data.upcomingPtBookings)).toBe(true);
+
+    const prof = await request(app)
+      .get('/api/portal/profile')
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(prof.status).toBe(200);
+    expect(prof.body.data.memberships.length).toBeGreaterThanOrEqual(2);
+  });
 });
