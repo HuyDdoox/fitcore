@@ -160,7 +160,7 @@ export default function AdminStaffPage() {
           fullName: fullName.trim(),
           email: email.trim(),
           phone: phone.trim() || null,
-          password: password || 'Gym@123456',
+          password: password || '12345678',
           role,
           branchIds,
           specialty: role === Role.TRAINER ? specialty.trim() || null : undefined,

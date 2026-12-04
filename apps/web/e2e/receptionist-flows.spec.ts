@@ -10,7 +10,7 @@ test.describe('Role RECEPTIONIST End-to-End Front Desk Flows', () => {
     const walkInEmail = `walkin.e2e.${stamp}@gym.vn`;
 
     // 1. Login as RECEPTIONIST -> lands straight on /admin/reception
-    await loginViaUi(page, 'reception.q1@gym.vn', 'Gym@123456', /\/admin\/reception$/);
+    await loginViaUi(page, 'reception@gmail.com', '12345678', /\/admin\/reception$/);
     await expect(
       page.getByRole('heading', { name: 'QUẦY LỄ TÂN — CHECK-IN & BÁN GÓI POS' })
     ).toBeVisible();

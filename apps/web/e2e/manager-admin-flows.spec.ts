@@ -10,7 +10,7 @@ test.describe('2-Tier Governance (BRANCH_MANAGER vs SUPER_ADMIN)', () => {
     const trainerEmail = `hlv.e2e.${stamp}@gym.vn`;
 
     // 1. Login as BRANCH_MANAGER -> lands on /admin
-    await loginViaUi(page, 'manager.q1@gym.vn', 'Gym@123456', /\/admin$/);
+    await loginViaUi(page, 'manager@gmail.com', '12345678', /\/admin$/);
     await expect(page.getByRole('heading', { name: 'QUẢN TRỊ HỆ THỐNG' })).toBeVisible();
 
     // Sidebar branch selector does NOT offer "Tất cả chi nhánh"
@@ -69,7 +69,7 @@ test.describe('2-Tier Governance (BRANCH_MANAGER vs SUPER_ADMIN)', () => {
     page,
   }) => {
     // 1. Login as SUPER_ADMIN -> lands on /admin
-    await loginViaUi(page, 'superadmin@gym.vn', 'Gym@123456', /\/admin$/);
+    await loginViaUi(page, 'admin@gmail.com', '12345678', /\/admin$/);
     await expect(page.getByRole('heading', { name: 'QUẢN TRỊ HỆ THỐNG' })).toBeVisible();
 
     const branchSelector = page.getByLabel('Chọn chi nhánh');

@@ -8,7 +8,7 @@ test.describe('SePay VietQR Config, Checkout Sync & Email/Zalo ZNS Console', () 
     const markerName = 'FITCORE SEPAY STUDIO';
 
     // 1. Login as SUPER_ADMIN & open /admin/integrations
-    await loginViaUi(page, 'superadmin@gym.vn', 'Gym@123456', /\/admin$/);
+    await loginViaUi(page, 'admin@gmail.com', '12345678', /\/admin$/);
     await page.goto('/admin/integrations');
     await expect(
       page.getByRole('heading', { name: 'CẤU HÌNH SEPAY VIETQR, PAYOS, EMAIL & ZALO ZNS' })

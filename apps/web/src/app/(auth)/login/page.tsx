@@ -45,12 +45,12 @@ type AuthForm = {
 const IS_DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
 const DEMO_ACCOUNTS = [
-  { role: Role.SUPER_ADMIN, email: 'superadmin@gym.vn', label: 'Super Admin' },
-  { role: Role.BRANCH_MANAGER, email: 'manager.q1@gym.vn', label: 'Branch Manager' },
-  { role: Role.RECEPTIONIST, email: 'reception.q1@gym.vn', label: 'Receptionist' },
-  { role: Role.ACCOUNTANT, email: 'accountant@gym.vn', label: 'Accountant' },
-  { role: Role.TRAINER, email: 'trainer.q1@gym.vn', label: 'Trainer / PT' },
-  { role: Role.MEMBER, email: 'member@gym.vn', label: 'Member' },
+  { role: Role.SUPER_ADMIN, email: 'admin@gmail.com', label: 'Super Admin' },
+  { role: Role.BRANCH_MANAGER, email: 'manager@gmail.com', label: 'Branch Manager' },
+  { role: Role.RECEPTIONIST, email: 'reception@gmail.com', label: 'Receptionist' },
+  { role: Role.ACCOUNTANT, email: 'accountant@gmail.com', label: 'Accountant' },
+  { role: Role.TRAINER, email: 'trainer@gmail.com', label: 'Trainer / PT' },
+  { role: Role.MEMBER, email: 'member@gmail.com', label: 'Member' },
 ];
 
 export default function LoginPage() {
@@ -269,7 +269,7 @@ export default function LoginPage() {
         {IS_DEMO_MODE ? (
           <div className="border-t border-[#262626] pt-6">
             <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
-              TÀI KHOẢN TEST NHANH 6 VAI TRÒ (MẬT KHẨU: Gym@123456)
+              TÀI KHOẢN TEST NHANH 6 VAI TRÒ (MẬT KHẨU: 12345678)
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {DEMO_ACCOUNTS.map((acc) => (
@@ -279,7 +279,7 @@ export default function LoginPage() {
                   onClick={() => {
                     switchMode('LOGIN');
                     setValue('email', acc.email);
-                    setValue('password', 'Gym@123456');
+                    setValue('password', '12345678');
                   }}
                   className="border border-[#262626] bg-[#0A0A0A] px-3 py-2 text-left text-xs transition hover:border-[#FF5500]"
                 >

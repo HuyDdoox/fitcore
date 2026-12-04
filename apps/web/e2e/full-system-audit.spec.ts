@@ -27,8 +27,8 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     await page.locator('#fullName').fill(fullName);
     await page.locator('#email').fill(email);
     await page.locator('#phone').fill('0907665544');
-    await page.locator('#password').fill('Gym@123456');
-    await page.locator('#confirmPassword').fill('Gym@123456');
+    await page.locator('#password').fill('12345678');
+    await page.locator('#confirmPassword').fill('12345678');
     await page.getByRole('button', { name: 'TẠO TÀI KHOẢN NGAY' }).click();
     await expect(page).toHaveURL(/\/member$/);
 
@@ -80,7 +80,7 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
 
     // 5. Ensure SePay webhook API key is configured on live API & fire real SePay Webhook POST
     const adminLoginRes = await request.post(`${API_BASE}/auth/login`, {
-      data: { email: 'superadmin@gym.vn', password: 'Gym@123456' },
+      data: { email: 'admin@gmail.com', password: '12345678' },
     });
     expect(adminLoginRes.status()).toBe(200);
     const adminLoginJson = (await adminLoginRes.json()) as {
@@ -162,7 +162,7 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     const shortId = stamp.toString().slice(-4);
 
     // 1. Trainer updates public profile on /trainer/profile
-    await loginViaUi(page, 'trainer.q1@gym.vn', 'Gym@123456', /\/trainer$/);
+    await loginViaUi(page, 'trainer@gmail.com', '12345678', /\/trainer$/);
     await page.goto('/trainer/profile');
     await expect(page.getByText('THÔNG TIN HIỂN THỊ CHO HỘI VIÊN')).toBeVisible();
     const bioField = page.getByPlaceholder('Mô tả phong cách huấn luyện, thế mạnh và thành tích...');
@@ -178,7 +178,7 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     await expect(page.getByText('Đã cập nhật hồ sơ HLV!').first()).toBeVisible();
 
     // 2. Super Admin audits /admin/plans, /admin/vouchers, /admin/banners, /admin/members (360° Freeze -> Unfreeze)
-    await loginViaUi(page, 'superadmin@gym.vn', 'Gym@123456', /\/admin$/);
+    await loginViaUi(page, 'admin@gmail.com', '12345678', /\/admin$/);
 
     // 2a. /admin/plans: Create temporary plan then cleanly deactivate/remove it
     await page.goto('/admin/plans');
@@ -209,10 +209,10 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     await expect(page.getByText('NÂNG TẦM SỨC KHỎE')).toBeVisible();
     await expect(page.getByText('TRANG THIẾT BỊ')).toBeVisible();
 
-    // 2d. /admin/members: Open Member 360° modal for member@gym.vn -> Freeze -> Unfreeze back to ACTIVE
+    // 2d. /admin/members: Open Member 360° modal for member@gmail.com -> Freeze -> Unfreeze back to ACTIVE
     await page.goto('/admin/members');
-    await page.getByPlaceholder('Tìm tên / email / SĐT...').fill('member@gym.vn');
-    const memberRow = page.locator('tr', { hasText: 'member@gym.vn' }).first();
+    await page.getByPlaceholder('Tìm tên / email / SĐT...').fill('member@gmail.com');
+    const memberRow = page.locator('tr', { hasText: 'member@gmail.com' }).first();
     await expect(memberRow).toBeVisible();
     await memberRow.getByRole('button', { name: 'CHI TIẾT' }).click();
     await expect(page.getByText('HỒ SƠ 360° HỘI VIÊN')).toBeVisible();

@@ -32,8 +32,8 @@ test.describe('2-Way MEMBER <-> TRAINER Live Sync (Parallel Chrome Contexts)', (
 
       // 1. Login both roles in parallel browser contexts
       await Promise.all([
-        loginViaUi(memberPage, 'member@gym.vn', 'Gym@123456', /\/member$/),
-        loginViaUi(trainerPage, 'trainer.q1@gym.vn', 'Gym@123456', /\/trainer$/),
+        loginViaUi(memberPage, 'member@gmail.com', '12345678', /\/member$/),
+        loginViaUi(trainerPage, 'trainer@gmail.com', '12345678', /\/trainer$/),
       ]);
 
       // 2. Member opens /member/trainers and books PT 1:1 with Q1 Trainer (Võ Đức Anh)

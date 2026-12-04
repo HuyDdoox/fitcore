@@ -17,7 +17,7 @@ test.describe('Commercial Polish — Mobile Drawers, CSV Bulk Import & Password 
     await expect(mobileNav.getByRole('link', { name: 'CỘNG ĐỒNG' })).toBeVisible();
 
     // 2. Receptionist on mobile -> Admin Mobile Topbar opens Drawer & switches to /admin/members
-    await loginViaUi(page, 'reception.q1@gym.vn', 'Gym@123456', /\/admin\/reception$/);
+    await loginViaUi(page, 'reception@gmail.com', '12345678', /\/admin\/reception$/);
     await page.getByRole('button', { name: 'Mở menu quản trị' }).click();
     await expect(page.getByLabel('Chọn chi nhánh mobile')).toBeVisible();
     await page.getByRole('link', { name: 'Hội viên' }).click();
@@ -32,7 +32,7 @@ test.describe('Commercial Polish — Mobile Drawers, CSV Bulk Import & Password 
     const validName = `Hội Viên CSV ${stamp.toString().slice(-4)}`;
     const validEmail = `csv.e2e.${stamp}@gym.vn`;
 
-    await loginViaUi(page, 'manager.q1@gym.vn', 'Gym@123456', /\/admin$/);
+    await loginViaUi(page, 'manager@gmail.com', '12345678', /\/admin$/);
     await page.goto('/admin/members');
     await expect(page.getByRole('button', { name: 'NHẬP CSV' })).toBeVisible();
     await page.getByRole('button', { name: 'NHẬP CSV' }).click();
@@ -65,8 +65,8 @@ test.describe('Commercial Polish — Mobile Drawers, CSV Bulk Import & Password 
     await page.locator('#fullName').fill(`Reset E2E ${stamp.toString().slice(-4)}`);
     await page.locator('#email').fill(email);
     await page.locator('#phone').fill('0909887766');
-    await page.locator('#password').fill('Gym@123456');
-    await page.locator('#confirmPassword').fill('Gym@123456');
+    await page.locator('#password').fill('12345678');
+    await page.locator('#confirmPassword').fill('12345678');
     await page.getByRole('button', { name: 'TẠO TÀI KHOẢN NGAY' }).click();
     await expect(page).toHaveURL(/\/member$/);
 

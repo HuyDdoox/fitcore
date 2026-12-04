@@ -3,7 +3,7 @@ import { loginViaUi } from './helpers';
 
 test.describe('Role MEMBER End-to-End Flows', () => {
   test('Profile QR renders, health note persists across F5 reload', async ({ page }) => {
-    await loginViaUi(page, 'member@gym.vn', 'Gym@123456', /\/member$/);
+    await loginViaUi(page, 'member@gmail.com', '12345678', /\/member$/);
     await page.goto('/member/profile');
 
     await expect(page.getByRole('heading', { name: 'HỒ SƠ CÁ NHÂN & CHECK-IN' })).toBeVisible();
@@ -25,7 +25,7 @@ test.describe('Role MEMBER End-to-End Flows', () => {
   });
 
   test('Classes booking persists across F5 reload and cancels cleanly', async ({ page }) => {
-    await loginViaUi(page, 'member@gym.vn', 'Gym@123456', /\/member$/);
+    await loginViaUi(page, 'member@gmail.com', '12345678', /\/member$/);
     await page.goto('/member/classes');
 
     await expect(page.getByRole('heading', { name: 'LỊCH HỌC & ĐẶT LỚP' })).toBeVisible();
@@ -50,7 +50,7 @@ test.describe('Role MEMBER End-to-End Flows', () => {
   test('Voucher wallet rejects invalid code with Toast and forwards valid voucher to /checkout', async ({
     page,
   }) => {
-    await loginViaUi(page, 'member@gym.vn', 'Gym@123456', /\/member$/);
+    await loginViaUi(page, 'member@gmail.com', '12345678', /\/member$/);
     await page.goto('/member/vouchers');
 
     await expect(page.getByRole('heading', { name: 'VÍ VOUCHER ƯU ĐÃI' })).toBeVisible();

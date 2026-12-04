@@ -13,7 +13,7 @@ test.describe('Role ACCOUNTANT End-to-End Finance, Refund & AuditLog Flows', () 
     // 0. Seed a throwaway Cash POS PAID invoice via Receptionist API so real seeded members are untouched
     const stamp = Date.now();
     const recLogin = await request.post(`${API_BASE}/auth/login`, {
-      data: { email: 'reception.q1@gym.vn', password: 'Gym@123456' },
+      data: { email: 'reception@gmail.com', password: '12345678' },
     });
     expect(recLogin.status()).toBe(200);
     const recJson = (await recLogin.json()) as {
@@ -60,7 +60,7 @@ test.describe('Role ACCOUNTANT End-to-End Finance, Refund & AuditLog Flows', () 
     const throwawayInvoiceCode = checkoutJson.data.payment.invoiceCode;
 
     // 1. Login as ACCOUNTANT -> lands directly on /admin/finance
-    await loginViaUi(page, 'accountant@gym.vn', 'Gym@123456', /\/admin\/finance$/);
+    await loginViaUi(page, 'accountant@gmail.com', '12345678', /\/admin\/finance$/);
     await expect(
       page.getByRole('heading', { name: 'TRUNG TÂM TÀI CHÍNH & KIỂM TOÁN' })
     ).toBeVisible();

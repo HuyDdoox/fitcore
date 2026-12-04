@@ -88,7 +88,7 @@ export default function AdminIntegrationsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const [testEmailAddr, setTestEmailAddr] = useState('member@gym.vn');
+  const [testEmailAddr, setTestEmailAddr] = useState('member@gmail.com');
   const [testZaloPhone, setTestZaloPhone] = useState('0909123456');
   const [sendingEmail, setSendingEmail] = useState(false);
   const [sendingZalo, setSendingZalo] = useState(false);
