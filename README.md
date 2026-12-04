@@ -2,6 +2,12 @@
 
 Nền tảng web thương mại quản trị chuỗi phòng Gym, Yoga, Pilates & PT Studio hiện đại với phân quyền **6 vai trò RBAC**, hệ thống **Ví Voucher atomic**, **Check-in QR**, **Thanh toán VietQR + Xuất hóa đơn A4/K80**, **Đặt lịch lớp nhóm & PT 1:1** và **Cổng Cộng đồng (Bài viết kiến thức + Đánh giá xác thực)**.
 
+## 🌐 Môi Trường Production Đã Triển Khai
+
+- **Website (Vercel):** [https://fitcore.vercel.app](https://fitcore.vercel.app)
+- **Backend API (Render):** [https://fitcore-api-oylw.onrender.com/api/health](https://fitcore-api-oylw.onrender.com/api/health)
+- **Database:** Supabase Managed PostgreSQL (`ap-southeast-1`)
+
 ---
 
 ## 👥 Thành Viên Thực Hiện & Phân Công (50% – 50%)
