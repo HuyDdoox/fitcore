@@ -191,6 +191,43 @@ async function main(): Promise<void> {
     });
   }
 
+  // Ensure Day (1 session) and Week (3 sessions) PT 1:1 plans exist alongside the 12-session pack
+  const extraPtPlans = [
+    {
+      name: 'PT 1:1 Theo Ngày (1 Buổi Lẻ)',
+      price: 500000,
+      durationDays: 7,
+      totalSessions: 1,
+      description: 'Trải nghiệm 01 buổi tập kèm riêng 1:1 cùng HLV cá nhân FitCore — chỉnh form chuyên sâu, hiệu lực 7 ngày.',
+    },
+    {
+      name: 'PT 1:1 Theo Tuần (3 Buổi)',
+      price: 1390000,
+      durationDays: 14,
+      totalSessions: 3,
+      description: 'Lộ trình 03 buổi PT 1:1 trong tuần (tiết kiệm hơn mua lẻ) — linh hoạt chọn thứ & khung giờ cố định, hiệu lực 14 ngày.',
+    },
+  ];
+  for (const ptPlan of extraPtPlans) {
+    const existingPt = await prisma.plan.findFirst({
+      where: { name: ptPlan.name, type: PlanType.PT_PACK },
+    });
+    if (!existingPt) {
+      await prisma.plan.create({
+        data: {
+          branchId: branchMain.id,
+          name: ptPlan.name,
+          type: PlanType.PT_PACK,
+          price: ptPlan.price,
+          durationDays: ptPlan.durationDays,
+          totalSessions: ptPlan.totalSessions,
+          isActive: true,
+          description: ptPlan.description,
+        },
+      });
+    }
+  }
+
   // 4. Promotion & Voucher (Replaces Loyalty Points — ADR-004)
   const now = new Date();
   const in90Days = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);

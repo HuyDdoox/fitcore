@@ -161,4 +161,97 @@ describe('Public Trainer Directory, Detail Profile, Reviews & Direct PT Booking'
       offlineTrainerScheduleStore.delete('t1');
     }
   });
+
+  it('Supports Weekly/Monthly batch PT 1:1 booking and enforces remaining bookable quota (PT_QUOTA_EXCEEDED)', async () => {
+    const recToken = await loginAs('reception.q1@gym.vn');
+    const uniqueEmail = `pt.weekly.${Date.now()}@gmail.com`;
+    const regRes = await request(app).post('/api/auth/register').send({
+      fullName: 'Học Viên PT Tuần',
+      email: uniqueEmail,
+      password: 'Password123!',
+      phone: '0909888777',
+    });
+    expect(regRes.status).toBe(201);
+    const newUserId = regRes.body.data.user.id as string;
+    const newUserToken = regRes.body.data.tokens.accessToken as string;
+
+    // Purchase Weekly PT 1:1 pack (3 sessions, 1,390,000 VND)
+    const buyWeek = await request(app)
+      .post('/api/payments/checkout')
+      .set('Authorization', `Bearer ${recToken}`)
+      .send({
+        memberId: newUserId,
+        planId: 'plan_pt_week',
+        branchId: 'branch_q1',
+        method: 'CASH',
+        autoConfirmCash: true,
+        idempotencyKey: `pt-week-pack-${Date.now()}`,
+      });
+    expect(buyWeek.status).toBe(201);
+
+    // Overview reports 3 sessionsLeft & 3 bookableSessions
+    const ovBefore = await request(app)
+      .get('/api/portal/member-overview')
+      .set('Authorization', `Bearer ${newUserToken}`);
+    expect(ovBefore.status).toBe(200);
+    expect(ovBefore.body.data.activePtMembership?.sessionsLeft).toBe(3);
+    expect(ovBefore.body.data.activePtMembership?.bookableSessions).toBe(3);
+
+    // Helper: pick next Monday + Wednesday + Friday + next Monday in Vietnam +07:00
+    const baseVn = new Date(Date.now() + 14 * 86_400_000 + 7 * 3_600_000);
+    while (baseVn.getUTCDay() !== 1) baseVn.setUTCDate(baseVn.getUTCDate() + 1);
+    const makeSlot = (offsetDays: number, hour = '09:00') => {
+      const d = new Date(baseVn.getTime() + offsetDays * 86_400_000);
+      return new Date(`${d.toISOString().slice(0, 10)}T${hour}:00+07:00`).toISOString();
+    };
+    const fourSlots = [makeSlot(0), makeSlot(2), makeSlot(4), makeSlot(7)];
+    const threeSlots = [makeSlot(0), makeSlot(2), makeSlot(4)];
+
+    // Requesting 4 slots with 3-session pack -> 422 PT_QUOTA_EXCEEDED
+    const tooMany = await request(app)
+      .post('/api/portal/pt-bookings')
+      .set('Authorization', `Bearer ${newUserToken}`)
+      .send({
+        trainerId: 't3',
+        bookingMode: 'WEEKLY',
+        scheduledSlots: fourSlots,
+        durationMin: 60,
+        note: 'Thử đặt vượt số buổi PT',
+      });
+    expect(tooMany.status).toBe(422);
+    expect(tooMany.body.code).toBe('PT_QUOTA_EXCEEDED');
+
+    // Requesting 3 weekly slots (Mon/Wed/Fri) -> 201 Created with createdCount = 3
+    const weeklyOk = await request(app)
+      .post('/api/portal/pt-bookings')
+      .set('Authorization', `Bearer ${newUserToken}`)
+      .send({
+        trainerId: 't3',
+        bookingMode: 'WEEKLY',
+        scheduledSlots: threeSlots,
+        durationMin: 60,
+        note: 'Lịch PT cố định T2-T4-T6',
+      });
+    expect(weeklyOk.status).toBe(201);
+    expect(weeklyOk.body.data.createdCount).toBe(3);
+    expect(weeklyOk.body.data.bookings).toHaveLength(3);
+
+    // Now bookableSessions is 0 -> booking 1 extra slot must be blocked with PT_QUOTA_EXCEEDED
+    const ovAfter = await request(app)
+      .get('/api/portal/member-overview')
+      .set('Authorization', `Bearer ${newUserToken}`);
+    expect(ovAfter.body.data.activePtMembership?.bookableSessions).toBe(0);
+
+    const extraDenied = await request(app)
+      .post('/api/portal/pt-bookings')
+      .set('Authorization', `Bearer ${newUserToken}`)
+      .send({
+        trainerId: 't3',
+        bookingMode: 'SINGLE',
+        scheduledAt: makeSlot(7, '10:00'),
+        durationMin: 60,
+      });
+    expect(extraDenied.status).toBe(422);
+    expect(extraDenied.body.code).toBe('PT_QUOTA_EXCEEDED');
+  });
 });

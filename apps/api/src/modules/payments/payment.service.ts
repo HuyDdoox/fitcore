@@ -80,6 +80,8 @@ export const PLAN_CATALOG = new Map<string, PlanCatalogEntry>([
   ['plan_vip', { id: 'plan_vip', name: '03 / VIP ELITE', type: PlanType.MONTHLY, price: 1_499_000, durationDays: 30, totalSessions: null }],
   ['plan_yearly', { id: 'plan_yearly', name: 'Diamond Theo Năm (365 Ngày)', type: PlanType.YEARLY, price: 12_900_000, durationDays: 365, totalSessions: null }],
   ['plan_12s', { id: 'plan_12s', name: 'Gói 12 Buổi', type: PlanType.SESSION_PACK, price: 1_800_000, durationDays: 90, totalSessions: 12 }],
+  ['plan_pt_day', { id: 'plan_pt_day', name: 'PT 1:1 Theo Ngày (1 Buổi Lẻ)', type: PlanType.PT_PACK, price: 500_000, durationDays: 7, totalSessions: 1 }],
+  ['plan_pt_week', { id: 'plan_pt_week', name: 'PT 1:1 Theo Tuần (3 Buổi)', type: PlanType.PT_PACK, price: 1_390_000, durationDays: 14, totalSessions: 3 }],
   ['plan_pt12', { id: 'plan_pt12', name: 'PT 1:1 Master Coaching (12 Buổi)', type: PlanType.PT_PACK, price: 5_400_000, durationDays: 90, totalSessions: 12 }],
 ]);
 

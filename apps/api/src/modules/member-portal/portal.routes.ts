@@ -35,12 +35,23 @@ const UpdateProfileSchema = z.object({
   avatarUrl: z.string().trim().max(500, 'URL ảnh đại diện tối đa 500 ký tự.').optional().nullable(),
 });
 
-const CreatePtBookingSchema = z.object({
-  trainerId: z.string().min(1, 'Vui lòng chọn huấn luyện viên.'),
-  scheduledAt: z.string().datetime('Thời gian hẹn tập không hợp lệ.'),
-  durationMin: z.number().int().min(30).max(120).default(60),
-  note: z.string().trim().max(300, 'Ghi chú tối đa 300 ký tự.').optional(),
-});
+const CreatePtBookingSchema = z
+  .object({
+    trainerId: z.string().min(1, 'Vui lòng chọn huấn luyện viên.'),
+    scheduledAt: z.string().datetime('Thời gian hẹn tập không hợp lệ.').optional(),
+    scheduledSlots: z
+      .array(z.string().datetime('Thời gian hẹn tập không hợp lệ.'))
+      .min(1, 'Vui lòng chọn ít nhất 1 buổi tập.')
+      .max(24, 'Tối đa 24 buổi mỗi lần đặt lịch định kỳ.')
+      .optional(),
+    bookingMode: z.enum(['SINGLE', 'WEEKLY', 'MONTHLY']).optional(),
+    durationMin: z.number().int().min(30).max(120).default(60),
+    note: z.string().trim().max(300, 'Ghi chú tối đa 300 ký tự.').optional(),
+  })
+  .refine((d) => Boolean(d.scheduledAt) || Boolean(d.scheduledSlots && d.scheduledSlots.length > 0), {
+    message: 'Vui lòng chọn thời gian hẹn tập.',
+    path: ['scheduledAt'],
+  });
 
 const VN_OFFSET_MS = 7 * 3_600_000;
 
@@ -599,13 +610,30 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
       },
     });
 
+    const now = new Date();
     const activeGymMembership =
       member?.memberships.find((m) => m.plan.type !== 'PT_PACK') ?? null;
     const activePtPacks = (member?.memberships ?? []).filter(
-      (m) => m.plan.type === 'PT_PACK' && (m.sessionsLeft ?? 0) > 0
+      (m) =>
+        m.plan.type === 'PT_PACK' &&
+        (m.sessionsLeft ?? 0) > 0 &&
+        (!m.endDate || m.endDate.getTime() > now.getTime())
     );
     const activePtPrimary = activePtPacks[0] ?? null;
     const totalPtSessionsLeft = activePtPacks.reduce((sum, m) => sum + (m.sessionsLeft ?? 0), 0);
+    const reservedPtSessions = member
+      ? await prisma.ptBooking.count({
+          where: {
+            memberId: member.id,
+            status: { in: ['PENDING', 'CONFIRMED'] },
+            scheduledAt: { gt: now },
+          },
+        })
+      : 0;
+    const totalPtPackSessions = activePtPacks.reduce(
+      (sum, m) => sum + (m.plan.totalSessions ?? 0),
+      0
+    );
 
     const daysLeft = activeGymMembership?.endDate
       ? Math.max(0, Math.ceil((activeGymMembership.endDate.getTime() - Date.now()) / 86_400_000))
@@ -636,9 +664,14 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
         activePtMembership: activePtPrimary
           ? {
               id: activePtPrimary.id,
-              planName: activePtPrimary.plan.name,
+              planName:
+                activePtPacks.length > 1
+                  ? `${activePtPrimary.plan.name} (+${activePtPacks.length - 1} gói PT)`
+                  : activePtPrimary.plan.name,
               sessionsLeft: totalPtSessionsLeft,
-              totalSessions: activePtPrimary.plan.totalSessions,
+              reservedSessions: reservedPtSessions,
+              bookableSessions: Math.max(0, totalPtSessionsLeft - reservedPtSessions),
+              totalSessions: totalPtPackSessions || activePtPrimary.plan.totalSessions,
               endDate: activePtPrimary.endDate,
             }
           : null,
@@ -659,6 +692,27 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
   }
 
   const dynOffline = generateDynamicQrToken('QR-Q1-MEMBER-001');
+  const offlinePtPacks = Array.from(membershipStore.values()).filter(
+    (m) =>
+      m.memberId === req.user!.id &&
+      m.status === MembershipStatus.ACTIVE &&
+      PLAN_CATALOG.get(m.planId)?.type === PlanType.PT_PACK &&
+      (m.sessionsLeft ?? 0) > 0 &&
+      (!m.endDate || m.endDate.getTime() > Date.now())
+  );
+  const offlinePtPrimary = offlinePtPacks[0] ?? null;
+  const offlineTotalPtLeft = offlinePtPacks.reduce((sum, m) => sum + (m.sessionsLeft ?? 0), 0);
+  const offlineReservedPt = Array.from(ptBookingStore.values()).filter(
+    (b) =>
+      b.memberId === req.user!.id &&
+      (b.status === 'PENDING' || b.status === 'CONFIRMED') &&
+      b.scheduledAt.getTime() > Date.now()
+  ).length;
+  const offlineTotalPtCap = offlinePtPacks.reduce(
+    (sum, m) => sum + (PLAN_CATALOG.get(m.planId)?.totalSessions ?? 0),
+    0
+  );
+
   res.status(200).json({
     success: true,
     data: {
@@ -676,9 +730,22 @@ portalRoutes.get('/member-overview', authMiddleware, async (req: Request, res: R
         daysLeft: 28,
         sessionsLeft: null,
       },
-      activePtMembership: null,
+      activePtMembership: offlinePtPrimary
+        ? {
+            id: offlinePtPrimary.id,
+            planName:
+              offlinePtPacks.length > 1
+                ? `${PLAN_CATALOG.get(offlinePtPrimary.planId)?.name ?? 'Gói PT 1:1'} (+${offlinePtPacks.length - 1} gói PT)`
+                : (PLAN_CATALOG.get(offlinePtPrimary.planId)?.name ?? 'Gói PT 1:1'),
+            sessionsLeft: offlineTotalPtLeft,
+            reservedSessions: offlineReservedPt,
+            bookableSessions: Math.max(0, offlineTotalPtLeft - offlineReservedPt),
+            totalSessions: offlineTotalPtCap || (PLAN_CATALOG.get(offlinePtPrimary.planId)?.totalSessions ?? null),
+            endDate: offlinePtPrimary.endDate,
+          }
+        : null,
       totalCheckIns: 12,
-      totalPtBookings: 0,
+      totalPtBookings: Array.from(ptBookingStore.values()).filter((b) => b.memberId === req.user!.id).length,
       availableVouchers: 2,
       upcomingBookings: [],
     },
@@ -966,14 +1033,33 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
     return;
   }
 
-  const scheduledDate = new Date(parsed.data.scheduledAt);
-  if (scheduledDate.getTime() <= Date.now()) {
-    res.status(422).json({
-      success: false,
-      message: 'Thời gian đặt lịch PT phải ở trong tương lai.',
-      code: 'INVALID_SCHEDULE_TIME',
-    });
-    return;
+  const rawSlots =
+    parsed.data.scheduledSlots && parsed.data.scheduledSlots.length > 0
+      ? parsed.data.scheduledSlots
+      : [parsed.data.scheduledAt!];
+  const slotDates = Array.from(new Set(rawSlots.map((s) => new Date(s).toISOString())))
+    .map((iso) => new Date(iso))
+    .sort((a, b) => a.getTime() - b.getTime());
+
+  const nowMs = Date.now();
+  for (let i = 0; i < slotDates.length; i += 1) {
+    const slotDate = slotDates[i]!;
+    if (Number.isNaN(slotDate.getTime()) || slotDate.getTime() <= nowMs) {
+      res.status(422).json({
+        success: false,
+        message: 'Thời gian đặt lịch PT phải ở trong tương lai.',
+        code: 'INVALID_SCHEDULE_TIME',
+      });
+      return;
+    }
+    if (i > 0 && slotDate.getTime() - slotDates[i - 1]!.getTime() < 59 * 60_000) {
+      res.status(422).json({
+        success: false,
+        message: 'Các buổi tập trong cùng đợt đặt lịch phải cách nhau tối thiểu 60 phút.',
+        code: 'INVALID_SCHEDULE_TIME',
+      });
+      return;
+    }
   }
 
   if (await isDatabaseReachable()) {
@@ -1003,7 +1089,7 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
       return;
     }
 
-    const activePtPack = await prisma.membership.findFirst({
+    const activePtPacks = await prisma.membership.findMany({
       where: {
         memberId: member.id,
         status: 'ACTIVE',
@@ -1013,7 +1099,8 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
       },
       select: { id: true, sessionsLeft: true },
     });
-    if (!activePtPack) {
+    const totalPtSessionsLeft = activePtPacks.reduce((sum, p) => sum + (p.sessionsLeft ?? 0), 0);
+    if (totalPtSessionsLeft <= 0) {
       res.status(422).json({
         success: false,
         message: 'Bạn cần đăng ký Gói PT 1:1 còn buổi hiệu lực để đặt lịch kèm riêng với HLV.',
@@ -1022,77 +1109,123 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
       return;
     }
 
-    // Check Trainer working hours & off-days in Vietnam timezone (UTC+7)
-    const { hour: schedHour, day: schedDay } = getVietnamHourAndDay(scheduledDate);
-    if (
-      trainer.offDays.includes(schedDay) ||
-      schedHour < trainer.workStartHour ||
-      schedHour >= trainer.workEndHour
-    ) {
+    const upcomingReservedCount = await prisma.ptBooking.count({
+      where: {
+        memberId: member.id,
+        status: { in: ['PENDING', 'CONFIRMED'] },
+        scheduledAt: { gt: new Date() },
+      },
+    });
+    const availableBookableSessions = Math.max(0, totalPtSessionsLeft - upcomingReservedCount);
+    if (slotDates.length > availableBookableSessions) {
       res.status(422).json({
         success: false,
-        message: `Khung giờ này nằm ngoài lịch làm việc của HLV (${String(trainer.workStartHour).padStart(2, '0')}:00–${String(trainer.workEndHour).padStart(2, '0')}:00) hoặc rơi vào ngày nghỉ của HLV.`,
-        code: 'OUTSIDE_TRAINER_HOURS',
+        message: `Số buổi đặt (${slotDates.length} buổi) vượt quá số buổi PT khả dụng còn lại (${availableBookableSessions} buổi chưa đặt / tổng ${totalPtSessionsLeft} buổi). Vui lòng giảm số buổi hoặc mua thêm gói PT 1:1.`,
+        code: 'PT_QUOTA_EXCEEDED',
       });
       return;
     }
 
-    // Cross-conflict check against Trainer's scheduled Group Classes
-    const bookingEnd = new Date(scheduledDate.getTime() + parsed.data.durationMin * 60_000);
-    const classConflict = await prisma.classSession.findFirst({
-      where: {
-        trainerId: trainer.id,
-        status: 'SCHEDULED',
-        startsAt: { lt: bookingEnd },
-        endsAt: { gt: scheduledDate },
-      },
-      include: { gymClass: { select: { name: true } } },
-    });
-    if (classConflict) {
-      res.status(409).json({
-        success: false,
-        message: `HLV đang đứng lớp nhóm ${classConflict.gymClass.name} trong khung giờ này. Vui lòng chọn giờ khác.`,
-        code: 'PT_CLASS_CONFLICT',
+    for (const scheduledDate of slotDates) {
+      // Check Trainer working hours & off-days in Vietnam timezone (UTC+7)
+      const { hour: schedHour, day: schedDay } = getVietnamHourAndDay(scheduledDate);
+      if (
+        trainer.offDays.includes(schedDay) ||
+        schedHour < trainer.workStartHour ||
+        schedHour >= trainer.workEndHour
+      ) {
+        res.status(422).json({
+          success: false,
+          message: `Khung giờ ${formatVietnamDateTime(scheduledDate)} nằm ngoài lịch làm việc của HLV (${String(trainer.workStartHour).padStart(2, '0')}:00–${String(trainer.workEndHour).padStart(2, '0')}:00) hoặc rơi vào ngày nghỉ của HLV.`,
+          code: 'OUTSIDE_TRAINER_HOURS',
+        });
+        return;
+      }
+
+      // Cross-conflict check against Trainer's scheduled Group Classes
+      const bookingEnd = new Date(scheduledDate.getTime() + parsed.data.durationMin * 60_000);
+      const classConflict = await prisma.classSession.findFirst({
+        where: {
+          trainerId: trainer.id,
+          status: 'SCHEDULED',
+          startsAt: { lt: bookingEnd },
+          endsAt: { gt: scheduledDate },
+        },
+        include: { gymClass: { select: { name: true } } },
       });
-      return;
+      if (classConflict) {
+        res.status(409).json({
+          success: false,
+          message: `HLV đang đứng lớp nhóm ${classConflict.gymClass.name} vào khung giờ ${formatVietnamDateTime(scheduledDate)}. Vui lòng chọn giờ khác.`,
+          code: 'PT_CLASS_CONFLICT',
+        });
+        return;
+      }
+
+      const windowStart = new Date(scheduledDate.getTime() - 59 * 60_000);
+      const windowEnd = new Date(scheduledDate.getTime() + 59 * 60_000);
+      const conflict = await prisma.ptBooking.findFirst({
+        where: {
+          trainerId: trainer.id,
+          status: { in: ['PENDING', 'CONFIRMED'] },
+          scheduledAt: { gte: windowStart, lte: windowEnd },
+        },
+      });
+      if (conflict) {
+        res.status(409).json({
+          success: false,
+          message: `HLV đã có lịch hẹn vào khung giờ ${formatVietnamDateTime(scheduledDate)}. Vui lòng chọn ngày hoặc giờ khác.`,
+          code: 'PT_SLOT_CONFLICT',
+        });
+        return;
+      }
     }
 
-    const windowStart = new Date(scheduledDate.getTime() - 59 * 60_000);
-    const windowEnd = new Date(scheduledDate.getTime() + 59 * 60_000);
-    const conflict = await prisma.ptBooking.findFirst({
-      where: {
-        trainerId: trainer.id,
-        status: { in: ['PENDING', 'CONFIRMED'] },
-        scheduledAt: { gte: windowStart, lte: windowEnd },
-      },
-    });
-    if (conflict) {
-      res.status(409).json({
-        success: false,
-        message: 'HLV đã có lịch hẹn trong khung giờ này. Vui lòng chọn giờ khác.',
-        code: 'PT_SLOT_CONFLICT',
-      });
-      return;
-    }
+    const createdList = await prisma.$transaction(
+      slotDates.map((scheduledDate) =>
+        prisma.ptBooking.create({
+          data: {
+            memberId: member.id,
+            trainerId: trainer.id,
+            branchId: trainer.branchId,
+            scheduledAt: scheduledDate,
+            durationMin: parsed.data.durationMin,
+            note: parsed.data.note ?? null,
+            status: 'PENDING',
+          },
+        })
+      )
+    );
 
-    const created = await prisma.ptBooking.create({
-      data: {
-        memberId: member.id,
-        trainerId: trainer.id,
-        branchId: trainer.branchId,
-        scheduledAt: scheduledDate,
-        durationMin: parsed.data.durationMin,
-        note: parsed.data.note ?? null,
-        status: 'PENDING',
-      },
-    });
+    const firstCreated = createdList[0]!;
+    const mappedBookings: PtBookingRecord[] = createdList.map((created) => ({
+      id: created.id,
+      memberId: created.memberId,
+      trainerId: created.trainerId,
+      trainerName: trainer.user.fullName,
+      trainerSpecialty: trainer.specialty ?? 'Personal Trainer',
+      branchId: created.branchId,
+      branchName: trainer.branch.name,
+      scheduledAt: created.scheduledAt,
+      durationMin: created.durationMin,
+      note: created.note,
+      status: created.status,
+      cancelledAt: created.cancelledAt,
+      createdAt: created.createdAt,
+    }));
 
     notificationService.createWithDedupe({
       userId: trainer.userId,
       type: NotificationType.BOOKING_CONFIRMATION,
-      title: `Yêu cầu đặt lịch PT 1:1 mới từ ${req.user!.fullName}`,
-      content: `Học viên ${req.user!.fullName} vừa đặt lịch PT lúc ${formatVietnamDateTime(scheduledDate)} (${parsed.data.durationMin} phút).`,
-      dedupeKey: `pt_req_trainer_${created.id}`,
+      title:
+        mappedBookings.length > 1
+          ? `Yêu cầu đặt lịch PT định kỳ (${mappedBookings.length} buổi) từ ${req.user!.fullName}`
+          : `Yêu cầu đặt lịch PT 1:1 mới từ ${req.user!.fullName}`,
+      content:
+        mappedBookings.length > 1
+          ? `Học viên ${req.user!.fullName} vừa đặt chuỗi ${mappedBookings.length} buổi PT (${parsed.data.durationMin} phút/buổi), bắt đầu từ ${formatVietnamDateTime(slotDates[0]!)}.`
+          : `Học viên ${req.user!.fullName} vừa đặt lịch PT lúc ${formatVietnamDateTime(slotDates[0]!)} (${parsed.data.durationMin} phút).`,
+      dedupeKey: `pt_req_trainer_${firstCreated.id}`,
     });
 
     await auditService.log({
@@ -1101,27 +1234,23 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
       branchId: trainer.branchId,
       action: 'PT_BOOKING_CREATED',
       entityType: 'PT_BOOKING',
-      entityId: created.id,
+      entityId: firstCreated.id,
       outcome: AuditOutcome.SUCCESS,
-      afterJson: { trainerId: trainer.id, scheduledAt: scheduledDate.toISOString() },
+      afterJson: {
+        trainerId: trainer.id,
+        bookingMode: parsed.data.bookingMode ?? (mappedBookings.length > 1 ? 'WEEKLY' : 'SINGLE'),
+        createdCount: mappedBookings.length,
+        scheduledAt: slotDates[0]!.toISOString(),
+        scheduledSlots: slotDates.map((d) => d.toISOString()),
+      },
     });
 
     res.status(201).json({
       success: true,
       data: {
-        id: created.id,
-        memberId: created.memberId,
-        trainerId: created.trainerId,
-        trainerName: trainer.user.fullName,
-        trainerSpecialty: trainer.specialty ?? 'Personal Trainer',
-        branchId: created.branchId,
-        branchName: trainer.branch.name,
-        scheduledAt: created.scheduledAt,
-        durationMin: created.durationMin,
-        note: created.note,
-        status: created.status,
-        cancelledAt: created.cancelledAt,
-        createdAt: created.createdAt,
+        ...mappedBookings[0]!,
+        createdCount: mappedBookings.length,
+        bookings: mappedBookings,
       },
     });
     return;
@@ -1137,19 +1266,20 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
     return;
   }
 
-  // Offline quota check: if member holds memberships in memory, require an ACTIVE PT_PACK with sessionsLeft > 0
+  // Offline quota check: if member holds memberships in memory, require an ACTIVE PT_PACK with sufficient sessions
   const userMemberships = Array.from(membershipStore.values()).filter(
     (m) => m.memberId === req.user!.id
   );
   if (userMemberships.length > 0) {
-    const hasActivePt = userMemberships.some(
+    const activePtPacks = userMemberships.filter(
       (m) =>
         m.status === MembershipStatus.ACTIVE &&
         PLAN_CATALOG.get(m.planId)?.type === PlanType.PT_PACK &&
         (m.sessionsLeft ?? 0) > 0 &&
         (!m.endDate || m.endDate.getTime() > Date.now())
     );
-    if (!hasActivePt) {
+    const totalPtSessionsLeft = activePtPacks.reduce((sum, m) => sum + (m.sessionsLeft ?? 0), 0);
+    if (totalPtSessionsLeft <= 0) {
       res.status(422).json({
         success: false,
         message: 'Bạn cần đăng ký Gói PT 1:1 còn buổi hiệu lực để đặt lịch kèm riêng với HLV.',
@@ -1157,83 +1287,119 @@ portalRoutes.post('/pt-bookings', authMiddleware, async (req: Request, res: Resp
       });
       return;
     }
-  }
 
-  // Offline Trainer schedule override check in Vietnam timezone (UTC+7)
-  const offlineSched =
-    offlineTrainerScheduleStore.get(trainer.userId) ?? offlineTrainerScheduleStore.get(trainer.id);
-  if (offlineSched) {
-    const { hour: schedHour, day: schedDay } = getVietnamHourAndDay(scheduledDate);
-    if (
-      offlineSched.offDays.includes(schedDay) ||
-      schedHour < offlineSched.workStartHour ||
-      schedHour >= offlineSched.workEndHour
-    ) {
+    const upcomingReservedCount = Array.from(ptBookingStore.values()).filter(
+      (b) =>
+        b.memberId === req.user!.id &&
+        (b.status === 'PENDING' || b.status === 'CONFIRMED') &&
+        b.scheduledAt.getTime() > Date.now()
+    ).length;
+    const availableBookableSessions = Math.max(0, totalPtSessionsLeft - upcomingReservedCount);
+    if (slotDates.length > availableBookableSessions) {
       res.status(422).json({
         success: false,
-        message: `Khung giờ này nằm ngoài lịch làm việc của HLV (${String(offlineSched.workStartHour).padStart(2, '0')}:00–${String(offlineSched.workEndHour).padStart(2, '0')}:00) hoặc rơi vào ngày nghỉ của HLV.`,
-        code: 'OUTSIDE_TRAINER_HOURS',
+        message: `Số buổi đặt (${slotDates.length} buổi) vượt quá số buổi PT khả dụng còn lại (${availableBookableSessions} buổi chưa đặt / tổng ${totalPtSessionsLeft} buổi). Vui lòng giảm số buổi hoặc mua thêm gói PT 1:1.`,
+        code: 'PT_QUOTA_EXCEEDED',
       });
       return;
     }
   }
 
-  // Offline Cross-Conflict check against Group Class Sessions
-  const bookingEnd = new Date(scheduledDate.getTime() + parsed.data.durationMin * 60_000);
-  for (const sess of classSessionStore.values()) {
-    if (
-      (sess.trainerId === trainer.userId || sess.trainerId === trainer.id) &&
-      sess.startsAt < bookingEnd &&
-      sess.endsAt > scheduledDate
-    ) {
-      res.status(409).json({
-        success: false,
-        message: `HLV đang đứng lớp nhóm ${sess.name} trong khung giờ này. Vui lòng chọn giờ khác.`,
-        code: 'PT_CLASS_CONFLICT',
-      });
-      return;
+  // Offline Trainer schedule override & conflict checks for every slot
+  const offlineSched =
+    offlineTrainerScheduleStore.get(trainer.userId) ?? offlineTrainerScheduleStore.get(trainer.id);
+  for (const scheduledDate of slotDates) {
+    if (offlineSched) {
+      const { hour: schedHour, day: schedDay } = getVietnamHourAndDay(scheduledDate);
+      if (
+        offlineSched.offDays.includes(schedDay) ||
+        schedHour < offlineSched.workStartHour ||
+        schedHour >= offlineSched.workEndHour
+      ) {
+        res.status(422).json({
+          success: false,
+          message: `Khung giờ ${formatVietnamDateTime(scheduledDate)} nằm ngoài lịch làm việc của HLV (${String(offlineSched.workStartHour).padStart(2, '0')}:00–${String(offlineSched.workEndHour).padStart(2, '0')}:00) hoặc rơi vào ngày nghỉ của HLV.`,
+          code: 'OUTSIDE_TRAINER_HOURS',
+        });
+        return;
+      }
+    }
+
+    const bookingEnd = new Date(scheduledDate.getTime() + parsed.data.durationMin * 60_000);
+    for (const sess of classSessionStore.values()) {
+      if (
+        (sess.trainerId === trainer.userId || sess.trainerId === trainer.id) &&
+        sess.startsAt < bookingEnd &&
+        sess.endsAt > scheduledDate
+      ) {
+        res.status(409).json({
+          success: false,
+          message: `HLV đang đứng lớp nhóm ${sess.name} vào khung giờ ${formatVietnamDateTime(scheduledDate)}. Vui lòng chọn giờ khác.`,
+          code: 'PT_CLASS_CONFLICT',
+        });
+        return;
+      }
+    }
+
+    for (const existing of ptBookingStore.values()) {
+      if (
+        existing.trainerId === trainer.id &&
+        (existing.status === 'PENDING' || existing.status === 'CONFIRMED') &&
+        Math.abs(existing.scheduledAt.getTime() - scheduledDate.getTime()) < 59 * 60_000
+      ) {
+        res.status(409).json({
+          success: false,
+          message: `HLV đã có lịch hẹn vào khung giờ ${formatVietnamDateTime(scheduledDate)}. Vui lòng chọn ngày hoặc giờ khác.`,
+          code: 'PT_SLOT_CONFLICT',
+        });
+        return;
+      }
     }
   }
 
-  for (const existing of ptBookingStore.values()) {
-    if (
-      existing.trainerId === trainer.id &&
-      (existing.status === 'PENDING' || existing.status === 'CONFIRMED') &&
-      Math.abs(existing.scheduledAt.getTime() - scheduledDate.getTime()) < 59 * 60_000
-    ) {
-      res.status(409).json({
-        success: false,
-        message: 'HLV đã có lịch hẹn trong khung giờ này. Vui lòng chọn giờ khác.',
-        code: 'PT_SLOT_CONFLICT',
-      });
-      return;
-    }
-  }
+  const createdRecords: PtBookingRecord[] = slotDates.map((scheduledDate, idx) => {
+    const rec: PtBookingRecord = {
+      id: `ptb_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+      memberId: req.user!.id,
+      trainerId: trainer.id,
+      trainerName: trainer.name,
+      trainerSpecialty: trainer.spec,
+      branchId: trainer.branchId,
+      branchName: trainer.branchName,
+      scheduledAt: scheduledDate,
+      durationMin: parsed.data.durationMin,
+      note: parsed.data.note ?? null,
+      status: 'PENDING',
+      cancelledAt: null,
+      createdAt: new Date(),
+    };
+    ptBookingStore.set(rec.id, rec);
+    return rec;
+  });
 
-  const rec: PtBookingRecord = {
-    id: `ptb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    memberId: req.user!.id,
-    trainerId: trainer.id,
-    trainerName: trainer.name,
-    trainerSpecialty: trainer.spec,
-    branchId: trainer.branchId,
-    branchName: trainer.branchName,
-    scheduledAt: scheduledDate,
-    durationMin: parsed.data.durationMin,
-    note: parsed.data.note ?? null,
-    status: 'PENDING',
-    cancelledAt: null,
-    createdAt: new Date(),
-  };
-  ptBookingStore.set(rec.id, rec);
+  const firstRec = createdRecords[0]!;
   notificationService.createWithDedupe({
     userId: trainer.userId,
     type: NotificationType.BOOKING_CONFIRMATION,
-    title: `Yêu cầu đặt lịch PT 1:1 mới từ ${req.user!.fullName}`,
-    content: `Học viên ${req.user!.fullName} vừa đặt lịch PT lúc ${formatVietnamDateTime(scheduledDate)} (${parsed.data.durationMin} phút).`,
-    dedupeKey: `pt_req_trainer_${rec.id}`,
+    title:
+      createdRecords.length > 1
+        ? `Yêu cầu đặt lịch PT định kỳ (${createdRecords.length} buổi) từ ${req.user!.fullName}`
+        : `Yêu cầu đặt lịch PT 1:1 mới từ ${req.user!.fullName}`,
+    content:
+      createdRecords.length > 1
+        ? `Học viên ${req.user!.fullName} vừa đặt chuỗi ${createdRecords.length} buổi PT (${parsed.data.durationMin} phút/buổi), bắt đầu từ ${formatVietnamDateTime(slotDates[0]!)}.`
+        : `Học viên ${req.user!.fullName} vừa đặt lịch PT lúc ${formatVietnamDateTime(slotDates[0]!)} (${parsed.data.durationMin} phút).`,
+    dedupeKey: `pt_req_trainer_${firstRec.id}`,
   });
-  res.status(201).json({ success: true, data: rec });
+
+  res.status(201).json({
+    success: true,
+    data: {
+      ...firstRec,
+      createdCount: createdRecords.length,
+      bookings: createdRecords,
+    },
+  });
 });
 
 portalRoutes.patch('/pt-bookings/:id/cancel', authMiddleware, async (req: Request, res: Response) => {
