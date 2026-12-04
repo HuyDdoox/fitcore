@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Menu, User, X } from 'lucide-react';
 import { Role } from '@gympilot/shared';
 import { FitCoreLogo } from './FitCoreLogo';
-import { useAuthStore } from '@/lib/auth-store';
+import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/lib/toast';
 
 const PUBLIC_LINKS = [
@@ -21,7 +21,7 @@ const PUBLIC_LINKS = [
 export function PublicHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuthStore();
+  const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {

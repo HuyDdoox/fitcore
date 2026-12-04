@@ -7,8 +7,8 @@ import { z } from 'zod';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { Role, type ApiResponse, type AuthResponseDto } from '@gympilot/shared';
 import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
+import { useAuth } from '@/contexts/AuthContext';
 import { apiClient } from '@/lib/api';
-import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 
 const loginSchema = z.object({
@@ -55,7 +55,7 @@ const DEMO_ACCOUNTS = [
 
 export default function LoginPage() {
   const router = useRouter();
-  const setAuth = useAuthStore((s) => s.setAuth);
+  const { setAuth } = useAuth();
   const [mode, setMode] = useState<'LOGIN' | 'REGISTER' | 'FORGOT'>('LOGIN');
   const [showPass, setShowPass] = useState(false);
 
