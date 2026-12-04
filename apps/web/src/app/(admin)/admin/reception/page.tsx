@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
 
@@ -216,6 +217,10 @@ export default function ReceptionDeskPage() {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useRealtimeListener(['checkins', 'payments', 'members', 'classes'], () => {
+    void loadAll();
+  });
 
   useEffect(() => {
     if (!posMemberId) {

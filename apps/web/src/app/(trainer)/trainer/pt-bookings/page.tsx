@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, CheckCircle2, Search, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
@@ -29,6 +29,7 @@ const STATUS_BADGE: Record<TrainerPtItem['status'], { label: string; cls: string
 };
 
 export default function TrainerPtBookingsPage() {
+  const queryClient = useQueryClient();
   const [statusTab, setStatusTab] = useState<'ALL' | TrainerPtItem['status']>('ALL');
   const [search, setSearch] = useState('');
   const [modalAction, setModalAction] = useState<{
@@ -65,7 +66,17 @@ export default function TrainerPtBookingsPage() {
     status: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED',
     note?: string
   ) => {
+    const previous = queryClient.getQueryData<TrainerPtItem[]>(['trainer-pt-bookings']);
     setBusyId(id);
+    setModalAction(null);
+    setActionNote('');
+    queryClient.setQueryData<TrainerPtItem[]>(['trainer-pt-bookings'], (prev) =>
+      (prev ?? []).map((row) =>
+        row.id === id
+          ? { ...row, status, note: note?.trim() ? note.trim() : row.note }
+          : row
+      )
+    );
     try {
       await apiClient.patch(`/trainer/pt-bookings/${id}/status`, {
         status,
@@ -78,10 +89,9 @@ export default function TrainerPtBookingsPage() {
             ? 'Đã đánh dấu hoàn thành buổi tập!'
             : 'Đã hủy lịch hẹn PT';
       toast.success(label, 'Thông báo đã được gửi tự động tới học viên.');
-      setModalAction(null);
-      setActionNote('');
-      await refetch();
+      void refetch();
     } catch (err) {
+      if (previous) queryClient.setQueryData(['trainer-pt-bookings'], previous);
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
         'Không thể cập nhật trạng thái lịch hẹn PT.';

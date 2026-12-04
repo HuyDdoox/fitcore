@@ -110,53 +110,59 @@ export function NotificationBell({ variant = 'light' }: { variant?: 'light' | 'd
   if (!user) return null;
 
   const markSingleRead = async (id: string, showToast = true) => {
+    type BellCache = {
+      items: UserNotificationItem[];
+      unreadCount: number;
+      total: number;
+    };
+    const previous = queryClient.getQueryData<BellCache>(queryKey);
+    queryClient.setQueryData<BellCache>(queryKey, (prev) => {
+      if (!prev) return prev;
+      let decremented = 0;
+      const nextItems = prev.items.map((n) => {
+        if (n.id === id && !n.isRead) {
+          decremented = 1;
+          return { ...n, isRead: true };
+        }
+        return n;
+      });
+      return {
+        ...prev,
+        items: nextItems,
+        unreadCount: Math.max(0, prev.unreadCount - decremented),
+      };
+    });
     try {
       await apiClient.patch(`/notifications/${id}/read`);
-      queryClient.setQueryData<{
-        items: UserNotificationItem[];
-        unreadCount: number;
-        total: number;
-      }>(queryKey, (prev) => {
-        if (!prev) return prev;
-        let decremented = 0;
-        const nextItems = prev.items.map((n) => {
-          if (n.id === id && !n.isRead) {
-            decremented = 1;
-            return { ...n, isRead: true };
-          }
-          return n;
-        });
-        return {
-          ...prev,
-          items: nextItems,
-          unreadCount: Math.max(0, prev.unreadCount - decremented),
-        };
-      });
       if (showToast) toast.info('Đã đánh dấu đã đọc');
     } catch {
+      if (previous) queryClient.setQueryData<BellCache>(queryKey, previous);
       if (showToast) toast.error('Không thể cập nhật thông báo');
     }
   };
 
   const markAllRead = async () => {
+    type BellCache = {
+      items: UserNotificationItem[];
+      unreadCount: number;
+      total: number;
+    };
+    const previous = queryClient.getQueryData<BellCache>(queryKey);
     setBusyAll(true);
+    queryClient.setQueryData<BellCache>(queryKey, (prev) =>
+      prev
+        ? {
+            ...prev,
+            items: prev.items.map((n) => ({ ...n, isRead: true })),
+            unreadCount: 0,
+          }
+        : prev
+    );
     try {
       await apiClient.patch('/notifications/read-all');
-      queryClient.setQueryData<{
-        items: UserNotificationItem[];
-        unreadCount: number;
-        total: number;
-      }>(queryKey, (prev) =>
-        prev
-          ? {
-              ...prev,
-              items: prev.items.map((n) => ({ ...n, isRead: true })),
-              unreadCount: 0,
-            }
-          : prev
-      );
       toast.success('Đã đọc tất cả thông báo');
     } catch {
+      if (previous) queryClient.setQueryData<BellCache>(queryKey, previous);
       toast.error('Không thể cập nhật thông báo');
     } finally {
       setBusyAll(false);

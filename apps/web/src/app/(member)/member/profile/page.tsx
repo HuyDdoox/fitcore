@@ -27,6 +27,7 @@ import { PasswordField } from '@/components/ui/PasswordField';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { computeBmiInfo, FITNESS_GOAL_OPTIONS } from '@/lib/personal-utils';
+import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
 import { uploadImageFile } from '@/lib/upload';
 
@@ -190,6 +191,19 @@ export default function MemberProfilePage() {
     void loadProfile();
   }, [loadProfile]);
 
+  useRealtimeListener(['profile', 'checkins', 'payments'], () => {
+    void apiClient
+      .get<ApiResponse<ProfileResponse>>('/portal/profile', {
+        headers: { 'x-bypass-cache': '1' },
+      })
+      .then((res) => {
+        if (res.data.success) {
+          setProfile(res.data.data);
+        }
+      })
+      .catch(() => {});
+  });
+
   useEffect(() => {
     if (!qrExpiresAt) return;
     const timer = window.setInterval(() => {
@@ -300,17 +314,31 @@ export default function MemberProfilePage() {
       toast.error('Lý do quá ngắn', 'Vui lòng nhập lý do bảo lưu tối thiểu 5 ký tự.');
       return;
     }
+    const previous = profile;
     setBusySubId(subId);
+    setFreezeTargetId(null);
+    setFreezeReason('');
+    setProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            memberships: (prev.memberships ?? []).map((m) =>
+              m.id === subId
+                ? { ...m, status: 'FROZEN', canFreeze: false, canUnfreeze: true }
+                : m
+            ),
+          }
+        : prev
+    );
     try {
       await apiClient.post(`/portal/memberships/${subId}/freeze`, { reason: cleanReason });
       toast.success(
         'Đã tạm bảo lưu gói tập!',
         'Ngày sử dụng đã được đóng băng. Khi quay lại tập hãy bấm "Mở lại gói" để cộng bù ngày.'
       );
-      setFreezeTargetId(null);
-      setFreezeReason('');
-      await loadProfile();
+      void loadProfile();
     } catch (err) {
+      if (previous) setProfile(previous);
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
         'Không thể tạm bảo lưu gói này.';
@@ -321,7 +349,20 @@ export default function MemberProfilePage() {
   };
 
   const handleSelfUnfreeze = async (subId: string) => {
+    const previous = profile;
     setBusySubId(subId);
+    setProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            memberships: (prev.memberships ?? []).map((m) =>
+              m.id === subId
+                ? { ...m, status: 'ACTIVE', canFreeze: true, canUnfreeze: false }
+                : m
+            ),
+          }
+        : prev
+    );
     try {
       await apiClient.post(`/portal/memberships/${subId}/unfreeze`, {
         reason: 'Hội viên quay lại tập luyện',
@@ -330,8 +371,9 @@ export default function MemberProfilePage() {
         'Đã mở lại gói tập thành công!',
         'Hệ thống đã tự động cộng bù toàn bộ thời gian bảo lưu vào ngày hết hạn.'
       );
-      await loadProfile();
+      void loadProfile();
     } catch (err) {
+      if (previous) setProfile(previous);
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
         'Không thể mở lại gói tập.';

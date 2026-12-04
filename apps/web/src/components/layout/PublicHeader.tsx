@@ -8,6 +8,7 @@ import { Role } from '@gympilot/shared';
 import { FitCoreLogo } from './FitCoreLogo';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAuth } from '@/contexts/AuthContext';
+import { prefetchApiUrl } from '@/lib/api';
 import { toast } from '@/lib/toast';
 
 const PUBLIC_LINKS = [
@@ -52,6 +53,22 @@ export function PublicHeader() {
             ? 'KẾ TOÁN'
             : 'QUẢN TRỊ';
 
+  const handlePrefetch = (href: string) => {
+    if (href === '/') {
+      prefetchApiUrl('/home');
+    } else if (href === '/trainers') {
+      prefetchApiUrl('/portal/trainers');
+      prefetchApiUrl('/branches');
+    } else if (href === '/memberships') {
+      prefetchApiUrl('/plans?isActive=true');
+      prefetchApiUrl('/vouchers/public');
+      prefetchApiUrl('/classes/sessions');
+    } else if (href === '/community') {
+      prefetchApiUrl('/posts?limit=6&offset=0');
+      prefetchApiUrl('/reviews?limit=6&offset=0');
+    }
+  };
+
   const handleLogout = async () => {
     await logout();
     toast.info('Đã đăng xuất', 'Hẹn gặp lại bạn tại FitCore!');
@@ -72,6 +89,8 @@ export function PublicHeader() {
               <Link
                 key={item.href}
                 href={item.href}
+                onMouseEnter={() => handlePrefetch(item.href)}
+                onFocus={() => handlePrefetch(item.href)}
                 className={`border-b-2 py-1 transition ${
                   active
                     ? 'border-[#FF5500] text-[#FF5500]'

@@ -7,6 +7,7 @@ import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
+import { useRealtimeListener } from '@/lib/realtime-sync';
 import { formatVnd } from '@/lib/utils';
 
 const AdminPlanBarChart = dynamic(
@@ -65,11 +66,12 @@ export default function AdminOverviewPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null);
 
+  const query =
+    selectedBranchId && selectedBranchId !== 'ALL'
+      ? `?branchId=${encodeURIComponent(selectedBranchId)}`
+      : '';
+
   useEffect(() => {
-    const query =
-      selectedBranchId && selectedBranchId !== 'ALL'
-        ? `?branchId=${encodeURIComponent(selectedBranchId)}`
-        : '';
     void apiClient
       .get<ApiResponse<OverviewData>>(`/reports/overview${query}`)
       .then((res) => {
@@ -81,7 +83,21 @@ export default function AdminOverviewPage() {
       .catch(() => {
         setErrorMsg('Cần đăng nhập tài khoản Quản trị (SUPER_ADMIN / BRANCH_MANAGER / ACCOUNTANT) để xem số liệu.');
       });
-  }, [selectedBranchId]);
+  }, [query]);
+
+  useRealtimeListener(['reports', 'payments', 'checkins', 'members'], () => {
+    void apiClient
+      .get<ApiResponse<OverviewData>>(`/reports/overview${query}`, {
+        headers: { 'x-bypass-cache': '1' },
+      })
+      .then((res) => {
+        if (res.data.success) {
+          setOverview(res.data.data);
+          setErrorMsg(null);
+        }
+      })
+      .catch(() => {});
+  });
 
   const kpis = overview?.kpis;
   const dist = overview?.planDistribution ?? [];

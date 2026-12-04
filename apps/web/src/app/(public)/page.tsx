@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, BadgeCheck, Dumbbell, Layers, Settings, Star, Users, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { useRealtimeListener } from '@/lib/realtime-sync';
 
 type DataSource = 'BRANCHES' | 'PLANS' | 'TRAINERS' | 'CLASSES';
 type SortMode = 'ADMIN_SETUP' | 'TOP_POPULAR';
@@ -223,6 +224,15 @@ export default function PublicHomePage() {
       })
       .catch(() => {});
   }, []);
+
+  useRealtimeListener(['home', 'banners', 'plans', 'reviews', 'classes', 'trainers'], () => {
+    void apiClient
+      .get<ApiResponse<HomePayload>>('/home', { headers: { 'x-bypass-cache': '1' } })
+      .then((res) => {
+        if (res.data.success) setPayload(res.data.data);
+      })
+      .catch(() => {});
+  });
 
   const banners = payload?.banners && payload.banners.length > 0 ? payload.banners : DEFAULT_BANNERS;
   const stats = payload?.stats && payload.stats.length > 0 ? payload.stats : DEFAULT_STATS;

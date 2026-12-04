@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
 import { useLazySlice } from '@/lib/use-lazy-slice';
 
@@ -119,8 +120,27 @@ export default function AdminCommunityPage() {
     void Promise.all([loadReviews(), loadPosts()]);
   }, [loadReviews, loadPosts]);
 
-  // Review Moderation Actions
+  useRealtimeListener(['reviews', 'posts', 'community'], () => {
+    void apiClient
+      .get<ApiResponse<AdminReviewItem[]>>('/reviews/admin', { headers: { 'x-bypass-cache': '1' } })
+      .then((res) => {
+        if (res.data.success) setReviews(res.data.data);
+      })
+      .catch(() => {});
+    void apiClient
+      .get<ApiResponse<AdminPostItem[]>>('/posts/admin', { headers: { 'x-bypass-cache': '1' } })
+      .then((res) => {
+        if (res.data.success) setPosts(res.data.data);
+      })
+      .catch(() => {});
+  });
+
+  // Review Moderation Actions (0ms Optimistic UI + Rollback)
   const setReviewStatus = async (r: AdminReviewItem, nextStatus: 'PUBLISHED' | 'HIDDEN') => {
+    const previous = reviews;
+    setReviews((prev) =>
+      prev.map((item) => (item.id === r.id ? { ...item, status: nextStatus } : item))
+    );
     try {
       const res = await apiClient.patch<ApiResponse<{ id: string; status: string }>>(
         `/reviews/${r.id}`,
@@ -133,15 +153,19 @@ export default function AdminCommunityPage() {
             : 'Đã từ chối / ẩn đánh giá',
           r.title
         );
-        await loadReviews();
       }
     } catch {
+      setReviews(previous);
       toast.error('Thao tác thất bại', 'Không thể cập nhật trạng thái đánh giá.');
     }
   };
 
   const toggleFeaturedReview = async (r: AdminReviewItem) => {
     const nextFeatured = !r.isFeatured;
+    const previous = reviews;
+    setReviews((prev) =>
+      prev.map((item) => (item.id === r.id ? { ...item, isFeatured: nextFeatured } : item))
+    );
     try {
       const res = await apiClient.patch<ApiResponse<{ id: string; isFeatured: boolean }>>(
         `/reviews/${r.id}`,
@@ -152,9 +176,9 @@ export default function AdminCommunityPage() {
           nextFeatured ? 'Đã ghim lên Trang chủ' : 'Đã gỡ ghim Trang chủ',
           r.title
         );
-        await loadReviews();
       }
     } catch {
+      setReviews(previous);
       toast.error('Thao tác thất bại', 'Không thể thay đổi trạng thái nổi bật.');
     }
   };
@@ -197,31 +221,43 @@ export default function AdminCommunityPage() {
   };
 
   const togglePostPublished = async (p: AdminPostItem) => {
+    const previous = posts;
+    const nextPublished = !p.isPublished;
+    setPosts((prev) =>
+      prev.map((item) => (item.id === p.id ? { ...item, isPublished: nextPublished } : item))
+    );
     try {
-      await apiClient.patch(`/posts/${p.id}`, { isPublished: !p.isPublished });
+      await apiClient.patch(`/posts/${p.id}`, { isPublished: nextPublished });
       toast.success(p.isPublished ? 'Đã ẩn bài viết' : 'Đã hiển thị bài viết', p.title);
-      await loadPosts();
     } catch {
+      setPosts(previous);
       toast.error('Thao tác thất bại', 'Không thể cập nhật trạng thái bài viết.');
     }
   };
 
   const togglePostFeatured = async (p: AdminPostItem) => {
+    const previous = posts;
+    const nextFeatured = !p.isFeatured;
+    setPosts((prev) =>
+      prev.map((item) => (item.id === p.id ? { ...item, isFeatured: nextFeatured } : item))
+    );
     try {
-      await apiClient.patch(`/posts/${p.id}`, { isFeatured: !p.isFeatured });
+      await apiClient.patch(`/posts/${p.id}`, { isFeatured: nextFeatured });
       toast.success(p.isFeatured ? 'Đã gỡ nổi bật' : 'Đã ghim bài viết nổi bật', p.title);
-      await loadPosts();
     } catch {
+      setPosts(previous);
       toast.error('Thao tác thất bại', 'Không thể cập nhật trạng thái nổi bật.');
     }
   };
 
   const softDeletePost = async (p: AdminPostItem) => {
+    const previous = posts;
+    setPosts((prev) => prev.filter((item) => item.id !== p.id));
     try {
       await apiClient.delete(`/posts/${p.id}`);
       toast.info('Đã gỡ bài viết', p.title);
-      await loadPosts();
     } catch {
+      setPosts(previous);
       toast.error('Thao tác thất bại', 'Không thể gỡ bài viết.');
     }
   };

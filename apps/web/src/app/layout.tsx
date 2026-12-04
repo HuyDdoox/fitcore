@@ -24,6 +24,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" className={jakarta.variable}>
+      <head>
+        <link rel="preconnect" href="https://fitcore-api-oylw.onrender.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://fitcore-api-oylw.onrender.com" />
+      </head>
       <body className="font-sans bg-[#0A0A0A] text-white">
         <Providers>
           {children}

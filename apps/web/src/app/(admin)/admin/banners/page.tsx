@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
 import { uploadImageFile } from '@/lib/upload';
 
@@ -81,6 +82,15 @@ export default function AdminBannersPage() {
     void loadBanners();
   }, []);
 
+  useRealtimeListener(['banners', 'home'], () => {
+    void apiClient
+      .get<ApiResponse<BannerItem[]>>('/banners', { headers: { 'x-bypass-cache': '1' } })
+      .then((res) => {
+        if (res.data.success) setBanners(res.data.data);
+      })
+      .catch(() => {});
+  });
+
   const openCreate = () => {
     setEditingId(null);
     setForm({ ...EMPTY_FORM, sortOrder: banners.length + 1 });
@@ -132,21 +142,28 @@ export default function AdminBannersPage() {
   };
 
   const toggleActive = async (b: BannerItem) => {
+    const previous = banners;
+    const nextActive = !b.isActive;
+    setBanners((prev) =>
+      prev.map((item) => (item.id === b.id ? { ...item, isActive: nextActive } : item))
+    );
     try {
-      await apiClient.put(`/banners/${b.id}`, { isActive: !b.isActive });
+      await apiClient.put(`/banners/${b.id}`, { isActive: nextActive });
       toast.success('Đã cập nhật trạng thái', b.isActive ? 'Đã ẩn slide khỏi Trang chủ.' : 'Đã bật hiển thị slide.');
-      await loadBanners();
     } catch {
+      setBanners(previous);
       toast.error('Thao tác thất bại', 'Không thể đổi trạng thái banner.');
     }
   };
 
   const handleDelete = async (id: string) => {
+    const previous = banners;
+    setBanners((prev) => prev.filter((item) => item.id !== id));
     try {
       await apiClient.delete(`/banners/${id}`);
       toast.success('Đã xóa mềm Banner', 'Slide đã được gỡ khỏi Trang chủ.');
-      await loadBanners();
     } catch {
+      setBanners(previous);
       toast.error('Thao tác thất bại', 'Không thể xóa banner.');
     }
   };

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Crown, Gift, Search, TicketPlus, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
@@ -46,6 +46,7 @@ interface DiscoverVoucher {
 }
 
 export default function MemberVouchersPage() {
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<'AVAILABLE' | 'USED' | 'EXPIRED'>('AVAILABLE');
   const [search, setSearch] = useState('');
   const [claimCode, setClaimCode] = useState('');
@@ -123,7 +124,31 @@ export default function MemberVouchersPage() {
   };
 
   const handleQuickClaim = async (codeToClaim: string) => {
+    const previous = queryClient.getQueryData<WalletItem[]>(['member-vouchers-wallet']);
+    const matched = discoverVouchers.find((v) => v.code === codeToClaim);
     setClaimingCatalogCode(codeToClaim);
+
+    if (matched) {
+      const optimisticItem: WalletItem = {
+        id: `optimistic_${matched.id}`,
+        code: matched.code,
+        value:
+          matched.discountType === 'PERCENT'
+            ? `-${matched.discountValue}%`
+            : `-${Math.round(matched.discountValue / 1000)}K`,
+        tag: 'ƯU ĐÃI HỘI VIÊN',
+        title: matched.campaignName,
+        exp: new Date(matched.validTo).toLocaleDateString('vi-VN'),
+        accent: 'orange',
+        status: 'AVAILABLE',
+      };
+      queryClient.setQueryData<WalletItem[]>(['member-vouchers-wallet'], (prev) => [
+        optimisticItem,
+        ...(prev ?? []).filter((item) => item.code !== matched.code),
+      ]);
+      setTab('AVAILABLE');
+    }
+
     try {
       const res = await apiClient.post<ApiResponse<{ voucher: { code: string } }>>('/vouchers/claim', {
         code: codeToClaim,
@@ -134,9 +159,10 @@ export default function MemberVouchersPage() {
           'Sẵn sàng áp dụng giảm giá ngay tại trang thanh toán.'
         );
         setTab('AVAILABLE');
-        await refetch();
+        void refetch();
       }
     } catch (err) {
+      if (previous) queryClient.setQueryData(['member-vouchers-wallet'], previous);
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
         'Không thể lưu mã ưu đãi này.';

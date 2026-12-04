@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
@@ -56,6 +56,7 @@ function fmtDate(iso: string): string {
 }
 
 export default function MemberClassesPage() {
+  const queryClient = useQueryClient();
   const [cat, setCat] = useState('TẤT CẢ');
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -128,7 +129,41 @@ export default function MemberClassesPage() {
 
   const handleBookOrCancel = async (cls: UiClass) => {
     const existing = bookedMap[cls.id];
+    const prevSessions = queryClient.getQueryData<UiClass[]>(['class-sessions']);
+    const prevMyBookings = queryClient.getQueryData<ApiMyBooking[]>(['class-my-bookings']);
+
     setBusyId(cls.id);
+    if (existing) {
+      // Optimistic 0ms cancel
+      queryClient.setQueryData<ApiMyBooking[]>(['class-my-bookings'], (prev) =>
+        (prev ?? []).filter((b) => b.sessionId !== cls.id)
+      );
+      queryClient.setQueryData<UiClass[]>(['class-sessions'], (prev) =>
+        (prev ?? []).map((item) =>
+          item.id === cls.id ? { ...item, left: Math.min(item.cap, item.left + 1) } : item
+        )
+      );
+    } else {
+      // Optimistic 0ms book
+      const optimisticStatus = cls.left > 0 ? 'BOOKED' : 'WAITLISTED';
+      queryClient.setQueryData<ApiMyBooking[]>(['class-my-bookings'], (prev) => [
+        ...(prev ?? []),
+        {
+          id: `optimistic_${cls.id}`,
+          sessionId: cls.id,
+          status: optimisticStatus,
+          waitlistPosition: optimisticStatus === 'WAITLISTED' ? 1 : null,
+        },
+      ]);
+      if (cls.left > 0) {
+        queryClient.setQueryData<UiClass[]>(['class-sessions'], (prev) =>
+          (prev ?? []).map((item) =>
+            item.id === cls.id ? { ...item, left: Math.max(0, item.left - 1) } : item
+          )
+        );
+      }
+    }
+
     try {
       if (existing) {
         await apiClient.patch(`/classes/bookings/${existing.bookingId}/cancel`);
@@ -146,8 +181,10 @@ export default function MemberClassesPage() {
           }
         }
       }
-      await Promise.all([refetchSessions(), refetchMyBookings()]);
+      void Promise.all([refetchSessions(), refetchMyBookings()]);
     } catch (err) {
+      if (prevSessions) queryClient.setQueryData(['class-sessions'], prevSessions);
+      if (prevMyBookings) queryClient.setQueryData(['class-my-bookings'], prevMyBookings);
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
         'Không thể thực hiện thao tác đặt/hủy lớp.';

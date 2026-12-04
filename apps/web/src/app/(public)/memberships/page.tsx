@@ -8,6 +8,7 @@ import type { ApiResponse } from '@gympilot/shared';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
+import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
 import { useLazySlice } from '@/lib/use-lazy-slice';
 import { formatVnd } from '@/lib/utils';
@@ -92,10 +93,11 @@ export default function MembershipsPage() {
   const [trialActivated, setTrialActivated] = useState(false);
   const [bookingSessionId, setBookingSessionId] = useState<string | null>(null);
 
-  useEffect(() => {
-    void Promise.all([
+  const refreshCatalog = (bypassCache = false) => {
+    const cfg = bypassCache ? { headers: { 'x-bypass-cache': '1' } } : undefined;
+    return Promise.all([
       apiClient
-        .get<ApiResponse<ApiPlan[]>>('/plans?isActive=true')
+        .get<ApiResponse<ApiPlan[]>>('/plans?isActive=true', cfg)
         .then((res) => {
           if (res.data.success) {
             const sorted = [...res.data.data].sort(
@@ -104,15 +106,19 @@ export default function MembershipsPage() {
             setPlans(sorted);
           }
         })
-        .catch(() => setPlans([])),
+        .catch(() => {
+          if (!bypassCache) setPlans([]);
+        }),
       apiClient
-        .get<ApiResponse<PublicVoucherItem[]>>('/vouchers/public')
+        .get<ApiResponse<PublicVoucherItem[]>>('/vouchers/public', cfg)
         .then((res) => {
           if (res.data.success) setVouchers(res.data.data);
         })
-        .catch(() => setVouchers([])),
+        .catch(() => {
+          if (!bypassCache) setVouchers([]);
+        }),
       apiClient
-        .get<ApiResponse<TrialClassSession[]>>('/classes/sessions')
+        .get<ApiResponse<TrialClassSession[]>>('/classes/sessions', cfg)
         .then((res) => {
           if (res.data.success) {
             const nowMs = Date.now();
@@ -122,9 +128,19 @@ export default function MembershipsPage() {
             setTrialSessions(upcoming);
           }
         })
-        .catch(() => setTrialSessions([])),
-    ]).finally(() => setLoading(false));
+        .catch(() => {
+          if (!bypassCache) setTrialSessions([]);
+        }),
+    ]);
+  };
+
+  useEffect(() => {
+    void refreshCatalog(false).finally(() => setLoading(false));
   }, []);
+
+  useRealtimeListener(['plans', 'vouchers', 'classes'], () => {
+    void refreshCatalog(true);
+  });
 
   useEffect(() => {
     if (!user) {

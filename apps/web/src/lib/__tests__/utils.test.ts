@@ -12,6 +12,7 @@ import { buildRecurringPtSlots } from '../pt-booking-slots';
 import { computeNextSliceCount } from '../use-lazy-slice';
 import { formatRelativeTimeVi, resolveNotificationMeta } from '../notification-meta';
 import { computeBmiInfo, evaluatePasswordStrength } from '../personal-utils';
+import { mapScopesToQueryKeys, resolveClientScopesFromUrl } from '../realtime-sync';
 
 describe('web utils', () => {
   it('merges tailwind classes cleanly', () => {
@@ -127,5 +128,17 @@ describe('web utils', () => {
     expect(computeBmiInfo(175, 68)?.label).toBe('Cân đối chuẩn');
     expect(computeBmiInfo(170, 50)?.label).toBe('Thiếu cân');
     expect(computeBmiInfo(0, 68)).toBeNull();
+  });
+
+  it('maps realtime invalidation scopes to TanStack query keys accurately', () => {
+    const keys = mapScopesToQueryKeys(['classes', 'notifications', 'pt-bookings']);
+    expect(keys).toContainEqual(['class-sessions']);
+    expect(keys).toContainEqual(['class-my-bookings']);
+    expect(keys).toContainEqual(['user-notifications']);
+    expect(keys).toContainEqual(['trainer-pt-bookings']);
+
+    expect(resolveClientScopesFromUrl('/reviews/rev_1')).toContain('reviews');
+    expect(resolveClientScopesFromUrl('/banners/bnr_01')).toEqual(['home', 'banners']);
+    expect(resolveClientScopesFromUrl('/checkins/qr')).toContain('checkins');
   });
 });

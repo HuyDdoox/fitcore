@@ -21,6 +21,7 @@ import {
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { apiClient } from '@/lib/api';
+import { useRealtimeListener } from '@/lib/realtime-sync';
 
 interface PortalMeData {
   user: { id: string; fullName: string; email: string; role: string } | null;
@@ -113,6 +114,20 @@ export default function MemberOverviewPage() {
       })
       .catch(() => {});
   }, []);
+
+  useRealtimeListener(
+    ['overview', 'checkins', 'classes', 'pt-bookings', 'vouchers', 'profile', 'payments'],
+    () => {
+      void apiClient
+        .get<ApiResponse<PortalMeData>>('/portal/member-overview', {
+          headers: { 'x-bypass-cache': '1' },
+        })
+        .then((res) => {
+          if (res.data.success) setMe(res.data.data);
+        })
+        .catch(() => {});
+    }
+  );
 
   const displayName = me?.user?.fullName?.toUpperCase() ?? 'HỘI VIÊN FITCORE';
   const active = me?.activeMembership;
