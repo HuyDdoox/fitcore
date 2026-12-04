@@ -152,6 +152,26 @@ async function main(): Promise<void> {
     monthlyPlanId = first?.id ?? '';
   }
 
+  // Ensure Free 0 VND Trial Pass exists on Q1-MAIN (1 per member)
+  const existingTrialPlan = await prisma.plan.findFirst({
+    where: { price: 0, deletedAt: null },
+  });
+  if (!existingTrialPlan) {
+    await prisma.plan.create({
+      data: {
+        branchId: branchMain.id,
+        name: 'Vé Tập Thử & Lớp Học Thử 0₫ (3 Ngày)',
+        type: PlanType.DROP_IN,
+        price: 0,
+        durationDays: 3,
+        totalSessions: 1,
+        isActive: true,
+        description:
+          'Trải nghiệm miễn phí 1 buổi tập tự do khu máy Olympic hoặc 1 lớp học thử (Yoga, Pilates, HIIT, Boxing) trong 3 ngày.',
+      },
+    });
+  }
+
   // Ensure dedicated PT 1:1 Master Coaching Plan exists (PlanType.PT_PACK)
   let ptPackPlan = await prisma.plan.findFirst({
     where: { type: PlanType.PT_PACK, deletedAt: null },
@@ -302,6 +322,79 @@ async function main(): Promise<void> {
         voucherId: voucher20.id,
         status: MemberVoucherStatus.AVAILABLE,
         expiresAt: in90Days,
+      },
+    });
+  }
+
+  const extraVouchers = [
+    {
+      code: 'TRIAL50',
+      audience: 'PUBLIC' as const,
+      discountType: DiscountType.PERCENT,
+      discountValue: 50,
+      maxDiscountAmount: 150000,
+      minOrderAmount: 150000,
+      maxUses: 300,
+      description: 'Ưu đãi Tập thử — Giảm 50% (tối đa 150.000₫) cho Vé Ngày hoặc Gói Tập Tuần.',
+    },
+    {
+      code: 'WELCOME300K',
+      audience: 'PUBLIC' as const,
+      discountType: DiscountType.FIXED,
+      discountValue: 300000,
+      maxDiscountAmount: null,
+      minOrderAmount: 1490000,
+      maxUses: 200,
+      description: 'Quà tặng sau Tập thử — Giảm ngay 300.000₫ khi đăng ký Gói Tháng trở lên.',
+    },
+    {
+      code: 'PTTRIAL500K',
+      audience: 'PUBLIC' as const,
+      discountType: DiscountType.FIXED,
+      discountValue: 500000,
+      maxDiscountAmount: null,
+      minOrderAmount: 3000000,
+      maxUses: 120,
+      description: 'Trải nghiệm PT 1:1 — Giảm trực tiếp 500.000₫ khi đăng ký gói Huấn luyện viên cá nhân.',
+    },
+    {
+      code: 'SUMMER25',
+      audience: 'MEMBER_ONLY' as const,
+      discountType: DiscountType.PERCENT,
+      discountValue: 25,
+      maxDiscountAmount: 1200000,
+      minOrderAmount: 3500000,
+      maxUses: 100,
+      description: 'Đặc quyền Hội viên — Giảm 25% (tối đa 1.200.000₫) khi nâng cấp Gói Quý hoặc Gói Năm.',
+    },
+  ];
+  for (const ev of extraVouchers) {
+    await prisma.voucher.upsert({
+      where: { code: ev.code },
+      update: {
+        audience: ev.audience,
+        description: ev.description,
+        discountType: ev.discountType,
+        discountValue: ev.discountValue,
+        maxDiscountAmount: ev.maxDiscountAmount,
+        minOrderAmount: ev.minOrderAmount,
+        validTo: in90Days,
+        isActive: true,
+      },
+      create: {
+        promotionId: promo.id,
+        code: ev.code,
+        audience: ev.audience,
+        description: ev.description,
+        discountType: ev.discountType,
+        discountValue: ev.discountValue,
+        maxDiscountAmount: ev.maxDiscountAmount,
+        minOrderAmount: ev.minOrderAmount,
+        maxUses: ev.maxUses,
+        perMemberLimit: 1,
+        validFrom: now,
+        validTo: in90Days,
+        isActive: true,
       },
     });
   }

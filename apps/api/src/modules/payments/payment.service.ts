@@ -72,6 +72,7 @@ export class PaymentError extends Error {
 }
 
 export const PLAN_CATALOG = new Map<string, PlanCatalogEntry>([
+  ['plan_trial', { id: 'plan_trial', name: 'Vé Tập Thử & Lớp Học Thử 0₫ (3 Ngày)', type: PlanType.DROP_IN, price: 0, durationDays: 3, totalSessions: 1 }],
   ['plan_day', { id: 'plan_day', name: 'Vé Tập Theo Ngày (Day Pass)', type: PlanType.DROP_IN, price: 150_000, durationDays: 1, totalSessions: 1 }],
   ['plan_weekly', { id: 'plan_weekly', name: 'Gói Tập Theo Tuần (7 Ngày)', type: PlanType.WEEKLY, price: 490_000, durationDays: 7, totalSessions: null }],
   ['plan_basic', { id: 'plan_basic', name: '01 / BASIC', type: PlanType.MONTHLY, price: 599_000, durationDays: 30, totalSessions: null }],
@@ -150,6 +151,19 @@ export class PaymentService {
       }
 
       const subtotalAmount = plan.price;
+      if (plan.price === 0) {
+        const existingTrial = await prisma.membership.findFirst({
+          where: { memberId, priceSnapshot: 0, status: { not: 'CANCELLED' } },
+          select: { id: true },
+        });
+        if (existingTrial) {
+          throw new PaymentError(
+            'Mỗi tài khoản chỉ được nhận Vé Tập Thử & Lớp Học Thử 0₫ một lần duy nhất.',
+            409,
+            'TRIAL_ALREADY_CLAIMED'
+          );
+        }
+      }
       let discountAmount = 0;
 
       if (input.memberVoucherId) {
@@ -207,11 +221,16 @@ export class PaymentService {
       });
 
       if (
-        actor.role !== Role.MEMBER &&
-        input.method === PaymentMethod.CASH &&
-        input.autoConfirmCash
+        finalAmount <= 0 ||
+        (actor.role !== Role.MEMBER &&
+          input.method === PaymentMethod.CASH &&
+          input.autoConfirmCash)
       ) {
-        const confirmed = await this.confirmPayment(result.payment.id, actor);
+        const confirmActor =
+          finalAmount <= 0
+            ? { ...actor, role: Role.SUPER_ADMIN, branchIds: [branchId] }
+            : actor;
+        const confirmed = await this.confirmPayment(result.payment.id, confirmActor);
         return { ...confirmed, autoConfirmed: true };
       }
 
@@ -238,6 +257,21 @@ export class PaymentService {
 
     const targetMemberId = actor.role !== Role.MEMBER && input.memberId ? input.memberId : actor.id;
     const subtotalAmount = plan.price;
+    if (plan.price === 0) {
+      const hasTrial = Array.from(membershipStore.values()).some(
+        (m) =>
+          m.memberId === targetMemberId &&
+          m.priceSnapshot === 0 &&
+          m.status !== MembershipStatus.CANCELLED
+      );
+      if (hasTrial) {
+        throw new PaymentError(
+          'Mỗi tài khoản chỉ được nhận Vé Tập Thử & Lớp Học Thử 0₫ một lần duy nhất.',
+          409,
+          'TRIAL_ALREADY_CLAIMED'
+        );
+      }
+    }
     let discountAmount = 0;
 
     if (input.memberVoucherId) {
@@ -292,11 +326,16 @@ export class PaymentService {
     paymentByIdempotencyKey.set(input.idempotencyKey, paymentId);
 
     if (
-      actor.role !== Role.MEMBER &&
-      input.method === PaymentMethod.CASH &&
-      input.autoConfirmCash
+      finalAmount <= 0 ||
+      (actor.role !== Role.MEMBER &&
+        input.method === PaymentMethod.CASH &&
+        input.autoConfirmCash)
     ) {
-      const confirmed = await this.confirmPayment(paymentId, actor);
+      const confirmActor =
+        finalAmount <= 0
+          ? { ...actor, role: Role.SUPER_ADMIN, branchIds: [input.branchId] }
+          : actor;
+      const confirmed = await this.confirmPayment(paymentId, confirmActor);
       return { ...confirmed, autoConfirmed: true };
     }
 

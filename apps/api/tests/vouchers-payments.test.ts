@@ -214,4 +214,42 @@ describe('Sprint 2A Strict QA: CORE-006, CORE-007, CORE-011 (8/8 Lock Scenarios)
     expect(statuses).toEqual([200, 409]);
     expect(voucherStore.get('vch_last_one')!.usedCount).toBe(1);
   });
+
+  it('9. Free Trial Pass (0 VND) auto-activates PAID + ACTIVE immediately and blocks 2nd claim with 409 TRIAL_ALREADY_CLAIMED', async () => {
+    const regEmail = `trial.unit.${Date.now()}@gmail.com`;
+    const reg = await request(app).post('/api/auth/register').send({
+      fullName: 'Khách Tập Thử Unit',
+      email: regEmail,
+      password: '12345678',
+    });
+    expect(reg.status).toBe(201);
+    const freshToken = reg.body.data.tokens.accessToken as string;
+
+    const firstClaim = await request(app)
+      .post('/api/payments/checkout')
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({
+        planId: 'plan_trial',
+        branchId: 'branch_q1',
+        method: 'CASH',
+        idempotencyKey: `trial-unit-1-${Date.now()}`,
+      });
+    expect(firstClaim.status).toBe(201);
+    expect(firstClaim.body.data.payment.finalAmount).toBe(0);
+    expect(firstClaim.body.data.payment.status).toBe('PAID');
+    expect(firstClaim.body.data.membership.status).toBe('ACTIVE');
+    expect(firstClaim.body.data.membership.sessionsLeft).toBe(1);
+
+    const secondClaim = await request(app)
+      .post('/api/payments/checkout')
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({
+        planId: 'plan_trial',
+        branchId: 'branch_q1',
+        method: 'CASH',
+        idempotencyKey: `trial-unit-2-${Date.now()}`,
+      });
+    expect(secondClaim.status).toBe(409);
+    expect(secondClaim.body.code).toBe('TRIAL_ALREADY_CLAIMED');
+  });
 });
