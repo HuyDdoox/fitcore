@@ -106,25 +106,67 @@ export const inMemoryReviews: ReviewRecord[] = [
 // For offline unit tests: only usr_mem_01 & usr_sa_01 are verified buyers
 const VERIFIED_TEST_BUYERS = new Set(['usr_mem_01', 'usr_sa_01']);
 
+export interface PublicReviewsPageMeta {
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+  nextOffset: number | null;
+  overallCount: number;
+  avgRating: number;
+  distinctMembersCount: number;
+}
+
 export class ReviewService {
   async listPublic(type?: string): Promise<ReviewRecord[]> {
-    const filterType = type === 'SERVICE' || type === 'TRAINER' ? type : undefined;
+    const page = await this.listPublicPaginated({ type });
+    return page.items;
+  }
+
+  async listPublicPaginated(opts?: {
+    type?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ items: ReviewRecord[]; meta: PublicReviewsPageMeta }> {
+    const filterType: ReviewTypeValue | undefined =
+      opts?.type === 'SERVICE' || opts?.type === 'TRAINER' ? opts.type : undefined;
+    const offset = Math.max(0, Math.floor(opts?.offset ?? 0));
+    const parsedLimit =
+      opts?.limit !== undefined && Number.isFinite(opts.limit)
+        ? Math.min(50, Math.max(1, Math.floor(opts.limit)))
+        : 50;
 
     if (await isDatabaseReachable()) {
-      const rows = await prisma.review.findMany({
-        where: {
-          status: 'PUBLISHED',
-          ...(filterType ? { type: filterType } : {}),
-        },
-        include: {
-          member: { include: { user: { select: { fullName: true } } } },
-          trainer: { include: { user: { select: { fullName: true } } } },
-        },
-        orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
-        take: 50,
-      });
+      const where = {
+        status: 'PUBLISHED' as const,
+        ...(filterType ? { type: filterType } : {}),
+      };
 
-      return rows.map((r) => ({
+      const [total, rows, overallAgg, distinctMembers] = await Promise.all([
+        prisma.review.count({ where }),
+        prisma.review.findMany({
+          where,
+          include: {
+            member: { include: { user: { select: { fullName: true } } } },
+            trainer: { include: { user: { select: { fullName: true } } } },
+          },
+          orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
+          skip: offset,
+          take: parsedLimit,
+        }),
+        prisma.review.aggregate({
+          where: { status: 'PUBLISHED' },
+          _avg: { rating: true },
+          _count: { _all: true },
+        }),
+        prisma.review.findMany({
+          where: { status: 'PUBLISHED' },
+          select: { memberId: true },
+          distinct: ['memberId'],
+        }),
+      ]);
+
+      const items: ReviewRecord[] = rows.map((r) => ({
         id: r.id,
         memberId: r.memberId,
         memberName: r.member.user.fullName,
@@ -139,11 +181,55 @@ export class ReviewService {
         isFeatured: r.isFeatured,
         createdAt: r.createdAt,
       }));
+      const nextOffset = offset + items.length < total ? offset + items.length : null;
+      const overallCount = overallAgg._count._all;
+      const avgRating =
+        overallCount > 0 ? Number((overallAgg._avg.rating ?? 5).toFixed(1)) : 5.0;
+
+      return {
+        items,
+        meta: {
+          total,
+          limit: parsedLimit,
+          offset,
+          hasMore: nextOffset !== null,
+          nextOffset,
+          overallCount,
+          avgRating,
+          distinctMembersCount: distinctMembers.length,
+        },
+      };
     }
 
-    return inMemoryReviews
-      .filter((r) => r.status === 'PUBLISHED' && (!filterType || r.type === filterType))
+    const allPublished = inMemoryReviews.filter((r) => r.status === 'PUBLISHED');
+    const filtered = allPublished
+      .filter((r) => !filterType || r.type === filterType)
       .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+    const total = filtered.length;
+    const items = filtered.slice(offset, offset + parsedLimit);
+    const nextOffset = offset + items.length < total ? offset + items.length : null;
+    const overallCount = allPublished.length;
+    const avgRating =
+      overallCount > 0
+        ? Number(
+            (allPublished.reduce((sum, r) => sum + r.rating, 0) / overallCount).toFixed(1)
+          )
+        : 5.0;
+    const distinctMembersCount = new Set(allPublished.map((r) => r.memberName)).size;
+
+    return {
+      items,
+      meta: {
+        total,
+        limit: parsedLimit,
+        offset,
+        hasMore: nextOffset !== null,
+        nextOffset,
+        overallCount,
+        avgRating,
+        distinctMembersCount,
+      },
+    };
   }
 
   async listAdmin(): Promise<ReviewRecord[]> {

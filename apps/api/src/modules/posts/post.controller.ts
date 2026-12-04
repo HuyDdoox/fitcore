@@ -6,8 +6,16 @@ export class PostController {
   async listPublic(req: Request, res: Response): Promise<void> {
     try {
       const category = typeof req.query.category === 'string' ? req.query.category : undefined;
-      const data = await postService.listPublic(category);
-      res.status(200).json({ success: true, data });
+      const limit =
+        typeof req.query.limit === 'string' && req.query.limit.trim() !== ''
+          ? Number(req.query.limit)
+          : undefined;
+      const offset =
+        typeof req.query.offset === 'string' && req.query.offset.trim() !== ''
+          ? Number(req.query.offset)
+          : undefined;
+      const result = await postService.listPublicPaginated({ category, limit, offset });
+      res.status(200).json({ success: true, data: result.items, meta: result.meta });
     } catch {
       res.status(500).json({
         success: false,

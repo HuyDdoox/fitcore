@@ -126,33 +126,85 @@ export const inMemoryPosts: CommunityPostRecord[] = [
   },
 ];
 
+export interface PublicPostsPageMeta {
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+  nextOffset: number | null;
+}
+
 export class PostService {
   async listPublic(category?: string): Promise<CommunityPostRecord[]> {
+    const page = await this.listPublicPaginated({ category });
+    return page.items;
+  }
+
+  async listPublicPaginated(opts?: {
+    category?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ items: CommunityPostRecord[]; meta: PublicPostsPageMeta }> {
     const validCat =
-      category && VALID_CATEGORIES.has(category as PostCategoryValue)
-        ? (category as PostCategoryValue)
+      opts?.category && VALID_CATEGORIES.has(opts.category as PostCategoryValue)
+        ? (opts.category as PostCategoryValue)
         : undefined;
+    const offset = Math.max(0, Math.floor(opts?.offset ?? 0));
+    const parsedLimit =
+      opts?.limit !== undefined && Number.isFinite(opts.limit)
+        ? Math.min(50, Math.max(1, Math.floor(opts.limit)))
+        : 40;
 
     if (await isDatabaseReachable()) {
-      const rows = await prisma.communityPost.findMany({
-        where: {
-          isPublished: true,
-          deletedAt: null,
-          ...(validCat ? { category: validCat } : {}),
-        },
-        orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
-        take: 40,
-      });
+      const where = {
+        isPublished: true,
+        deletedAt: null,
+        ...(validCat ? { category: validCat } : {}),
+      };
 
-      return rows.map((r) => ({
+      const [total, rows] = await Promise.all([
+        prisma.communityPost.count({ where }),
+        prisma.communityPost.findMany({
+          where,
+          orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
+          skip: offset,
+          take: parsedLimit,
+        }),
+      ]);
+
+      const items = rows.map((r) => ({
         ...r,
         category: r.category as PostCategoryValue,
       }));
+      const nextOffset = offset + items.length < total ? offset + items.length : null;
+      return {
+        items,
+        meta: {
+          total,
+          limit: parsedLimit,
+          offset,
+          hasMore: nextOffset !== null,
+          nextOffset,
+        },
+      };
     }
 
-    return inMemoryPosts
+    const filtered = inMemoryPosts
       .filter((p) => p.isPublished && !p.deletedAt && (!validCat || p.category === validCat))
       .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+    const total = filtered.length;
+    const items = filtered.slice(offset, offset + parsedLimit);
+    const nextOffset = offset + items.length < total ? offset + items.length : null;
+    return {
+      items,
+      meta: {
+        total,
+        limit: parsedLimit,
+        offset,
+        hasMore: nextOffset !== null,
+        nextOffset,
+      },
+    };
   }
 
   async listAdmin(): Promise<CommunityPostRecord[]> {

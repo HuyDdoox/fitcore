@@ -18,8 +18,16 @@ export class ReviewController {
   async list(req: Request, res: Response): Promise<void> {
     try {
       const type = typeof req.query.type === 'string' ? req.query.type : undefined;
-      const data = await reviewService.listPublic(type);
-      res.status(200).json({ success: true, data });
+      const limit =
+        typeof req.query.limit === 'string' && req.query.limit.trim() !== ''
+          ? Number(req.query.limit)
+          : undefined;
+      const offset =
+        typeof req.query.offset === 'string' && req.query.offset.trim() !== ''
+          ? Number(req.query.offset)
+          : undefined;
+      const result = await reviewService.listPublicPaginated({ type, limit, offset });
+      res.status(200).json({ success: true, data: result.items, meta: result.meta });
     } catch (err) {
       handleErr(res, err, 'Không thể tải danh sách đánh giá.');
     }

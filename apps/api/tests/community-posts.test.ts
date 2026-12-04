@@ -76,4 +76,22 @@ describe('Official Gym Community Posts & Multi-Member Reviews API', () => {
     const names = new Set((res.body.data as Array<{ memberName: string }>).map((r) => r.memberName));
     expect(names.size).toBeGreaterThanOrEqual(3);
   });
+
+  it('GET /api/posts & GET /api/reviews support lazy-loading limit/offset pagination with meta totals', async () => {
+    const postsPage1 = await request(app).get('/api/posts?limit=2&offset=0');
+    expect(postsPage1.status).toBe(200);
+    expect(postsPage1.body.data).toHaveLength(2);
+    expect(postsPage1.body.meta.total).toBeGreaterThanOrEqual(4);
+    expect(postsPage1.body.meta.hasMore).toBe(true);
+    expect(postsPage1.body.meta.nextOffset).toBe(2);
+
+    const reviewsPage1 = await request(app).get('/api/reviews?limit=2&offset=0');
+    expect(reviewsPage1.status).toBe(200);
+    expect(reviewsPage1.body.data).toHaveLength(2);
+    expect(reviewsPage1.body.meta.total).toBeGreaterThanOrEqual(4);
+    expect(reviewsPage1.body.meta.hasMore).toBe(true);
+    expect(reviewsPage1.body.meta.nextOffset).toBe(2);
+    expect(reviewsPage1.body.meta.distinctMembersCount).toBeGreaterThanOrEqual(3);
+    expect(reviewsPage1.body.meta.avgRating).toBeGreaterThanOrEqual(4);
+  });
 });
