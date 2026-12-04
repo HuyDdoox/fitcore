@@ -3,7 +3,7 @@
 > **Dự án:** Hệ thống Quản trị Phòng tập & Đặt lịch Huấn luyện **FitCore**  
 > **Repository:** `https://github.com/HuyDdoox/fitcore`  
 > **Production:** Web Vercel (`https://fitcore-huydo2.vercel.app`) • API Render (`https://fitcore-api-oylw.onrender.com/api`) • DB Supabase PostgreSQL  
-> **Trạng thái:** Hoàn thành 100% MVP + Mở rộng thương mại (9 HLV, Cổng Cộng đồng, Hóa đơn A4/K80, **100 Automated Unit/Integration Tests** + **9 Playwright E2E Suites**)
+> **Trạng thái:** Hoàn thành 100% MVP + Mở rộng thương mại (9 HLV, Cổng Cộng đồng, Hóa đơn A4/K80, Real-Time SSE + Optimistic UI, **112 Automated Unit/Integration Tests** + **10 Playwright E2E Suites**)
 
 ---
 
@@ -14,7 +14,7 @@
 | **Chức danh** | **Quản lý Dự án (PM) & Backend Lead** | **Frontend & UI/UX Lead** |
 | **Thư mục sở hữu** | `apps/api/**`<br>`packages/shared/**`<br>`docs/**`, `README.md`, `render.yaml`, `.github/**` | `apps/web/**`<br>`apps/web/public/images/**`<br>`apps/web/vercel.json`, `apps/web/e2e/**` |
 | **Công nghệ phụ trách** | Node.js 20 (ESM), Express.js, TypeScript strict, Prisma ORM, Supabase PostgreSQL, JWT/RBAC, Zod, Vitest + Supertest | Next.js 14 App Router, TypeScript strict, Tailwind CSS, **React Context (`AuthContext`)**, Zustand, TanStack Query, React Hook Form, Recharts, Framer Motion, Playwright |
-| **Phạm vi nghiệp vụ** | Quản lý tiến độ, review Pull Request & Git workflow 50/50; Thiết kế 25 bảng ERD & Seed dữ liệu; Xây dựng 14 module REST API, xóa mềm (`Soft Delete`), thanh toán VietQR/Webhook, Ví Voucher atomic, hoa hồng PT, xử lý múi giờ Việt Nam (`UTC+7`), bảo mật 6 vai trò RBAC & 96 API tests | Hệ thống Design System `0px` & bố cục Responsive; React `AuthContext` (`createContext`/`useContext`); 7 trang Public chuyển đổi khách; Luồng Checkout VietQR & in hóa đơn A4/K80; Member, Trainer, Admin/Reception/Accountant Portals, 4 Web unit tests & 9 Playwright E2E suites |
+| **Phạm vi nghiệp vụ** | Quản lý tiến độ, review Pull Request & Git workflow 50/50; Thiết kế 25 bảng ERD & Seed dữ liệu; Xây dựng 15 module REST API + SSE Real-Time, nén Gzip, Micro-Cache, xóa mềm (`Soft Delete`), thanh toán VietQR/Webhook, Ví Voucher atomic, hoa hồng PT, xử lý múi giờ Việt Nam (`UTC+7`), bảo mật 6 vai trò RBAC & 103 API tests | Hệ thống Design System `0px` & bố cục Responsive; React `AuthContext` (`createContext`/`useContext`); Optimistic UI `0ms`, SSE/BroadcastChannel, 7 trang Public chuyển đổi khách; Luồng Checkout VietQR & in hóa đơn A4/K80; Member, Trainer, Admin/Reception/Accountant Portals, 9 Web unit tests & 10 Playwright E2E suites |
 | **Triển khai Cloud** | Cấu hình Supabase PostgreSQL, GitHub Actions CI & **Render Web Service** (`fitcore-api`) | Cấu hình tối ưu Next.js Monorepo & **Vercel Deployment** (`huydo2/fitcore`) |
 
 ---
@@ -31,7 +31,7 @@
 | Xây dựng Website Public (Trang chủ, 9 HLV, Bảng giá, Cộng đồng) | Hỗ trợ API | **Owner** |
 | Xây dựng 4 cổng nghiệp vụ (Member, Trainer, Reception/Admin, Finance) | Hỗ trợ API | **Owner** |
 | Tích hợp React `AuthContext`, VietQR, Hóa đơn A4/K80 & Cross-domain Auth | **Co-owner (Backend)** | **Co-owner (Frontend)** |
-| Kiểm thử tự động (96 API Vitest + 4 Web Vitest + 9 Playwright E2E) | **Owner (API Tests)** | **Owner (Web & E2E)** |
+| Kiểm thử tự động (103 API Vitest + 9 Web Vitest + 10 Playwright E2E) | **Owner (API Tests)** | **Owner (Web & E2E)** |
 | Triển khai Production (Render Backend + Vercel Frontend) | **Owner (Render + DB)** | **Owner (Vercel)** |
 
 ---
@@ -71,5 +71,5 @@
 - [x] **S5.5** Trang Tài chính Kế toán `/admin/finance`, kiểm duyệt đánh giá `/admin/reviews` & CMS Banner `/admin/banners` — *Vỹ An*
 
 ### Sprint 6 — Kiểm Thử Tự Động, CI/CD & Triển Khai Cloud Production (DONE ✅)
-- [x] **S6.1** Bộ 23 file kiểm thử tích hợp API (**96/96 tests pass dưới `TZ=UTC`**) + GitHub Actions CI + Triển khai **Render** (`fitcore-api`) — *Huy*
-- [x] **S6.2** Kiểm thử Frontend (**4/4 Web Vitest** + **9 Playwright E2E Suites**), chuẩn hóa Cloud API & Triển khai **Vercel** (`huydo2/fitcore`) — *Vỹ An*
+- [x] **S6.1** Bộ 24 file kiểm thử tích hợp API (**103/103 tests pass dưới `TZ=UTC`**) + GitHub Actions CI + Triển khai **Render** (`fitcore-api`) — *Huy*
+- [x] **S6.2** Kiểm thử Frontend (**9/9 Web Vitest** + **10 Playwright E2E Suites**), chuẩn hóa Cloud API & Triển khai **Vercel** (`huydo2/fitcore`) — *Vỹ An*
