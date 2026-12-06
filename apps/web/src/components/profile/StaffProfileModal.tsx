@@ -127,6 +127,9 @@ export function StaffProfileModal({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Quản lý hồ sơ và bảo mật cá nhân"
         className="w-full max-w-lg border-2 border-[#0A0A0A] bg-white text-[#0A0A0A] shadow-[6px_6px_0px_#FF5500]"
         onClick={(e) => e.stopPropagation()}
       >

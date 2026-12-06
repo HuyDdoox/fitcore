@@ -17,6 +17,7 @@ import {
   Star,
 } from 'lucide-react';
 import { Role, type ApiResponse } from '@gympilot/shared';
+import { PublicFooter } from '@/components/layout/PublicFooter';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import {
@@ -969,6 +970,8 @@ export default function PublicTrainerDetailPage() {
           </aside>
         </div>
       </div>
+
+      <PublicFooter />
     </div>
   );
 }

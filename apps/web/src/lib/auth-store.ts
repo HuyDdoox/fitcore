@@ -33,13 +33,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const epochAtStart = authEpoch;
     const storedRefreshToken = getStoredRefreshToken();
     bootstrapPromise = apiClient
-      .post<ApiResponse<AuthResponseDto>>(
-        '/auth/refresh-token',
-        storedRefreshToken ? { refreshToken: storedRefreshToken } : {}
-      )
+      .post<
+        ApiResponse<{
+          authenticated: boolean;
+          user: UserDto | null;
+          tokens: AuthResponseDto['tokens'] | null;
+        }>
+      >('/auth/session', storedRefreshToken ? { refreshToken: storedRefreshToken } : {})
       .then((res) => {
         if (epochAtStart !== authEpoch) return;
-        if (res.data.success) {
+        if (res.data.success && res.data.data.authenticated && res.data.data.user && res.data.data.tokens) {
           setSession(
             res.data.data.tokens.accessToken,
             res.data.data.user,

@@ -162,21 +162,17 @@ test.describe('Commercial Polish — Mobile Drawers, CSV Bulk Import & Password 
     await expect(page.locator('h1 > span').nth(0)).toContainText('ĐỘI NGŨ HLV PT');
     await expect(page.locator('h1 > span').nth(1)).toContainText('CHỨNG CHỈ QUỐC TẾ');
 
-    const bottomHome = page.getByTestId('bottom-back-home');
-    await expect(bottomHome).toBeVisible();
-    const bottomHomeBox = await bottomHome.boundingBox();
-    expect(bottomHomeBox).not.toBeNull();
-    if (bottomHomeBox) {
-      expect(bottomHomeBox.y).toBeGreaterThan(780);
-    }
+    await expect(page.getByText('© 2026 FITCORE STUDIO VIETNAM')).toBeVisible();
+    await expect(page.getByTestId('scroll-top-footer')).toBeVisible();
 
-    // Click bottom Back-to-Home -> double click tab 02 -> lands directly on /equipment
-    await bottomHome.click();
+    // Return to / via persistent header -> double click tab 02 -> lands directly on /equipment
+    await header.getByRole('link', { name: 'TRANG CHỦ' }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(header.getByRole('link', { name: 'TRANG CHỦ' })).toHaveClass(/border-\[#FF5500\]/);
 
     await page.getByTestId('hero-tab-2').dblclick();
     await expect(page).toHaveURL(/\/equipment$/);
     await expect(header.getByRole('link', { name: 'THIẾT BỊ' })).toHaveClass(/border-\[#FF5500\]/);
+    await expect(page.getByTestId('bottom-back-home')).toBeVisible();
   });
 });

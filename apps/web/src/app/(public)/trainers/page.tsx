@@ -13,6 +13,7 @@ import {
   Star,
 } from 'lucide-react';
 import type { ApiResponse, BranchDto } from '@gympilot/shared';
+import { PublicFooter } from '@/components/layout/PublicFooter';
 import { apiClient } from '@/lib/api';
 import { useLazySlice } from '@/lib/use-lazy-slice';
 import { formatVnd } from '@/lib/utils';
@@ -340,6 +341,8 @@ export default function PublicTrainersDirectoryPage() {
           </>
         )}
       </section>
+
+      <PublicFooter />
     </div>
   );
 }

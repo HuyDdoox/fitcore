@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Clock, MapPin, Phone } from 'lucide-react';
+import { ArrowUp, Clock, MapPin, Phone } from 'lucide-react';
 import type { ApiResponse, BranchDto } from '@gympilot/shared';
 import { FitCoreLogo } from './FitCoreLogo';
 import { apiClient } from '@/lib/api';
@@ -45,21 +45,6 @@ export function PublicFooter() {
 
   return (
     <footer className="border-t border-[#262626] bg-[#0A0A0A] text-white">
-      <div className="border-b border-[#262626] bg-[#111111] px-6 py-3.5">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
-          <Link
-            href="/"
-            data-testid="bottom-back-home"
-            className="inline-flex items-center gap-1.5 border border-[#262626] bg-[#161616] px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-zinc-200 transition hover:border-[#FF5500] hover:text-white"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 text-[#FF5500]" /> TRANG CHỦ
-          </Link>
-          <span className="hidden font-mono text-[11px] font-bold uppercase tracking-widest text-zinc-500 sm:inline">
-            FITCORE SIGNATURE
-          </span>
-        </div>
-      </div>
-
       <div className="mx-auto grid max-w-7xl gap-10 px-6 py-12 md:grid-cols-12">
         <div className="space-y-4 md:col-span-4">
           <FitCoreLogo href="/" />
@@ -145,9 +130,20 @@ export function PublicFooter() {
       </div>
 
       <div className="border-t border-[#262626] px-6 py-4">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
           <span>© 2026 FITCORE STUDIO VIETNAM</span>
-          <span>FITNESS &amp; PERFORMANCE CLUB</span>
+          <div className="flex items-center gap-4">
+            <span className="hidden sm:inline">FITNESS &amp; PERFORMANCE CLUB</span>
+            <button
+              type="button"
+              data-testid="scroll-top-footer"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex items-center gap-1.5 border border-[#262626] bg-[#161616] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-zinc-300 transition hover:border-[#FF5500] hover:text-white"
+            >
+              <ArrowUp className="h-3.5 w-3.5 text-[#FF5500]" />
+              <span>LÊN ĐẦU TRANG</span>
+            </button>
+          </div>
         </div>
       </div>
     </footer>

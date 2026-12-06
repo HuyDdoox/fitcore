@@ -173,7 +173,8 @@ apiClient.interceptors.response.use(
       method !== 'HEAD' &&
       response.status >= 200 &&
       response.status < 300 &&
-      !url.includes('/auth/refresh')
+      !url.includes('/auth/refresh') &&
+      !url.includes('/auth/session')
     ) {
       invalidateClientApiCache();
       onClientMutationCallback?.(url);
@@ -187,7 +188,8 @@ apiClient.interceptors.response.use(
       original &&
       !original._retry &&
       !original.url?.includes('/auth/login') &&
-      !original.url?.includes('/auth/refresh')
+      !original.url?.includes('/auth/refresh') &&
+      !original.url?.includes('/auth/session')
     ) {
       original._retry = true;
       const newToken = await refreshAccessToken();
