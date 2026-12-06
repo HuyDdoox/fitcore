@@ -173,6 +173,32 @@ export class AuthController {
     }
   }
 
+  async session(req: Request, res: Response): Promise<void> {
+    const token = getRefreshTokenFromRequest(req);
+    if (!token) {
+      res.status(200).json({
+        success: true,
+        data: { authenticated: false, user: null, tokens: null },
+      });
+      return;
+    }
+
+    try {
+      const result = await authService.refreshToken(token);
+      setRefreshCookie(res, result.tokens.refreshToken);
+      res.status(200).json({
+        success: true,
+        data: { authenticated: true, ...result },
+      });
+    } catch {
+      clearRefreshCookie(res);
+      res.status(200).json({
+        success: true,
+        data: { authenticated: false, user: null, tokens: null },
+      });
+    }
+  }
+
   async forgotPassword(req: Request, res: Response): Promise<void> {
     try {
       const parsed = ForgotPasswordSchema.safeParse(req.body);

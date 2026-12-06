@@ -16,6 +16,7 @@ const SKIP_REALTIME_PREFIXES = [
   '/api/auth/login',
   '/api/auth/refresh',
   '/api/auth/refresh-token',
+  '/api/auth/session',
   '/api/auth/logout',
 ];
 const GZIP_MIN_BYTES = 1024;

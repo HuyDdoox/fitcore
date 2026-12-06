@@ -107,4 +107,31 @@ describe('CORE-001 Auth API Endpoints (6 Roles + HttpOnly Cookie)', () => {
       : String(res.headers['set-cookie']);
     expect(cookieStr).toContain('Max-Age=0');
   });
+
+  it('POST /api/auth/session - Returns 200 authenticated:false when anonymous and rotates when cookie is valid', async () => {
+    const anon = await request(app).post('/api/auth/session').send({});
+    expect(anon.status).toBe(200);
+    expect(anon.body.success).toBe(true);
+    expect(anon.body.data.authenticated).toBe(false);
+    expect(anon.body.data.user).toBeNull();
+
+    const loginRes = await request(app).post('/api/auth/login').send({
+      email: 'member@gmail.com',
+      password: '12345678',
+    });
+    const rawCookie = loginRes.headers['set-cookie'];
+    const cookieHeader = Array.isArray(rawCookie)
+      ? rawCookie[0].split(';')[0]
+      : String(rawCookie).split(';')[0];
+
+    const authed = await request(app)
+      .post('/api/auth/session')
+      .set('Cookie', cookieHeader)
+      .send({});
+    expect(authed.status).toBe(200);
+    expect(authed.body.success).toBe(true);
+    expect(authed.body.data.authenticated).toBe(true);
+    expect(authed.body.data.user.email).toBe('member@gmail.com');
+    expect(authed.body.data.tokens.accessToken).toBeDefined();
+  });
 });
