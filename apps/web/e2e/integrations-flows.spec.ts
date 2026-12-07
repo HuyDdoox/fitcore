@@ -15,7 +15,8 @@ test.describe('SePay VietQR Config, Checkout Sync & Email/Zalo ZNS Console', () 
     ).toBeVisible();
     await expect(page.getByText('/payments/webhook/sepay')).toBeVisible();
 
-    // 2. Update VietQR Account Name & Save
+    // 2. Switch to SEPAY real VietQR mode, update Account Name & Save
+    await page.getByTestId('gateway-mode-sepay').click();
     await page.getByLabel('Tên chủ tài khoản VietQR').fill(markerName);
     await page.getByRole('button', { name: 'LƯU TOÀN BỘ CẤU HÌNH' }).click();
     await expect(page.getByText('Đã lưu cấu hình tích hợp')).toBeVisible();

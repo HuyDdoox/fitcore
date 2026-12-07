@@ -21,7 +21,7 @@ import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 
 interface IntegrationSettingsDto {
-  activeGateway: 'SEPAY' | 'PAYOS';
+  activeGateway: 'SANDBOX' | 'SEPAY' | 'PAYOS';
   bankCode: string;
   bankShortName: string;
   accountNo: string;
@@ -356,6 +356,64 @@ export default function AdminIntegrationsPage() {
                 <span className="inline-flex items-center gap-1 bg-[#16A34A]/10 px-2.5 py-1 text-[10px] font-extrabold uppercase text-[#16A34A]">
                   <CheckCircle2 className="h-3.5 w-3.5" /> ĐỒNG BỘ TỨC THÌ LÊN /CHECKOUT
                 </span>
+              </div>
+
+              <div className="mt-5">
+                <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wider text-zinc-600">
+                  CHẾ ĐỘ CỔNG THANH TOÁN QR ĐANG HOẠT ĐỘNG TRÊN /CHECKOUT
+                </p>
+                <div className="grid gap-3 text-xs md:grid-cols-3">
+                  {(
+                    [
+                      {
+                        id: 'SANDBOX' as const,
+                        title: 'NGÂN HÀNG ẢO (SANDBOX)',
+                        desc: 'Quét mã QR bằng điện thoại mở App Ngân hàng ảo 0₫ — tự kích hoạt gói tức thì.',
+                      },
+                      {
+                        id: 'PAYOS' as const,
+                        title: 'PAYOS VIETQR (TIỀN THẬT)',
+                        desc: 'Tạo đơn QR động chính chủ PayOS, tự đối soát orderCode & Webhook HMAC.',
+                      },
+                      {
+                        id: 'SEPAY' as const,
+                        title: 'SEPAY VIETQR (TIỀN THẬT)',
+                        desc: 'Sinh mã qr.sepay.vn theo STK ngân hàng & nhận Webhook API Key từ my.sepay.vn.',
+                      },
+                    ] as const
+                  ).map((gw) => {
+                    const active = form.activeGateway === gw.id;
+                    return (
+                      <button
+                        key={gw.id}
+                        type="button"
+                        data-testid={`gateway-mode-${gw.id.toLowerCase()}`}
+                        onClick={() =>
+                          setForm({
+                            ...form,
+                            activeGateway: gw.id,
+                            payosEnabled: gw.id === 'PAYOS' ? true : form.payosEnabled,
+                          })
+                        }
+                        className={`border-2 p-3.5 text-left transition ${
+                          active
+                            ? 'border-[#FF5500] bg-[#FF5500]/5'
+                            : 'border-[#E4E4E7] bg-white hover:border-[#0A0A0A]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold uppercase text-[#0A0A0A]">{gw.title}</span>
+                          {active && (
+                            <span className="bg-[#FF5500] px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-white">
+                              ACTIVE
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">{gw.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="mt-5 grid gap-4 text-xs md:grid-cols-3">

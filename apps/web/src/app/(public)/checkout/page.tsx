@@ -1,13 +1,25 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { ArrowRight, Check, CheckCircle2, Copy, FileText, Lock, QrCode } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  ExternalLink,
+  FileText,
+  Lock,
+  Radio,
+  ShieldCheck,
+  Smartphone,
+  XCircle,
+} from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { InvoiceDetailModal } from '@/components/invoices/InvoiceDetailModal';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
+import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
 
@@ -44,10 +56,14 @@ interface CheckoutResult {
     subtotalAmount: number;
     discountAmount: number;
     finalAmount: number;
-    method: 'BANK_TRANSFER' | 'CASH';
+    method: 'BANK_TRANSFER';
     status: string;
+    providerRef?: string | null;
+    paidAt?: string | null;
   };
   membership: { id: string; status: string } | null;
+  sandboxToken?: string | null;
+  payos?: { checkoutUrl: string; qrCode: string | null; orderCode: number } | null;
 }
 
 export default function CheckoutPage() {
@@ -58,16 +74,13 @@ export default function CheckoutPage() {
   const [selectedPlanId, setSelectedPlanId] = useState('');
   const [branchId, setBranchId] = useState('');
   const [selectedVoucherId, setSelectedVoucherId] = useState('');
-  const [method, setMethod] = useState<'BANK_TRANSFER' | 'CASH'>('BANK_TRANSFER');
   const [walletLoading, setWalletLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [reportingQr, setReportingQr] = useState(false);
-  const [qrReported, setQrReported] = useState(false);
   const [payosLoading, setPayosLoading] = useState(false);
   const [result, setResult] = useState<CheckoutResult | null>(null);
   const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null);
   const [bankCfg, setBankCfg] = useState<{
-    activeGateway: 'SEPAY' | 'PAYOS';
+    activeGateway: 'SANDBOX' | 'SEPAY' | 'PAYOS';
     bankCode: string;
     bankShortName: string;
     accountNo: string;
@@ -75,7 +88,7 @@ export default function CheckoutPage() {
     orderPrefix: string;
     payosEnabled: boolean;
   }>({
-    activeGateway: 'SEPAY',
+    activeGateway: 'SANDBOX',
     bankCode: 'MB',
     bankShortName: 'MBBank',
     accountNo: '0901000001',
@@ -84,53 +97,65 @@ export default function CheckoutPage() {
     payosEnabled: false,
   });
 
-  // Auto-poll payment status every 3s while PENDING (detects SePay/PayOS webhook or receptionist confirm)
-  useEffect(() => {
-    if (!result || result.payment.status !== 'PENDING') return;
-    const paymentId = result.payment.id;
-    const timer = window.setInterval(() => {
-      void apiClient
-        .get<ApiResponse<{ status: string }>>(`/payments/${paymentId}/status`)
-        .then((res) => {
-          if (res.data.success && res.data.data.status === 'PAID') {
-            setResult((prev) =>
-              prev ? { ...prev, payment: { ...prev.payment, status: 'PAID' } } : prev
-            );
+  const checkPaymentStatusNow = useCallback((paymentId: string) => {
+    void apiClient
+      .get<ApiResponse<{ status: string; providerRef?: string | null; paidAt?: string | null }>>(
+        `/payments/${paymentId}/status`,
+        { headers: { 'x-bypass-cache': '1' } }
+      )
+      .then((res) => {
+        if (!res.data.success) return;
+        const st = res.data.data;
+        if (st.status === 'PAID') {
+          setResult((prev) => {
+            if (!prev || prev.payment.status === 'PAID') return prev;
             toast.success(
               'Thanh toán thành công!',
               'Gói hội viên của bạn đã được kích hoạt tự động.'
             );
-          }
-        })
-        .catch(() => {});
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [result]);
+            return {
+              ...prev,
+              payment: {
+                ...prev.payment,
+                status: 'PAID',
+                providerRef: st.providerRef ?? prev.payment.providerRef,
+                paidAt: st.paidAt ?? new Date().toISOString(),
+              },
+            };
+          });
+        } else if (st.status === 'FAILED') {
+          setResult((prev) => {
+            if (!prev || prev.payment.status === 'FAILED') return prev;
+            toast.error(
+              'Giao dịch đã bị hủy',
+              'Thanh toán không thành công nên gói tập chưa được kích hoạt.'
+            );
+            return {
+              ...prev,
+              payment: { ...prev.payment, status: 'FAILED' },
+            };
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
-  const handleReportQrScanned = async () => {
-    if (!result) return;
-    setReportingQr(true);
-    try {
-      const res = await apiClient.post<ApiResponse<{ status: string; reported: boolean }>>(
-        `/payments/${result.payment.id}/report-qr-scanned`
-      );
-      if (res.data.success) {
-        setQrReported(true);
-        toast.info(
-          'Đã ghi nhận bạn đã quét mã QR!',
-          'Hóa đơn đang ở trạng thái CHỜ DUYỆT. Nhân viên FitCore sẽ xác nhận tiền thật, kích hoạt gói và in bill cho bạn.'
-        );
-      }
-    } catch (err) {
-      toast.error(
-        'Không thể gửi thông báo quét QR',
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-          'Vui lòng thử lại hoặc báo trực tiếp cho Lễ tân.'
-      );
-    } finally {
-      setReportingQr(false);
+  // Instant SSE Realtime listener (< 0.5s activation right when phone/bank confirms!)
+  useRealtimeListener(['payments', 'overview'], () => {
+    if (result && result.payment.status === 'PENDING') {
+      checkPaymentStatusNow(result.payment.id);
     }
-  };
+  });
+
+  // Fallback fast polling every 2s while PENDING (detects PayOS/SePay webhook or Virtual Bank confirm)
+  useEffect(() => {
+    if (!result || result.payment.status !== 'PENDING') return;
+    const paymentId = result.payment.id;
+    const timer = window.setInterval(() => {
+      checkPaymentStatusNow(paymentId);
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [result, checkPaymentStatusNow]);
 
   const handleOpenPayosLink = async () => {
     if (!result) return;
@@ -237,12 +262,11 @@ export default function CheckoutPage() {
       const res = await apiClient.post<ApiResponse<CheckoutResult>>('/payments/checkout', {
         planId: currentPlan.id,
         branchId: branchId || 'Q1-MAIN',
-        method,
+        method: 'BANK_TRANSFER',
         memberVoucherId: selectedVoucherId || undefined,
         idempotencyKey,
       });
       if (res.data.success) {
-        setQrReported(false);
         setResult(res.data.data);
         if (res.data.data.payment.status === 'PAID') {
           toast.success(
@@ -251,8 +275,8 @@ export default function CheckoutPage() {
           );
         } else {
           toast.success(
-            'Tạo hóa đơn thành công',
-            `Mã HĐ ${res.data.data.payment.invoiceCode} — vui lòng quét QR hoặc thanh toán tại quầy để nhân viên duyệt.`
+            'Đã tạo mã QR thanh toán!',
+            `Mã HĐ ${res.data.data.payment.invoiceCode} — quét mã QR để thanh toán, hệ thống sẽ tự kích hoạt gói ngay khi thành công.`
           );
         }
       }
@@ -277,8 +301,18 @@ export default function CheckoutPage() {
     ? result.payment.invoiceCode.replace(/[^A-Z0-9]/gi, '').toUpperCase()
     : '';
 
+  const isSandboxMode = bankCfg.activeGateway === 'SANDBOX' && Boolean(result?.sandboxToken);
+  const sandboxPayUrl =
+    isSandboxMode && result?.sandboxToken
+      ? `${typeof window !== 'undefined' ? window.location.origin : 'https://fitcore-huydo2.vercel.app'}/pay-sandbox/${result.sandboxToken}`
+      : '';
+
   const vietQrUrl = result
-    ? `https://qr.sepay.vn/img?acc=${encodeURIComponent(bankCfg.accountNo)}&bank=${encodeURIComponent(bankCfg.bankShortName)}&amount=${result.payment.finalAmount}&des=${encodeURIComponent(transferContent)}&template=compact`
+    ? isSandboxMode
+      ? `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=8&data=${encodeURIComponent(sandboxPayUrl)}`
+      : bankCfg.activeGateway === 'PAYOS' && result.payos?.qrCode
+        ? `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=8&data=${encodeURIComponent(result.payos.qrCode)}`
+        : `https://qr.sepay.vn/img?acc=${encodeURIComponent(bankCfg.accountNo)}&bank=${encodeURIComponent(bankCfg.bankShortName)}&amount=${result.payment.finalAmount}&des=${encodeURIComponent(transferContent)}&template=compact`
     : '';
 
   return (
@@ -317,7 +351,7 @@ export default function CheckoutPage() {
 
           {result ? (
             result.payment.status === 'PAID' ? (
-              <div className="border border-[#16A34A] bg-white p-8">
+              <div className="border-2 border-[#16A34A] bg-white p-8">
                 <div className="inline-flex items-center gap-2 bg-[#16A34A] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
                   <Check className="h-4 w-4" /> THANH TOÁN THÀNH CÔNG
                 </div>
@@ -326,9 +360,15 @@ export default function CheckoutPage() {
                 </h2>
                 <p className="mt-2 text-sm text-zinc-600">
                   Hóa đơn <strong className="font-mono">{result.payment.invoiceCode}</strong> (
-                  <strong>{formatVnd(result.payment.finalAmount)}</strong>) đã được xác nhận. Thẻ
-                  QR Check-in và quyền lợi hội viên của bạn đã sẵn sàng sử dụng ngay.
+                  <strong>{formatVnd(result.payment.finalAmount)}</strong>) đã được xác nhận tự
+                  động và lưu vào Lịch sử giao dịch. Thẻ QR Check-in của bạn đã sẵn sàng sử dụng ngay.
                 </p>
+                {result.payment.providerRef && (
+                  <p className="mt-2 inline-flex items-center gap-2 border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-mono text-xs font-bold text-emerald-800">
+                    <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
+                    Mã GD ngân hàng: {result.payment.providerRef}
+                  </p>
+                )}
                 <div className="mt-6 flex flex-wrap gap-3">
                   <Link
                     href="/member"
@@ -343,19 +383,54 @@ export default function CheckoutPage() {
                   >
                     <FileText className="h-4 w-4" /> XEM &amp; IN HÓA ĐƠN
                   </button>
+                  <Link
+                    href="/member/billing"
+                    className="inline-flex items-center gap-2 border border-[#E4E4E7] bg-[#F5F5F7] px-5 py-3.5 text-xs font-extrabold uppercase text-[#0A0A0A] hover:border-[#0A0A0A]"
+                  >
+                    LỊCH SỬ GIAO DỊCH
+                  </Link>
+                </div>
+              </div>
+            ) : result.payment.status === 'FAILED' ? (
+              <div className="border-2 border-[#DC2626] bg-white p-8">
+                <div className="inline-flex items-center gap-2 bg-[#DC2626] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
+                  <XCircle className="h-4 w-4" /> GIAO DỊCH ĐÃ BỊ HỦY
+                </div>
+                <h2 className="mt-4 text-2xl font-extrabold uppercase tracking-tight">
+                  CHƯA THANH TOÁN — GÓI TẬP CHƯA KÍCH HOẠT
+                </h2>
+                <p className="mt-2 text-sm text-zinc-600">
+                  Lệnh thanh toán cho hóa đơn <strong className="font-mono">{result.payment.invoiceCode}</strong> đã
+                  bị hủy trên ứng dụng ngân hàng. Voucher (nếu có) vẫn được bảo toàn nguyên vẹn trong ví của bạn.
+                </p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setResult(null)}
+                    className="inline-flex items-center gap-2 bg-[#FF5500] px-6 py-3.5 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00]"
+                  >
+                    TẠO MÃ QR THANH TOÁN MỚI <ArrowRight className="h-4 w-4" />
+                  </button>
+                  <Link
+                    href="/member/billing"
+                    className="inline-flex items-center gap-2 border border-[#0A0A0A] px-5 py-3.5 text-xs font-extrabold uppercase hover:bg-[#0A0A0A] hover:text-white"
+                  >
+                    XEM LỊCH SỬ HÓA ĐƠN
+                  </Link>
                 </div>
               </div>
             ) : (
-            <div className="border border-[#0A0A0A] bg-white p-6">
-              <div className="flex items-center justify-between border-b border-[#E4E4E7] pb-4">
+            <div className="border-2 border-[#0A0A0A] bg-white p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] pb-4">
                 <div>
-                  <p className="font-mono text-[11px] font-bold uppercase text-[#FF5500]">
-                    ● ĐANG CHỜ XÁC NHẬN THANH TOÁN
+                  <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-[#FF5500]">
+                    <Radio className="h-3.5 w-3.5 animate-pulse" />
+                    {isSandboxMode
+                      ? 'CỔNG NGÂN HÀNG ẢO SANDBOX — TỰ KÍCH HOẠT NGAY'
+                      : 'TỰ ĐỘNG CHỜ TÍN HIỆU NGÂN HÀNG 24/7'}
                   </p>
                   <h2 className="mt-1 text-lg font-extrabold uppercase">
-                    {result.payment.method === 'BANK_TRANSFER'
-                      ? 'QUÉT MÃ VIETQR ĐỂ THANH TOÁN'
-                      : 'THANH TOÁN TIỀN MẶT TẠI QUẦY'}
+                    QUÉT MÃ VIETQR ĐỂ THANH TOÁN
                   </h2>
                 </div>
                 <button
@@ -367,92 +442,88 @@ export default function CheckoutPage() {
                 </button>
               </div>
 
-              {result.payment.method === 'BANK_TRANSFER' ? (
-                <div className="mt-6 grid items-center gap-6 sm:grid-cols-2">
-                  <div className="flex flex-col items-center border border-[#E4E4E7] bg-[#F5F5F7] p-4">
-                    <img
-                      src={vietQrUrl}
-                      alt={`VietQR ${result.payment.invoiceCode}`}
-                      className="h-56 w-56 object-contain"
-                    />
-                    <p className="mt-2 text-center font-mono text-[11px] font-bold uppercase text-zinc-700">
-                      {bankCfg.bankShortName} • {bankCfg.accountNo}
-                    </p>
-                    <p className="text-center font-mono text-[10px] font-bold uppercase text-zinc-500">
-                      {bankCfg.accountName}
-                    </p>
-                  </div>
-                  <div className="space-y-3 text-xs">
-                    <div className="border border-[#E4E4E7] p-3">
-                      <p className="text-zinc-500">Số tiền cần chuyển</p>
-                      <p className="mt-1 text-xl font-extrabold text-[#FF5500] tabular-nums">
-                        {formatVnd(result.payment.finalAmount)}
-                      </p>
-                    </div>
-                    <div className="border border-[#E4E4E7] p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-zinc-500">Nội dung chuyển khoản (bắt buộc)</p>
-                        <button
-                          type="button"
-                          onClick={() => copyInvoiceCode(transferContent)}
-                          className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[#FF5500] hover:underline"
-                        >
-                          <Copy className="h-3 w-3" /> COPY
-                        </button>
-                      </div>
-                      <p className="mt-1 font-mono text-sm font-extrabold">{transferContent}</p>
-                    </div>
-                    <p className="text-zinc-500">
-                      Sau khi quét mã QR, vui lòng bấm xác nhận bên dưới để báo cho Lễ tân/Kế toán
-                      kiểm tra tiền thật, duyệt kích hoạt gói (PAID) và in bill chính thức.
-                    </p>
-                    {bankCfg.payosEnabled && (
-                      <button
-                        type="button"
-                        disabled={payosLoading}
-                        onClick={() => void handleOpenPayosLink()}
-                        className="w-full border border-[#0A0A0A] bg-[#0A0A0A] py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#FF5500] hover:border-[#FF5500] disabled:opacity-50"
-                      >
-                        {payosLoading ? 'ĐANG TẠO LINK PAYOS...' : 'MỞ TRANG THANH TOÁN PAYOS'}
-                      </button>
-                    )}
-                    {qrReported ? (
-                      <div className="border border-[#FF5500] bg-orange-50 p-3 text-[#0A0A0A]">
-                        <p className="flex items-center gap-1.5 font-extrabold uppercase text-[#FF5500]">
-                          <CheckCircle2 className="h-4 w-4 shrink-0" />
-                          ĐÃ GỬI BÁO QUÉT QR — CHỜ NHÂN VIÊN DUYỆT TIỀN THẬT
-                        </p>
-                        <p className="mt-1 text-[11px] text-zinc-600">
-                          Hóa đơn vẫn ở trạng thái <strong>PENDING</strong> (chưa tính doanh thu)
-                          cho đến khi Lễ tân / Kế toán FitCore đối soát tài khoản và xác nhận PAID.
-                        </p>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={reportingQr}
-                        onClick={() => void handleReportQrScanned()}
-                        className="w-full border border-[#0A0A0A] bg-[#FF5500] py-3 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
-                      >
-                        {reportingQr
-                          ? 'ĐANG GỬI XÁC NHẬN...'
-                          : 'XÁC NHẬN ĐÃ CHUYỂN KHOẢN'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-6 border border-[#E4E4E7] bg-[#F5F5F7] p-5 text-xs">
-                  <p className="flex items-center gap-2 font-extrabold uppercase">
-                    <QrCode className="h-4 w-4 text-[#FF5500]" /> XUẤT TRÌNH MÃ HÓA ĐƠN TẠI QUẦY LỄ TÂN
+              <div className="mt-6 grid items-center gap-6 sm:grid-cols-2">
+                <div className="flex flex-col items-center border border-[#E4E4E7] bg-[#F5F5F7] p-4">
+                  <img
+                    src={vietQrUrl}
+                    alt={`VietQR ${result.payment.invoiceCode}`}
+                    className="h-56 w-56 bg-white object-contain p-1"
+                  />
+                  <p className="mt-2.5 text-center font-mono text-[11px] font-bold uppercase text-zinc-700">
+                    {isSandboxMode ? 'FitPay Virtual Bank' : bankCfg.bankShortName} •{' '}
+                    {bankCfg.accountNo}
                   </p>
-                  <p className="mt-2 text-zinc-600">
-                    Đọc mã <strong className="font-mono">{result.payment.invoiceCode}</strong> kèm
-                    số tiền <strong>{formatVnd(result.payment.finalAmount)}</strong> để Lễ tân xác
-                    nhận kích hoạt gói ngay lập tức.
+                  <p className="text-center font-mono text-[10px] font-bold uppercase text-zinc-500">
+                    {bankCfg.accountName}
                   </p>
                 </div>
-              )}
+
+                <div className="space-y-3 text-xs">
+                  <div className="border border-[#E4E4E7] p-3">
+                    <p className="text-zinc-500">Số tiền cần thanh toán</p>
+                    <p className="mt-1 text-xl font-extrabold tabular-nums text-[#FF5500]">
+                      {formatVnd(result.payment.finalAmount)}
+                    </p>
+                  </div>
+                  <div className="border border-[#E4E4E7] p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-zinc-500">Nội dung chuyển khoản</p>
+                      <button
+                        type="button"
+                        onClick={() => copyInvoiceCode(transferContent)}
+                        className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[#FF5500] hover:underline"
+                      >
+                        <Copy className="h-3 w-3" /> COPY
+                      </button>
+                    </div>
+                    <p className="mt-1 font-mono text-sm font-extrabold">{transferContent}</p>
+                  </div>
+
+                  <div className="border border-emerald-200 bg-emerald-50 p-3 text-[11px] text-emerald-950">
+                    <p className="flex items-center gap-1.5 font-extrabold uppercase text-[#059669]">
+                      <Smartphone className="h-4 w-4 shrink-0" />
+                      {isSandboxMode
+                        ? 'QUÉT BẰNG CAMERA ĐIỆN THOẠI ĐỂ MỞ APP NGÂN HÀNG ẢO'
+                        : 'QUÉT QR ĐỂ KÍCH HOẠT GÓI TỰ ĐỘNG'}
+                    </p>
+                    <p className="mt-1 leading-relaxed text-emerald-900">
+                      {isSandboxMode
+                        ? 'Dùng Camera iPhone/Android hoặc Zalo quét mã QR bên trái, bấm Xác nhận chuyển tiền ảo — màn hình này sẽ tự nhảy kích hoạt gói ngay lập tức.'
+                        : 'Chỉ khi giao dịch chuyển khoản thành công và đủ tiền, hệ thống sẽ tự động kích hoạt gói & lưu hóa đơn mà không cần tải lại trang.'}
+                    </p>
+                  </div>
+
+                  {isSandboxMode && sandboxPayUrl && (
+                    <a
+                      href={sandboxPayUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="open-sandbox-bank"
+                      className="flex w-full items-center justify-center gap-2 bg-[#0A0A0A] py-3 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#FF5500]"
+                    >
+                      <span>MỞ APP NGÂN HÀNG ẢO TRÊN TAB MỚI</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+
+                  {!isSandboxMode && (bankCfg.payosEnabled || result.payos?.checkoutUrl) && (
+                    <button
+                      type="button"
+                      disabled={payosLoading}
+                      onClick={() => {
+                        if (result.payos?.checkoutUrl) {
+                          window.open(result.payos.checkoutUrl, '_blank', 'noopener,noreferrer');
+                        } else {
+                          void handleOpenPayosLink();
+                        }
+                      }}
+                      className="w-full border border-[#0A0A0A] bg-[#0A0A0A] py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:border-[#FF5500] hover:bg-[#FF5500] disabled:opacity-50"
+                    >
+                      {payosLoading ? 'ĐANG TẠO LINK PAYOS...' : 'MỞ TRANG THANH TOÁN PAYOS ↗'}
+                    </button>
+                  )}
+                </div>
+              </div>
 
               <div className="mt-6 flex flex-wrap gap-3">
                 <button
@@ -470,10 +541,7 @@ export default function CheckoutPage() {
                 </Link>
                 <button
                   type="button"
-                  onClick={() => {
-                    setQrReported(false);
-                    setResult(null);
-                  }}
+                  onClick={() => setResult(null)}
                   className="border border-[#E4E4E7] px-5 py-3 text-xs font-bold uppercase text-zinc-600 hover:border-[#0A0A0A]"
                 >
                   TẠO ĐƠN KHÁC
@@ -521,34 +589,31 @@ export default function CheckoutPage() {
 
               <div className="border border-[#E4E4E7] bg-white p-6">
                 <h2 className="text-base font-extrabold uppercase tracking-tight">
-                  02. PHƯƠNG THỨC THANH TOÁN
+                  02. PHƯƠNG THỨC THANH TOÁN TRỰC TUYẾN
                 </h2>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => setMethod('BANK_TRANSFER')}
-                    className={`border p-4 text-left ${
-                      method === 'BANK_TRANSFER'
-                        ? 'border-[#FF5500] bg-[#FF5500]/5'
-                        : 'border-[#E4E4E7] bg-white'
-                    }`}
-                  >
-                    <p className="text-xs font-extrabold uppercase">CHUYỂN KHOẢN VIETQR</p>
-                    <p className="mt-1 text-xs text-zinc-500">Sinh mã QR tự điền số tiền &amp; nội dung</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMethod('CASH')}
-                    className={`border p-4 text-left ${
-                      method === 'CASH'
-                        ? 'border-[#FF5500] bg-[#FF5500]/5'
-                        : 'border-[#E4E4E7] bg-white'
-                    }`}
-                  >
-                    <p className="text-xs font-extrabold uppercase">TIỀN MẶT TẠI QUẦY</p>
-                    <p className="mt-1 text-xs text-zinc-500">Thanh toán trực tiếp tại quầy Lễ tân</p>
-                  </button>
+                <div className="mt-4 border-2 border-[#FF5500] bg-[#FF5500]/5 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-extrabold uppercase text-[#0A0A0A]">
+                      QUÉT MÃ QR NGÂN HÀNG TỰ ĐỘNG 24/7
+                    </p>
+                    <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FF5500]">
+                      {bankCfg.activeGateway === 'SANDBOX'
+                        ? 'NGÂN HÀNG ẢO SANDBOX'
+                        : bankCfg.activeGateway === 'PAYOS'
+                          ? 'PAYOS VIETQR'
+                          : 'SEPAY VIETQR'}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-xs text-zinc-600">
+                    {bankCfg.activeGateway === 'SANDBOX'
+                      ? 'Quét mã QR bằng Camera điện thoại mở App Ngân hàng ảo — chuyển tiền ảo thành công gói tự kích hoạt ngay tức thì.'
+                      : 'Tự động điền sẵn số tiền & nội dung hóa đơn — gói tập tự kích hoạt ngay khi ngân hàng xác nhận thanh toán thành công.'}
+                  </p>
                 </div>
+                <p className="mt-3 text-[11px] font-medium text-zinc-500">
+                  * Lưu ý: Thanh toán <strong>Tiền mặt</strong> chỉ áp dụng khi đăng ký trực tiếp cùng
+                  nhân viên tại Quầy Lễ tân phòng tập FitCore.
+                </p>
               </div>
             </>
           )}
