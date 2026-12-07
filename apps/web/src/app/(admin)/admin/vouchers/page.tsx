@@ -172,7 +172,7 @@ export default function AdminVouchersPage() {
         { data: { reason } }
       );
       toast.success(
-        'Đã thu hồi mềm Voucher',
+        'Đã thu hồi mã Voucher',
         res.data.message ?? `Mã ${revokeTarget.code} đã ngưng áp dụng.`
       );
       setRevokeTarget(null);
@@ -385,7 +385,7 @@ export default function AdminVouchersPage() {
                                   type="button"
                                   onClick={() => setRevokeTarget(v)}
                                   className="inline-flex items-center gap-1 border border-[#DC2626] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
-                                  title="Thu hồi mềm mã ưu đãi"
+                                  title="Thu hồi mã ưu đãi"
                                 >
                                   <Ban className="h-3 w-3" /> THU HỒI
                                 </button>
@@ -602,9 +602,9 @@ export default function AdminVouchersPage() {
 
       <SoftDeleteModal
         open={Boolean(revokeTarget)}
-        title="THU HỒI MỀM MÃ VOUCHER"
+        title="THU HỒI MÃ VOUCHER"
         targetName={revokeTarget ? `${revokeTarget.code} — ${revokeTarget.campaignName}` : ''}
-        description="Hệ thống chỉ cho thu hồi mềm khi không có đơn thanh toán PENDING đang áp mã này. Các lượt đã sử dụng trước đó vẫn giữ nguyên đối soát Kế toán; hội viên đang giữ mã chưa dùng sẽ nhận thông báo giải trình 3 phần."
+        description="Chỉ được thu hồi khi không có đơn thanh toán chờ xác nhận đang áp dụng mã này. Các hội viên đang giữ mã chưa dùng sẽ nhận thông báo giải trình."
         confirmLabel="XÁC NHẬN THU HỒI MÃ"
         notifiesUser
         presetReasons={[

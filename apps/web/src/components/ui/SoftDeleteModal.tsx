@@ -22,7 +22,7 @@ export function SoftDeleteModal({
   title,
   targetName,
   description,
-  confirmLabel = 'XÁC NHẬN XÓA MỀM',
+  confirmLabel = 'XÁC NHẬN',
   presetReasons = [],
   notifiesUser = false,
   defaultResolution = '',
@@ -71,7 +71,7 @@ export function SoftDeleteModal({
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#FF5500]" />
             <div>
               <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
-                XÓA MỀM CÓ KIỂM SOÁT • 0% XÓA CỨNG DỮ LIỆU
+                XÁC NHẬN THAO TÁC QUẢN TRỊ • LƯU LỊCH SỬ HỆ THỐNG
               </p>
               <h2 className="mt-0.5 text-sm font-extrabold uppercase tracking-tight">{title}</h2>
             </div>
@@ -147,7 +147,7 @@ export function SoftDeleteModal({
                 setReason(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Nhập nguyên nhân cụ thể (tối thiểu 5 ký tự) để lưu Nhật ký Kiểm toán AuditLog..."
+              placeholder="Nhập nguyên nhân cụ thể (tối thiểu 5 ký tự) để lưu nhật ký kiểm soát..."
               className="w-full border border-[#0A0A0A] bg-white px-3 py-2 text-xs text-[#0A0A0A] outline-none focus:border-[#FF5500]"
             />
             {error && (

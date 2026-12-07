@@ -387,10 +387,10 @@ export default function AdminBranchesPage() {
 
       <SoftDeleteModal
         open={Boolean(archiveTarget)}
-        title="LƯU TRỮ MỀM CHI NHÁNH"
+        title="TẠM NGƯNG CHI NHÁNH"
         targetName={archiveTarget ? `${archiveTarget.name} (${archiveTarget.code})` : ''}
-        description="Hệ thống chỉ cho lưu trữ mềm (INACTIVE) khi KHÔNG phải chi nhánh hoạt động cuối cùng và đã điều chuyển hết hội viên ACTIVE / lịch lớp sắp diễn ra."
-        confirmLabel="XÁC NHẬN LƯU TRỮ"
+        description="Chỉ được tạm ngưng vận hành (INACTIVE) khi KHÔNG phải chi nhánh hoạt động cuối cùng và đã điều chuyển hết hội viên ACTIVE / lịch lớp sắp diễn ra."
+        confirmLabel="XÁC NHẬN TẠM NGƯNG"
         presetReasons={[
           'Tạm đóng cửa nâng cấp mặt bằng & trang thiết bị',
           'Chuyển địa điểm kinh doanh sang cơ sở mới',

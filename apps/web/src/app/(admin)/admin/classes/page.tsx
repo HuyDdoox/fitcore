@@ -337,7 +337,7 @@ export default function AdminClassesPage() {
           'Đã hủy buổi học',
           count > 0
             ? `Đã gửi thông báo giải trình 3 phần đến ${count} hội viên đã đặt chỗ.`
-            : 'Buổi học đã được chuyển sang trạng thái hủy mềm.'
+            : 'Buổi học đã được hủy khỏi lịch mở.'
         );
         setCancelTarget(null);
         await loadData();
@@ -361,15 +361,15 @@ export default function AdminClassesPage() {
         { data: { reason } }
       );
       toast.success(
-        'Đã xóa mềm môn học',
-        res.data.message ?? `${deleteClassTarget.name} đã được lưu trữ mềm.`
+        'Đã xóa môn học',
+        res.data.message ?? `${deleteClassTarget.name} đã được gỡ khỏi danh mục mở.`
       );
       setDeleteClassTarget(null);
       await loadData();
     } catch (err) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        'Không thể xóa mềm môn học này.';
+        'Không thể xóa môn học này.';
       toast.error('Bị chặn theo quy tắc nghiệp vụ', msg);
     } finally {
       setActionBusy(false);
@@ -450,9 +450,9 @@ export default function AdminClassesPage() {
                         type="button"
                         onClick={() => setDeleteClassTarget(c)}
                         className="inline-flex items-center gap-1 border border-[#DC2626] bg-white px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
-                        title="Xóa mềm môn học"
+                        title="Xóa môn học"
                       >
-                        <Trash2 className="h-2.5 w-2.5" /> XÓA MỀM
+                        <Trash2 className="h-2.5 w-2.5" /> XÓA
                       </button>
                     </div>
                   </div>
@@ -928,13 +928,13 @@ export default function AdminClassesPage() {
 
       <SoftDeleteModal
         open={Boolean(cancelTarget)}
-        title="HỦY MỀM CA DẠY LỚP NHÓM"
+        title="HỦY CA DẠY LỚP NHÓM"
         targetName={
           cancelTarget
             ? `${cancelTarget.name} — ${cancelTarget.room} (${new Date(cancelTarget.startsAt).toLocaleString('vi-VN')})`
             : ''
         }
-        description="Ca dạy được chuyển trạng thái CANCELLED (không xóa cứng) và tự động gửi thông báo giải trình 3 phần (Nguyên nhân • Liên hệ • Cách đặt lại miễn phí) cho toàn bộ học viên đã đặt."
+        description="Toàn bộ học viên đã đặt chỗ sẽ tự động được hoàn lượt miễn phí và nhận thông báo giải trình (Nguyên nhân • Liên hệ • Hướng dẫn đặt lại)."
         confirmLabel="XÁC NHẬN HỦY CA DẠY"
         notifiesUser
         presetReasons={[
@@ -949,10 +949,10 @@ export default function AdminClassesPage() {
 
       <SoftDeleteModal
         open={Boolean(deleteClassTarget)}
-        title="XÓA MỀM DANH MỤC MÔN HỌC"
+        title="XÓA DANH MỤC MÔN HỌC"
         targetName={deleteClassTarget ? `${deleteClassTarget.name} (${deleteClassTarget.branchName})` : ''}
-        description="Hệ thống chỉ cho phép xóa mềm môn học khi KHÔNG còn ca dạy SCHEDULED sắp diễn ra. Lịch sử điểm danh các khóa cũ được giữ nguyên 100%."
-        confirmLabel="XÁC NHẬN XÓA MỀM MÔN HỌC"
+        description="Chỉ được xóa môn học khi KHÔNG còn ca dạy sắp diễn ra trên lịch."
+        confirmLabel="XÁC NHẬN XÓA MÔN HỌC"
         presetReasons={[
           'Tạm ngưng đào tạo bộ môn theo lịch mùa mới',
           'Chuyển đổi cơ cấu phòng Studio sang bộ môn khác',

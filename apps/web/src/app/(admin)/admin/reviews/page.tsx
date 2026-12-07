@@ -292,7 +292,7 @@ export default function AdminCommunityPage() {
     setPosts((prev) => prev.filter((item) => item.id !== deletePostTarget.id));
     try {
       await apiClient.delete(`/posts/${deletePostTarget.id}`, { data: { reason } });
-      toast.info('Đã gỡ bài viết', `${deletePostTarget.title} — đã lưu vết xóa mềm.`);
+      toast.info('Đã gỡ bài viết', `${deletePostTarget.title} đã được gỡ khỏi trang Cộng đồng.`);
       setDeletePostTarget(null);
     } catch (err) {
       setPosts(previous);
@@ -810,7 +810,7 @@ export default function AdminCommunityPage() {
         targetName={
           hideReviewTarget ? `"${hideReviewTarget.title}" — ${hideReviewTarget.memberName}` : ''
         }
-        description="Bài đánh giá được chuyển sang trạng thái HIDDEN (không xóa cứng) và hệ thống tự động gửi thông báo giải trình 3 phần về cho hội viên."
+        description="Bài đánh giá sẽ được ẩn khỏi danh sách công khai và tự động gửi thông báo giải trình về cho hội viên."
         confirmLabel="XÁC NHẬN ẨN ĐÁNH GIÁ"
         notifiesUser
         presetReasons={[
@@ -825,10 +825,10 @@ export default function AdminCommunityPage() {
 
       <SoftDeleteModal
         open={Boolean(deletePostTarget)}
-        title="XÓA MỀM BÀI VIẾT CỘNG ĐỒNG"
+        title="GỠ BÀI VIẾT CỘNG ĐỒNG"
         targetName={deletePostTarget ? deletePostTarget.title : ''}
-        description="Bài viết sẽ được đánh dấu xóa mềm (deletedAt) và gỡ khỏi trang /community, lưu đầy đủ lý do vào AuditLog."
-        confirmLabel="XÁC NHẬN XÓA MỀM BÀI VIẾT"
+        description="Bài viết sẽ được gỡ khỏi trang Cộng đồng (/community) và lưu lý do thực hiện vào nhật ký hệ thống."
+        confirmLabel="XÁC NHẬN GỠ BÀI VIẾT"
         presetReasons={[
           'Nội dung bài viết đã cũ, thay thế bằng cẩm nang mới',
           'Cần tạm gỡ để biên tập lại thông tin chuyên môn',

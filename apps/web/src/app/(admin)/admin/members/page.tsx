@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Eye, Gift, Pencil, Plus, RotateCcw, Search, Trash2, Upload, Users, X } from 'lucide-react';
+import { Eye, Gift, Lock, Pencil, Plus, Search, Unlock, Upload, Users, X } from 'lucide-react';
 import { Role, type ApiResponse } from '@gympilot/shared';
 import { MemberCsvImportModal } from '@/components/admin/MemberCsvImportModal';
 import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
@@ -325,8 +325,8 @@ export default function AdminMembersPage() {
         { data: { reason, resolution } }
       );
       toast.success(
-        'Đã xóa mềm & khóa hội viên',
-        res.data.message ?? 'Đã gửi thông báo giải trình 3 phần tới người dùng.'
+        'Đã khóa tài khoản hội viên',
+        res.data.message ?? 'Đã khóa tài khoản và gửi thông báo hướng dẫn mở khóa cho hội viên.'
       );
       setDeleteTarget(null);
       await loadMembers();
@@ -553,19 +553,19 @@ export default function AdminMembersPage() {
                                 <button
                                   type="button"
                                   onClick={() => void handleRestoreMember(m)}
-                                  className="inline-flex items-center gap-1 border border-emerald-600 bg-emerald-50 px-2 py-1.5 text-[10px] font-extrabold uppercase text-emerald-700 hover:bg-emerald-600 hover:text-white"
-                                  title="Mở khóa / Khôi phục tài khoản"
+                                  className="inline-flex items-center gap-1 border border-emerald-600 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-emerald-700 hover:bg-emerald-600 hover:text-white"
+                                  title="Mở khóa tài khoản hội viên"
                                 >
-                                  <RotateCcw className="h-3 w-3" /> MỞ KHÓA
+                                  <Unlock className="h-3 w-3" /> MỞ KHÓA
                                 </button>
                               ) : (
                                 <button
                                   type="button"
                                   onClick={() => setDeleteTarget(m)}
-                                  className="border border-[#DC2626] p-1.5 text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
-                                  title="Xóa mềm & khóa tài khoản"
+                                  className="inline-flex items-center gap-1 border border-[#DC2626] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
+                                  title="Khóa tài khoản hội viên"
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <Lock className="h-3 w-3" /> KHÓA
                                 </button>
                               ))}
                           </div>
@@ -896,14 +896,14 @@ export default function AdminMembersPage() {
 
       <SoftDeleteModal
         open={Boolean(deleteTarget)}
-        title="XÓA MỀM & KHÓA TÀI KHOẢN HỘI VIÊN"
+        title="KHÓA TÀI KHOẢN HỘI VIÊN"
         targetName={
           deleteTarget
             ? `${deleteTarget.user?.fullName ?? deleteTarget.fullName ?? 'Hội viên'} (${deleteTarget.user?.email ?? deleteTarget.email ?? ''})`
             : ''
         }
-        description="Hệ thống chỉ cho xóa mềm khi hội viên KHÔNG còn gói ACTIVE/FROZEN, hóa đơn PENDING hoặc lịch Lớp/PT sắp tới. Mọi hóa đơn lịch sử vẫn được giữ nguyên 100% cho Kế toán."
-        confirmLabel="XÁC NHẬN KHÓA & XÓA MỀM"
+        description="Chỉ được khóa tài khoản khi hội viên KHÔNG còn gói tập đang hoạt động (ACTIVE/FROZEN), hóa đơn chờ thanh toán hoặc lịch tập sắp tới."
+        confirmLabel="XÁC NHẬN KHÓA TÀI KHOẢN"
         notifiesUser
         defaultResolution="Mang theo Email/SĐT đăng ký tới trực tiếp Quầy Lễ tân chi nhánh hoặc gọi Hotline Quản lý để đối chiếu nguyên nhân và mở khóa lại tài khoản."
         presetReasons={[

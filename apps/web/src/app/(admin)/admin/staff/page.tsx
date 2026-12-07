@@ -573,7 +573,7 @@ export default function AdminStaffPage() {
 
       <SoftDeleteModal
         open={Boolean(lockTarget)}
-        title="KHÓA MỀM TÀI KHOẢN NHÂN SỰ / HLV"
+        title="KHÓA TÀI KHOẢN NHÂN SỰ / HLV"
         targetName={lockTarget ? `${lockTarget.fullName} (${lockTarget.email})` : ''}
         description="Chỉ cho khóa khi KHÔNG tự khóa chính mình và HLV không còn ca dạy lớp nhóm hoặc lịch PT 1:1 sắp diễn ra."
         confirmLabel="XÁC NHẬN KHÓA TÀI KHOẢN"
