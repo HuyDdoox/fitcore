@@ -85,7 +85,7 @@ export class BannerController {
       return;
     }
     try {
-      const data = await bannerService.softDelete(req.params.id, req.user);
+      const data = await bannerService.softDelete(req.params.id, req.user, req.body?.reason);
       res.status(200).json({ success: true, data });
     } catch (err) {
       handleErr(res, err, 'Không thể xóa banner.');

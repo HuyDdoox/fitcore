@@ -1,5 +1,6 @@
 import { type Request, type Response } from 'express';
 import { membersService } from './members.service.js';
+import { AppError } from '../../middlewares/error.middleware.js';
 
 export class MembersController {
   async getMembers(req: Request, res: Response): Promise<void> {
@@ -116,15 +117,54 @@ export class MembersController {
   async deleteMember(req: Request, res: Response): Promise<void> {
     try {
       const { id } = req.params;
-      const result = await membersService.deleteMember(id);
+      const result = await membersService.deleteMember(id, {
+        reason: req.body?.reason,
+        resolution: req.body?.resolution,
+        actor: req.user,
+      });
       res.status(200).json({
         success: true,
         message: result.message,
       });
     } catch (error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+          code: error.code,
+        });
+        return;
+      }
       res.status(400).json({
         success: false,
         message: error instanceof Error ? error.message : 'Không thể hủy hội viên',
+      });
+    }
+  }
+
+  async restoreMember(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const result = await membersService.restoreMember(id, {
+        reason: req.body?.reason,
+        actor: req.user,
+      });
+      res.status(200).json({
+        success: true,
+        message: result.message,
+      });
+    } catch (error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+          code: error.code,
+        });
+        return;
+      }
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Không thể khôi phục hội viên',
       });
     }
   }

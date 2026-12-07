@@ -1,8 +1,12 @@
 import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
 import type { CreatePlanDto, UpdatePlanDto } from './plans.schema.js';
-import { Role, type PlanType } from '@gympilot/shared';
+import { AuditOutcome, MembershipStatus, Role, type PlanType } from '@gympilot/shared';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
+import { AppError } from '../../middlewares/error.middleware.js';
+import { auditService } from '../audit-logs/audit.service.js';
+import { membershipStore } from '../payments/payment.service.js';
+import { normalizeSoftDeleteReason } from '../../utils/user-notice.js';
 
 export interface PlanRecord {
   id: string;
@@ -15,6 +19,7 @@ export interface PlanRecord {
   totalSessions: number | null;
   description: string | null;
   isActive: boolean;
+  deletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -157,7 +162,7 @@ const inMemoryPlansList: PlanRecord[] = [...initialSeedPlans];
 export class PlansService {
   async getPlans(options?: { type?: string; isActive?: boolean }) {
     if (await isDatabaseReachable()) {
-      const where: Record<string, unknown> = {};
+      const where: Record<string, unknown> = { deletedAt: null };
       if (options?.isActive !== undefined) {
         where.isActive = options.isActive;
       }
@@ -171,7 +176,7 @@ export class PlansService {
       });
       return plans;
     } else {
-      let filtered = [...inMemoryPlansList];
+      let filtered = inMemoryPlansList.filter((p) => !p.deletedAt);
       if (options?.isActive !== undefined) {
         filtered = filtered.filter((p) => p.isActive === options.isActive);
       }
@@ -184,17 +189,17 @@ export class PlansService {
 
   async getPlanById(id: string) {
     if (await isDatabaseReachable()) {
-      const plan = await prisma.plan.findUnique({
-        where: { id },
+      const plan = await prisma.plan.findFirst({
+        where: { id, deletedAt: null },
       });
       if (!plan) {
-        throw new Error('Không tìm thấy thông tin gói tập.');
+        throw new AppError('Không tìm thấy thông tin gói tập.', 404, 'NOT_FOUND');
       }
       return plan;
     } else {
-      const plan = inMemoryPlansList.find((p) => p.id === id);
+      const plan = inMemoryPlansList.find((p) => p.id === id && !p.deletedAt);
       if (!plan) {
-        throw new Error('Không tìm thấy thông tin gói tập.');
+        throw new AppError('Không tìm thấy thông tin gói tập.', 404, 'NOT_FOUND');
       }
       return plan;
     }
@@ -292,34 +297,95 @@ export class PlansService {
     }
   }
 
-  async deletePlan(id: string) {
+  async deletePlan(id: string, opts?: { reason?: unknown; actor?: AuthenticatedUser }) {
+    const reason = normalizeSoftDeleteReason(
+      opts?.reason,
+      'Ngưng kinh doanh & lưu trữ mềm gói tập theo quyết định quản trị'
+    );
+
     if (await isDatabaseReachable()) {
-      const plan = await prisma.plan.findUnique({
-        where: { id },
-        include: { memberships: true },
+      const plan = await prisma.plan.findFirst({
+        where: { id, deletedAt: null },
       });
       if (!plan) {
-        throw new Error('Không tìm thấy gói tập cần xóa.');
+        throw new AppError('Không tìm thấy gói tập cần xóa mềm.', 404, 'NOT_FOUND');
       }
 
-      if (plan.memberships.length > 0) {
-        // Soft delete (deactivate) if there are memberships attached
-        await prisma.plan.update({
-          where: { id },
-          data: { isActive: false },
-        });
-        return { message: 'Gói tập đã có hội viên đăng ký, đã chuyển sang trạng thái Ngưng kích hoạt.' };
-      } else {
-        await prisma.plan.delete({ where: { id } });
-        return { message: 'Đã xóa gói tập thành công.' };
+      const activeCount = await prisma.membership.count({
+        where: {
+          planId: id,
+          status: { in: ['ACTIVE', 'FROZEN', 'PENDING_PAYMENT'] },
+        },
+      });
+      if (activeCount > 0) {
+        throw new AppError(
+          `Không thể xóa mềm gói tập "${plan.name}" vì đang có ${activeCount} hội viên còn hiệu lực hoặc đơn chờ thanh toán. Vui lòng chuyển sang Tạm ngưng bán mới hoặc chờ các gói hết hạn.`,
+          409,
+          'PLAN_IN_USE'
+        );
       }
+
+      // 0% Hard Delete — strictly soft-delete via deletedAt + isActive=false
+      await prisma.plan.update({
+        where: { id },
+        data: { isActive: false, deletedAt: new Date() },
+      });
+
+      await auditService.log({
+        actorId: opts?.actor?.id,
+        actorRole: opts?.actor?.role,
+        branchId: plan.branchId,
+        action: 'PLAN_SOFT_DELETED',
+        entityType: 'PLAN',
+        entityId: plan.id,
+        outcome: AuditOutcome.SUCCESS,
+        beforeJson: { name: plan.name, price: plan.price, isActive: plan.isActive },
+        afterJson: { isActive: false, deletedAt: new Date().toISOString(), reason },
+      });
+
+      return {
+        message: 'Đã xóa mềm và lưu trữ gói tập thành công (bảo toàn toàn bộ lịch sử hóa đơn).',
+      };
     } else {
-      const index = inMemoryPlansList.findIndex((p) => p.id === id);
+      const index = inMemoryPlansList.findIndex((p) => p.id === id && !p.deletedAt);
       if (index === -1) {
-        throw new Error('Không tìm thấy gói tập cần xóa.');
+        throw new AppError('Không tìm thấy gói tập cần xóa mềm.', 404, 'NOT_FOUND');
       }
-      inMemoryPlansList[index].isActive = false;
-      return { message: 'Đã cập nhật trạng thái ngưng kích hoạt gói tập thành công.' };
+
+      const targetPlan = inMemoryPlansList[index];
+      const activeCount = Array.from(membershipStore.values()).filter(
+        (m) =>
+          m.planId === id &&
+          (m.status === MembershipStatus.ACTIVE ||
+            m.status === MembershipStatus.FROZEN ||
+            m.status === MembershipStatus.PENDING_PAYMENT)
+      ).length;
+
+      if (activeCount > 0) {
+        throw new AppError(
+          `Không thể xóa mềm gói tập "${targetPlan.name}" vì đang có ${activeCount} hội viên còn hiệu lực hoặc đơn chờ thanh toán. Vui lòng chuyển sang Tạm ngưng bán mới hoặc chờ các gói hết hạn.`,
+          409,
+          'PLAN_IN_USE'
+        );
+      }
+
+      targetPlan.isActive = false;
+      targetPlan.deletedAt = new Date().toISOString();
+      targetPlan.updatedAt = new Date().toISOString();
+
+      await auditService.log({
+        actorId: opts?.actor?.id,
+        actorRole: opts?.actor?.role,
+        branchId: targetPlan.branchId ?? null,
+        action: 'PLAN_SOFT_DELETED',
+        entityType: 'PLAN',
+        entityId: targetPlan.id,
+        outcome: AuditOutcome.SUCCESS,
+        beforeJson: { name: targetPlan.name, price: targetPlan.price, isActive: true },
+        afterJson: { isActive: false, deletedAt: targetPlan.deletedAt, reason },
+      });
+
+      return { message: 'Đã xóa mềm và lưu trữ gói tập thành công.' };
     }
   }
 }

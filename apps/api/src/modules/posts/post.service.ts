@@ -2,6 +2,7 @@ import { AuditOutcome } from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
+import { normalizeSoftDeleteReason } from '../../utils/user-notice.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 import type { CreatePostInput, PostCategoryValue, UpdatePostInput } from './post.schema.js';
 
@@ -329,7 +330,16 @@ export class PostService {
     return found;
   }
 
-  async softDelete(id: string, actor: AuthenticatedUser): Promise<{ id: string; deleted: boolean }> {
+  async softDelete(
+    id: string,
+    actor: AuthenticatedUser,
+    rawReason?: unknown
+  ): Promise<{ id: string; deleted: boolean }> {
+    const reason = normalizeSoftDeleteReason(
+      rawReason,
+      'Gỡ bỏ mềm bài viết cộng đồng theo rà soát biên tập'
+    );
+
     if (await isDatabaseReachable()) {
       const existing = await prisma.communityPost.findFirst({
         where: { id, deletedAt: null },
@@ -350,6 +360,7 @@ export class PostService {
         entityType: 'COMMUNITY_POST',
         entityId: id,
         outcome: AuditOutcome.SUCCESS,
+        afterJson: { title: existing.title, reason },
       });
 
       return { id, deleted: true };
@@ -361,6 +372,15 @@ export class PostService {
     }
     found.deletedAt = new Date();
     found.isPublished = false;
+    await auditService.log({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: 'COMMUNITY_POST_SOFT_DELETED',
+      entityType: 'COMMUNITY_POST',
+      entityId: id,
+      outcome: AuditOutcome.SUCCESS,
+      afterJson: { title: found.title, reason },
+    });
     return { id, deleted: true };
   }
 }

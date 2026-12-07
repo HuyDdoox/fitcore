@@ -96,7 +96,11 @@ export class PostController {
 
   async softDelete(req: Request, res: Response): Promise<void> {
     try {
-      const data = await postService.softDelete(String(req.params.id), req.user!);
+      const data = await postService.softDelete(
+        String(req.params.id),
+        req.user!,
+        req.body?.reason
+      );
       res.status(200).json({ success: true, data });
     } catch (err) {
       if (err instanceof PostError) {

@@ -19,6 +19,7 @@ export const CreateReviewSchema = z
 export const ModerateReviewSchema = z.object({
   status: ReviewStatusEnum.optional(),
   isFeatured: z.boolean().optional(),
+  reason: z.string().trim().max(300).optional(),
 });
 
 export type CreateReviewInput = z.infer<typeof CreateReviewSchema>;

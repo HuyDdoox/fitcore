@@ -3,6 +3,7 @@ import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
 import { reviewService } from '../reviews/review.service.js';
+import { normalizeSoftDeleteReason } from '../../utils/user-notice.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 import type { CreateBannerInput, UpdateBannerInput } from './banner.schema.js';
 
@@ -523,11 +524,32 @@ export class BannerService {
     return inMemoryBanners[idx];
   }
 
-  async softDelete(id: string, actor: AuthenticatedUser): Promise<{ id: string; deleted: boolean }> {
+  async softDelete(
+    id: string,
+    actor: AuthenticatedUser,
+    rawReason?: unknown
+  ): Promise<{ id: string; deleted: boolean }> {
+    const reason = normalizeSoftDeleteReason(
+      rawReason,
+      'Gỡ bỏ mềm slide banner khỏi Trang chủ theo cập nhật nội dung CMS'
+    );
+
     if (await isDatabaseReachable()) {
       const existing = await prisma.homeBanner.findFirst({ where: { id, deletedAt: null } });
       if (!existing) {
         throw new BannerError('Không tìm thấy banner cần xóa.', 404, 'NOT_FOUND');
+      }
+      if (existing.isActive) {
+        const activeCount = await prisma.homeBanner.count({
+          where: { isActive: true, deletedAt: null },
+        });
+        if (activeCount <= 1) {
+          throw new BannerError(
+            'Không thể xóa mềm Banner hiển thị cuối cùng trên Trang chủ. Vui lòng bật hoặc tạo thêm ít nhất 1 slide khác trước.',
+            409,
+            'LAST_ACTIVE_BANNER'
+          );
+        }
       }
       await prisma.homeBanner.update({
         where: { id },
@@ -540,14 +562,34 @@ export class BannerService {
         entityType: 'HOME_BANNER',
         entityId: id,
         outcome: AuditOutcome.SUCCESS,
+        afterJson: { tabLabel: existing.tabLabel, reason },
       });
       return { id, deleted: true };
     }
 
     const idx = inMemoryBanners.findIndex((b) => b.id === id && !b.deletedAt);
     if (idx === -1) throw new BannerError('Không tìm thấy banner cần xóa.', 404, 'NOT_FOUND');
+    if (inMemoryBanners[idx].isActive) {
+      const activeCount = inMemoryBanners.filter((b) => b.isActive && !b.deletedAt).length;
+      if (activeCount <= 1) {
+        throw new BannerError(
+          'Không thể xóa mềm Banner hiển thị cuối cùng trên Trang chủ. Vui lòng bật hoặc tạo thêm ít nhất 1 slide khác trước.',
+          409,
+          'LAST_ACTIVE_BANNER'
+        );
+      }
+    }
     inMemoryBanners[idx].deletedAt = new Date();
     inMemoryBanners[idx].isActive = false;
+    await auditService.log({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: 'BANNER_DELETED',
+      entityType: 'HOME_BANNER',
+      entityId: id,
+      outcome: AuditOutcome.SUCCESS,
+      afterJson: { tabLabel: inMemoryBanners[idx].tabLabel, reason },
+    });
     return { id, deleted: true };
   }
 }

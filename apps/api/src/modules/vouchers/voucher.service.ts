@@ -2,11 +2,18 @@ import {
   AuditOutcome,
   DiscountType,
   MemberVoucherStatus,
+  NotificationType,
   VoucherAudience,
 } from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
+import { paymentStore } from '../payments/payment.service.js';
+import {
+  dispatchThreePartUserNotice,
+  normalizeSoftDeleteReason,
+  resolveSupportContact,
+} from '../../utils/user-notice.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 import type { CreateVoucherInput, IssueVoucherInput, PreviewVoucherInput } from './voucher.schema.js';
 
@@ -1001,6 +1008,181 @@ export class VoucherService {
     return {
       ...mv,
       voucher,
+    };
+  }
+
+  async softDeactivateVoucher(
+    voucherId: string,
+    actor: AuthenticatedUser,
+    rawReason?: unknown
+  ): Promise<{ id: string; code: string; isActive: boolean; revokedWalletCount: number; message: string }> {
+    const reason = normalizeSoftDeleteReason(
+      rawReason,
+      'Kết thúc sớm chương trình ưu đãi & thu hồi mềm mã voucher'
+    );
+    const resolution =
+      'Bạn có thể săn các mã ưu đãi khác đang mở tại mục Ví Voucher (/member/vouchers) hoặc liên hệ Quầy Lễ tân / Hotline CSKH để được hỗ trợ cấp mã ưu đãi thay thế.';
+
+    if (await isDatabaseReachable()) {
+      const voucher = await prisma.voucher.findUnique({
+        where: { id: voucherId },
+        include: { promotion: { select: { branchId: true } } },
+      });
+      if (!voucher) {
+        throw new VoucherError('Không tìm thấy mã voucher.', 404, 'NOT_FOUND');
+      }
+      if (!voucher.isActive) {
+        throw new VoucherError('Mã voucher này đã ngưng hoạt động trước đó.', 409, 'ALREADY_INACTIVE');
+      }
+
+      const pendingUsingCount = await prisma.payment.count({
+        where: {
+          status: 'PENDING',
+          appliedMemberVoucher: { voucherId: voucher.id },
+        },
+      });
+      if (pendingUsingCount > 0) {
+        throw new VoucherError(
+          `Không thể thu hồi mã "${voucher.code}" vì đang có ${pendingUsingCount} đơn thanh toán chờ xác nhận (PENDING) áp dụng mã này. Vui lòng chờ đơn hoàn tất hoặc hủy trước.`,
+          409,
+          'VOUCHER_IN_PENDING_CHECKOUT'
+        );
+      }
+
+      const affectedWallets = await prisma.$transaction(async (tx) => {
+        await tx.voucher.update({
+          where: { id: voucher.id },
+          data: { isActive: false },
+        });
+
+        const availableWallets = await tx.memberVoucher.findMany({
+          where: { voucherId: voucher.id, status: 'AVAILABLE' },
+          include: {
+            member: {
+              include: {
+                user: { select: { id: true, fullName: true, email: true, phone: true } },
+              },
+            },
+          },
+        });
+
+        if (availableWallets.length > 0) {
+          await tx.memberVoucher.updateMany({
+            where: { id: { in: availableWallets.map((w) => w.id) } },
+            data: { status: 'REVOKED' },
+          });
+        }
+
+        return availableWallets;
+      });
+
+      const contact = await resolveSupportContact(voucher.promotion.branchId, 'MEMBER');
+      for (const w of affectedWallets) {
+        dispatchThreePartUserNotice({
+          userId: w.member.user.id,
+          email: w.member.user.email,
+          phone: w.member.user.phone,
+          fullName: w.member.user.fullName,
+          type: NotificationType.PAYMENT_REMINDER,
+          title: `Mã ưu đãi ${voucher.code} đã ngưng áp dụng`,
+          summary: `Mã voucher ${voucher.code} trong ví ưu đãi của bạn đã được Ban Quản lý FitCore thu hồi mềm.`,
+          reason,
+          contact,
+          resolution,
+          dedupeKey: `voucher_revoke_${voucher.id}_${w.member.user.id}`,
+        });
+      }
+
+      await auditService.log({
+        actorId: actor.id,
+        actorRole: actor.role,
+        branchId: voucher.promotion.branchId,
+        action: 'VOUCHER_SOFT_DEACTIVATED',
+        entityType: 'VOUCHER',
+        entityId: voucher.id,
+        outcome: AuditOutcome.SUCCESS,
+        afterJson: {
+          code: voucher.code,
+          isActive: false,
+          revokedWalletCount: affectedWallets.length,
+          reason,
+        },
+      });
+
+      return {
+        id: voucher.id,
+        code: voucher.code,
+        isActive: false,
+        revokedWalletCount: affectedWallets.length,
+        message: `Đã thu hồi mềm mã "${voucher.code}" và thông báo tới ${affectedWallets.length} hội viên đang giữ mã.`,
+      };
+    }
+
+    const voucher = voucherStore.get(voucherId);
+    if (!voucher) {
+      throw new VoucherError('Không tìm thấy mã voucher.', 404, 'NOT_FOUND');
+    }
+    if (!voucher.isActive) {
+      throw new VoucherError('Mã voucher này đã ngưng hoạt động trước đó.', 409, 'ALREADY_INACTIVE');
+    }
+
+    const walletIdsOfVoucher = new Set(
+      Array.from(memberVoucherStore.values())
+        .filter((mv) => mv.voucherId === voucher.id)
+        .map((mv) => mv.id)
+    );
+    const pendingUsingCount = Array.from(paymentStore.values()).filter(
+      (p) =>
+        p.status === 'PENDING' &&
+        p.appliedMemberVoucherId &&
+        walletIdsOfVoucher.has(p.appliedMemberVoucherId)
+    ).length;
+    if (pendingUsingCount > 0) {
+      throw new VoucherError(
+        `Không thể thu hồi mã "${voucher.code}" vì đang có ${pendingUsingCount} đơn thanh toán chờ xác nhận (PENDING) áp dụng mã này.`,
+        409,
+        'VOUCHER_IN_PENDING_CHECKOUT'
+      );
+    }
+
+    voucher.isActive = false;
+    const contact = await resolveSupportContact(voucher.branchId, 'MEMBER');
+    let revokedWalletCount = 0;
+
+    for (const mv of memberVoucherStore.values()) {
+      if (mv.voucherId === voucher.id && mv.status === MemberVoucherStatus.AVAILABLE) {
+        mv.status = MemberVoucherStatus.REVOKED;
+        revokedWalletCount += 1;
+        dispatchThreePartUserNotice({
+          userId: mv.memberId,
+          type: NotificationType.PAYMENT_REMINDER,
+          title: `Mã ưu đãi ${voucher.code} đã ngưng áp dụng`,
+          summary: `Mã voucher ${voucher.code} trong ví ưu đãi của bạn đã được Ban Quản lý FitCore thu hồi mềm.`,
+          reason,
+          contact,
+          resolution,
+          dedupeKey: `voucher_revoke_${voucher.id}_${mv.memberId}`,
+        });
+      }
+    }
+
+    await auditService.log({
+      actorId: actor.id,
+      actorRole: actor.role,
+      branchId: voucher.branchId,
+      action: 'VOUCHER_SOFT_DEACTIVATED',
+      entityType: 'VOUCHER',
+      entityId: voucher.id,
+      outcome: AuditOutcome.SUCCESS,
+      afterJson: { code: voucher.code, isActive: false, revokedWalletCount, reason },
+    });
+
+    return {
+      id: voucher.id,
+      code: voucher.code,
+      isActive: false,
+      revokedWalletCount,
+      message: `Đã thu hồi mềm mã "${voucher.code}" và thông báo tới ${revokedWalletCount} hội viên đang giữ mã.`,
     };
   }
 }

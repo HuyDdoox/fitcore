@@ -18,6 +18,13 @@ classRoutes.post(
   (req, res) => void classController.createCatalog(req, res)
 );
 
+classRoutes.delete(
+  '/catalog/:id',
+  authMiddleware,
+  roleMiddleware(Role.SUPER_ADMIN, Role.BRANCH_MANAGER),
+  (req, res) => void classController.softDeleteCatalog(req, res)
+);
+
 classRoutes.post(
   '/sessions',
   authMiddleware,

@@ -119,13 +119,34 @@ export class ClassController {
     }
   }
 
+  async softDeleteCatalog(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
+      return;
+    }
+    try {
+      const data = await classService.softDeleteGymClass(
+        req.params.id,
+        req.user,
+        req.body?.reason
+      );
+      res.status(200).json({ success: true, data, message: data.message });
+    } catch (err) {
+      handleErr(res, err);
+    }
+  }
+
   async cancelSession(req: Request, res: Response): Promise<void> {
     if (!req.user) {
       res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
       return;
     }
     try {
-      const data = await classService.cancelSession(req.params.sessionId, req.user);
+      const data = await classService.cancelSession(
+        req.params.sessionId,
+        req.user,
+        req.body?.reason
+      );
       res.status(200).json({ success: true, data });
     } catch (err) {
       handleErr(res, err);

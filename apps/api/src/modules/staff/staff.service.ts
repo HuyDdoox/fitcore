@@ -1,10 +1,19 @@
-import { AuditOutcome, Role } from '@gympilot/shared';
+import { AuditOutcome, NotificationType, Role } from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { hashPassword } from '../../utils/password.js';
 import { inMemoryUsers, isDatabaseReachable, type UserRecord } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 import type { CreateStaffInput, UpdateStaffInput } from './staff.schema.js';
+import { classSessionStore } from '../classes/class.service.js';
+import { ptBookingStore } from '../member-portal/portal.routes.js';
+import { notificationService } from '../notifications/notification.routes.js';
+import {
+  clearAccountLock,
+  dispatchThreePartUserNotice,
+  recordAccountLock,
+  resolveSupportContact,
+} from '../../utils/user-notice.js';
 
 export interface StaffDto {
   id: string;
@@ -379,6 +388,48 @@ export class StaffService {
         }
       }
 
+      // Business guardrails when locking/soft-deactivating a staff account
+      if (input.isActive === false && target.isActive) {
+        if (target.role === Role.SUPER_ADMIN) {
+          const activeAdmins = await prisma.user.count({
+            where: { role: Role.SUPER_ADMIN, isActive: true, deletedAt: null },
+          });
+          if (activeAdmins <= 1) {
+            throw new StaffError(
+              'Không thể khóa tài khoản SUPER_ADMIN hoạt động cuối cùng của hệ thống.',
+              409,
+              'LAST_SUPER_ADMIN'
+            );
+          }
+        }
+        if (target.trainer) {
+          const now = new Date();
+          const [upcomingClasses, upcomingPt] = await Promise.all([
+            prisma.classSession.count({
+              where: {
+                trainerId: target.trainer.id,
+                status: 'SCHEDULED',
+                startsAt: { gt: now },
+              },
+            }),
+            prisma.ptBooking.count({
+              where: {
+                trainerId: target.trainer.id,
+                status: { in: ['PENDING', 'CONFIRMED'] },
+                scheduledAt: { gt: now },
+              },
+            }),
+          ]);
+          if (upcomingClasses > 0 || upcomingPt > 0) {
+            throw new StaffError(
+              `Không thể khóa tài khoản HLV "${target.fullName}" vì đang có ${upcomingClasses} ca dạy lớp nhóm và ${upcomingPt} lịch PT 1:1 sắp diễn ra. Vui lòng phân công HLV thay thế hoặc hủy lịch trước.`,
+              409,
+              'TRAINER_HAS_UPCOMING_SCHEDULE'
+            );
+          }
+        }
+      }
+
       const updated = await prisma.$transaction(async (tx) => {
         const user = await tx.user.update({
           where: { id: target.id },
@@ -387,6 +438,7 @@ export class StaffService {
             phone: input.phone !== undefined ? input.phone?.trim() || null : target.phone,
             role: nextRole,
             isActive: input.isActive !== undefined ? input.isActive : target.isActive,
+            ...(input.isActive === false ? { refreshTokenHash: null } : {}),
           },
         });
 
@@ -439,16 +491,63 @@ export class StaffService {
         return { user, trainerRow, refreshedBranches };
       });
 
+      const isLockAction = input.isActive === false && target.isActive;
+      const isUnlockAction = input.isActive === true && !target.isActive;
+      const lockReason =
+        input.reason?.trim() ||
+        'Tạm khóa tài khoản nhân sự để rà soát / bàn giao công việc theo quyết định quản lý';
+      const lockResolution =
+        input.resolution?.trim() ||
+        'Vui lòng liên hệ trực tiếp Quản lý Chi nhánh hoặc Ban Giám đốc FitCore để đối chiếu bàn giao công việc và mở khóa lại tài khoản.';
+      const lockedAt = new Date().toISOString();
+
+      if (isLockAction) {
+        const contact = await resolveSupportContact(nextBranchIds[0] ?? currentBranchIds[0], 'STAFF');
+        recordAccountLock(target.id, target.email, {
+          ...contact,
+          reason: lockReason,
+          lockedAt,
+          resolution: lockResolution,
+        });
+        dispatchThreePartUserNotice({
+          userId: target.id,
+          email: target.email,
+          phone: target.phone,
+          fullName: target.fullName,
+          type: NotificationType.MEMBERSHIP_EXPIRING,
+          title: 'Thông báo tạm khóa tài khoản Nhân sự / HLV',
+          summary: `Tài khoản công tác của bạn (${target.email}) đã được tạm khóa bởi ${actor.fullName}.`,
+          reason: lockReason,
+          contact,
+          resolution: lockResolution,
+          dedupeKey: `staff_lock_${target.id}_${Date.now()}`,
+        });
+      } else if (isUnlockAction) {
+        clearAccountLock(target.id, target.email);
+        notificationService.createWithDedupe({
+          userId: target.id,
+          type: NotificationType.MEMBERSHIP_EXPIRING,
+          title: 'Tài khoản Nhân sự / HLV đã được mở khóa trở lại',
+          content: `Tài khoản công tác của bạn đã được ${actor.fullName} kích hoạt hoạt động trở lại.`,
+          dedupeKey: `staff_unlock_${target.id}_${Date.now()}`,
+        });
+      }
+
       await auditService.log({
         actorId: actor.id,
         actorRole: actor.role,
         branchId: nextBranchIds[0],
-        action: 'STAFF_UPDATED',
+        action: isLockAction ? 'STAFF_LOCKED' : isUnlockAction ? 'STAFF_UNLOCKED' : 'STAFF_UPDATED',
         entityType: 'USER',
         entityId: target.id,
         outcome: AuditOutcome.SUCCESS,
         beforeJson: { role: target.role, isActive: target.isActive },
-        afterJson: { role: updated.user.role, isActive: updated.user.isActive, branchIds: nextBranchIds },
+        afterJson: {
+          role: updated.user.role,
+          isActive: updated.user.isActive,
+          branchIds: nextBranchIds,
+          ...(isLockAction ? { reason: lockReason, resolution: lockResolution, lockedAt } : {}),
+        },
       });
 
       return {
@@ -501,11 +600,51 @@ export class StaffService {
       }
     }
 
+    const wasActive = found.isActive;
+    if (input.isActive === false && wasActive) {
+      if (found.role === Role.SUPER_ADMIN) {
+        const activeAdmins = Array.from(inMemoryUsers.values()).filter(
+          (u) => u.role === Role.SUPER_ADMIN && u.isActive
+        ).length;
+        if (activeAdmins <= 1) {
+          throw new StaffError(
+            'Không thể khóa tài khoản SUPER_ADMIN hoạt động cuối cùng của hệ thống.',
+            409,
+            'LAST_SUPER_ADMIN'
+          );
+        }
+      }
+      if (found.role === Role.TRAINER) {
+        const now = Date.now();
+        const trainerMetaId = inMemoryTrainerMeta.get(found.id)?.id;
+        const upcomingClasses = Array.from(classSessionStore.values()).filter(
+          (s) =>
+            (s.trainerId === found.id || (trainerMetaId && s.trainerId === trainerMetaId)) &&
+            (s.status ?? 'SCHEDULED') === 'SCHEDULED' &&
+            s.startsAt.getTime() > now
+        ).length;
+        const upcomingPt = Array.from(ptBookingStore.values()).filter(
+          (pt) =>
+            (pt.trainerId === found.id || (trainerMetaId && pt.trainerId === trainerMetaId)) &&
+            (pt.status === 'PENDING' || pt.status === 'CONFIRMED') &&
+            pt.scheduledAt.getTime() > now
+        ).length;
+        if (upcomingClasses > 0 || upcomingPt > 0) {
+          throw new StaffError(
+            `Không thể khóa tài khoản HLV "${found.fullName}" vì đang có ${upcomingClasses} ca dạy lớp nhóm và ${upcomingPt} lịch PT 1:1 sắp diễn ra. Vui lòng phân công HLV thay thế hoặc hủy lịch trước.`,
+            409,
+            'TRAINER_HAS_UPCOMING_SCHEDULE'
+          );
+        }
+      }
+    }
+
     found.fullName = input.fullName ?? found.fullName;
     if (input.phone !== undefined) found.phone = input.phone?.trim() || null;
     found.role = nextRole;
     found.branchIds = nextBranchIds;
     if (input.isActive !== undefined) found.isActive = input.isActive;
+    if (input.isActive === false) found.refreshTokenHash = null;
     found.updatedAt = new Date();
 
     if (nextRole === Role.TRAINER) {
@@ -520,15 +659,62 @@ export class StaffService {
       });
     }
 
+    const isLockAction = input.isActive === false && wasActive;
+    const isUnlockAction = input.isActive === true && !wasActive;
+    const lockReason =
+      input.reason?.trim() ||
+      'Tạm khóa tài khoản nhân sự để rà soát / bàn giao công việc theo quyết định quản lý';
+    const lockResolution =
+      input.resolution?.trim() ||
+      'Vui lòng liên hệ trực tiếp Quản lý Chi nhánh hoặc Ban Giám đốc FitCore để đối chiếu bàn giao công việc và mở khóa lại tài khoản.';
+    const lockedAt = new Date().toISOString();
+
+    if (isLockAction) {
+      const contact = await resolveSupportContact(nextBranchIds[0], 'STAFF');
+      recordAccountLock(found.id, found.email, {
+        ...contact,
+        reason: lockReason,
+        lockedAt,
+        resolution: lockResolution,
+      });
+      dispatchThreePartUserNotice({
+        userId: found.id,
+        email: found.email,
+        phone: found.phone,
+        fullName: found.fullName,
+        type: NotificationType.MEMBERSHIP_EXPIRING,
+        title: 'Thông báo tạm khóa tài khoản Nhân sự / HLV',
+        summary: `Tài khoản công tác của bạn (${found.email}) đã được tạm khóa bởi ${actor.fullName}.`,
+        reason: lockReason,
+        contact,
+        resolution: lockResolution,
+        dedupeKey: `staff_lock_${found.id}_${Date.now()}`,
+      });
+    } else if (isUnlockAction) {
+      clearAccountLock(found.id, found.email);
+      notificationService.createWithDedupe({
+        userId: found.id,
+        type: NotificationType.MEMBERSHIP_EXPIRING,
+        title: 'Tài khoản Nhân sự / HLV đã được mở khóa trở lại',
+        content: `Tài khoản công tác của bạn đã được ${actor.fullName} kích hoạt hoạt động trở lại.`,
+        dedupeKey: `staff_unlock_${found.id}_${Date.now()}`,
+      });
+    }
+
     await auditService.log({
       actorId: actor.id,
       actorRole: actor.role,
       branchId: nextBranchIds[0],
-      action: 'STAFF_UPDATED',
+      action: isLockAction ? 'STAFF_LOCKED' : isUnlockAction ? 'STAFF_UNLOCKED' : 'STAFF_UPDATED',
       entityType: 'USER',
       entityId: found.id,
       outcome: AuditOutcome.SUCCESS,
-      afterJson: { role: found.role, isActive: found.isActive, branchIds: nextBranchIds },
+      afterJson: {
+        role: found.role,
+        isActive: found.isActive,
+        branchIds: nextBranchIds,
+        ...(isLockAction ? { reason: lockReason, resolution: lockResolution, lockedAt } : {}),
+      },
     });
 
     return toOfflineDto(found);

@@ -1,8 +1,14 @@
-import { AuditOutcome, BookingStatus, Role } from '@gympilot/shared';
+import { AuditOutcome, BookingStatus, NotificationType, Role } from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
 import { integrationsService } from '../integrations/integrations.service.js';
+import { notificationService } from '../notifications/notification.routes.js';
+import {
+  formatThreePartNotice,
+  normalizeSoftDeleteReason,
+  resolveSupportContact,
+} from '../../utils/user-notice.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 import type {
   BatchWeeklyClassSessionInput,
@@ -28,6 +34,7 @@ export interface GymClassCatalogItem {
 export interface ClassSessionRecord {
   id: string;
   branchId: string;
+  classId?: string;
   category: string;
   name: string;
   description?: string | null;
@@ -39,6 +46,7 @@ export interface ClassSessionRecord {
   endsAt: Date;
   capacity: number;
   bookedCount: number;
+  status?: 'SCHEDULED' | 'CANCELLED' | 'COMPLETED';
 }
 
 export interface BookingRecord {
@@ -167,6 +175,7 @@ export class ClassService {
     }
 
     return Array.from(classSessionStore.values()).filter((s) => {
+      if ((s.status ?? 'SCHEDULED') !== 'SCHEDULED') return false;
       if (branchId && s.branchId !== branchId) return false;
       if (category && category !== 'ALL' && s.category !== category) return false;
       return true;
@@ -1105,10 +1114,127 @@ export class ClassService {
     return session;
   }
 
+  async softDeleteGymClass(
+    classId: string,
+    actor: AuthenticatedUser,
+    rawReason?: unknown
+  ): Promise<{ id: string; deleted: boolean; message: string }> {
+    const reason = normalizeSoftDeleteReason(
+      rawReason,
+      'Ngưng mở môn học & lưu trữ mềm theo kế hoạch đào tạo chi nhánh'
+    );
+
+    if (await isDatabaseReachable()) {
+      const existing = await prisma.gymClass.findFirst({
+        where: { id: classId, deletedAt: null },
+      });
+      if (!existing) {
+        throw new ClassError('Không tìm thấy môn học cần xóa mềm.', 404, 'NOT_FOUND');
+      }
+      if (actor.role !== Role.SUPER_ADMIN && !actor.branchIds.includes(existing.branchId)) {
+        throw new ClassError(
+          'Không có quyền xóa mềm môn học của chi nhánh khác.',
+          403,
+          'FORBIDDEN_BRANCH_SCOPE'
+        );
+      }
+
+      const upcomingCount = await prisma.classSession.count({
+        where: {
+          classId: existing.id,
+          status: 'SCHEDULED',
+          startsAt: { gt: new Date() },
+        },
+      });
+      if (upcomingCount > 0) {
+        throw new ClassError(
+          `Không thể xóa mềm môn học "${existing.name}" vì đang có ${upcomingCount} ca dạy sắp diễn ra. Vui lòng hủy các ca dạy tương lai trước.`,
+          409,
+          'CLASS_HAS_UPCOMING_SESSIONS'
+        );
+      }
+
+      await prisma.gymClass.update({
+        where: { id: existing.id },
+        data: { isActive: false, deletedAt: new Date() },
+      });
+
+      await auditService.log({
+        actorId: actor.id,
+        actorRole: actor.role,
+        branchId: existing.branchId,
+        action: 'GYM_CLASS_SOFT_DELETED',
+        entityType: 'GYM_CLASS',
+        entityId: existing.id,
+        outcome: AuditOutcome.SUCCESS,
+        beforeJson: { name: existing.name, isActive: existing.isActive },
+        afterJson: { isActive: false, deletedAt: new Date().toISOString(), reason },
+      });
+
+      return {
+        id: existing.id,
+        deleted: true,
+        message: `Đã xóa mềm môn học "${existing.name}" thành công.`,
+      };
+    }
+
+    const found = this.inMemoryCatalog.find((c) => c.id === classId && c.isActive);
+    if (!found) {
+      throw new ClassError('Không tìm thấy môn học cần xóa mềm.', 404, 'NOT_FOUND');
+    }
+    if (actor.role !== Role.SUPER_ADMIN && !actor.branchIds.includes(found.branchId)) {
+      throw new ClassError(
+        'Không có quyền xóa mềm môn học của chi nhánh khác.',
+        403,
+        'FORBIDDEN_BRANCH_SCOPE'
+      );
+    }
+
+    const now = Date.now();
+    const upcomingCount = Array.from(classSessionStore.values()).filter(
+      (s) =>
+        (s.classId === found.id || s.name.toLowerCase() === found.name.toLowerCase()) &&
+        (s.status ?? 'SCHEDULED') === 'SCHEDULED' &&
+        s.startsAt.getTime() > now
+    ).length;
+    if (upcomingCount > 0) {
+      throw new ClassError(
+        `Không thể xóa mềm môn học "${found.name}" vì đang có ${upcomingCount} ca dạy sắp diễn ra. Vui lòng hủy các ca dạy tương lai trước.`,
+        409,
+        'CLASS_HAS_UPCOMING_SESSIONS'
+      );
+    }
+
+    found.isActive = false;
+    await auditService.log({
+      actorId: actor.id,
+      actorRole: actor.role,
+      branchId: found.branchId,
+      action: 'GYM_CLASS_SOFT_DELETED',
+      entityType: 'GYM_CLASS',
+      entityId: found.id,
+      outcome: AuditOutcome.SUCCESS,
+      afterJson: { isActive: false, reason },
+    });
+    return {
+      id: found.id,
+      deleted: true,
+      message: `Đã xóa mềm môn học "${found.name}" thành công.`,
+    };
+  }
+
   async cancelSession(
     sessionId: string,
-    actor: AuthenticatedUser
+    actor: AuthenticatedUser,
+    rawReason?: unknown
   ): Promise<{ id: string; status: 'CANCELLED'; notifiedCount: number }> {
+    const reason = normalizeSoftDeleteReason(
+      rawReason,
+      'Điều chỉnh lịch vận hành phòng tập / HLV đột xuất'
+    );
+    const resolution =
+      'Lượt đặt chỗ của bạn đã được hủy miễn phí (không bị trừ buổi tập). Bạn có thể chọn ngay khung giờ khác tại mục Lịch lớp học (/member/classes) hoặc gọi Hotline để Lễ tân hỗ trợ xếp lớp.';
+
     if (await isDatabaseReachable()) {
       const session = await prisma.classSession.findUnique({
         where: { id: sessionId },
@@ -1127,6 +1253,14 @@ export class ClassService {
       if (session.status === 'CANCELLED') {
         throw new ClassError('Buổi học này đã được hủy trước đó.', 409, 'CONFLICT');
       }
+
+      const contact = await resolveSupportContact(session.branchId, 'MEMBER');
+      const noticeContent = formatThreePartNotice({
+        summary: `Lớp ${session.gymClass.name} (${session.room ?? 'Studio'}) đã được tạm hủy bởi Ban Quản lý.`,
+        reason,
+        contact,
+        resolution,
+      });
 
       const affectedMembers = await prisma.$transaction(async (tx) => {
         await tx.classSession.update({
@@ -1158,8 +1292,8 @@ export class ClassService {
             data: activeBookings.map((b) => ({
               userId: b.member.userId,
               type: 'CLASS_REMINDER',
-              title: 'Buổi học đã tạm hủy',
-              content: `Lớp ${session.gymClass.name} (${session.room ?? 'Studio'}) đã được hủy bởi quản lý. Vui lòng chọn khung giờ khác.`,
+              title: `Buổi học ${session.gymClass.name} đã tạm hủy`,
+              content: noticeContent,
             })),
           });
         }
@@ -1174,7 +1308,7 @@ export class ClassService {
           phone: mUser.phone,
           fullName: mUser.fullName,
           title: `Buổi học ${session.gymClass.name} đã tạm hủy`,
-          message: `Lớp ${session.gymClass.name} (${session.room ?? 'Studio'}) đã được quản lý hủy. Vui lòng chọn khung giờ khác trên Member Portal.`,
+          message: noticeContent,
           eventKey: `class_cancel_${session.id}_${mUser.id}`,
         });
       }
@@ -1187,7 +1321,7 @@ export class ClassService {
         entityType: 'CLASS_SESSION',
         entityId: session.id,
         outcome: AuditOutcome.SUCCESS,
-        afterJson: { notifiedCount },
+        afterJson: { notifiedCount, reason },
       });
 
       return { id: session.id, status: 'CANCELLED', notifiedCount };
@@ -1204,8 +1338,20 @@ export class ClassService {
         'FORBIDDEN_BRANCH_SCOPE'
       );
     }
+    if (session.status === 'CANCELLED') {
+      throw new ClassError('Buổi học này đã được hủy trước đó.', 409, 'CONFLICT');
+    }
 
-    classSessionStore.delete(sessionId);
+    // Soft-cancel in memory (never hard-delete session record)
+    session.status = 'CANCELLED';
+    const contact = await resolveSupportContact(session.branchId, 'MEMBER');
+    const noticeContent = formatThreePartNotice({
+      summary: `Lớp ${session.name} (${session.room}) đã được tạm hủy bởi Ban Quản lý.`,
+      reason,
+      contact,
+      resolution,
+    });
+
     let notifiedCount = 0;
     for (const b of bookingStore.values()) {
       if (
@@ -1215,6 +1361,13 @@ export class ClassService {
         b.status = BookingStatus.CANCELLED;
         b.cancelledAt = new Date();
         notifiedCount += 1;
+        notificationService.createWithDedupe({
+          userId: b.memberId,
+          type: NotificationType.CLASS_REMINDER,
+          title: `Buổi học ${session.name} đã tạm hủy`,
+          content: noticeContent,
+          dedupeKey: `class_cancel_${session.id}_${b.memberId}`,
+        });
       }
     }
 
@@ -1226,7 +1379,7 @@ export class ClassService {
       entityType: 'CLASS_SESSION',
       entityId: sessionId,
       outcome: AuditOutcome.SUCCESS,
-      afterJson: { notifiedCount },
+      afterJson: { notifiedCount, reason },
     });
 
     return { id: sessionId, status: 'CANCELLED', notifiedCount };

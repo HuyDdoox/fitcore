@@ -4,6 +4,9 @@ import { isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 import type { CreateBranchInput, UpdateBranchInput } from './branch.schema.js';
+import { membershipStore } from '../payments/payment.service.js';
+import { classSessionStore } from '../classes/class.service.js';
+import { normalizeSoftDeleteReason } from '../../utils/user-notice.js';
 
 export class BranchError extends Error {
   constructor(
@@ -177,7 +180,7 @@ export class BranchService {
 
   async updateBranch(
     branchId: string,
-    input: UpdateBranchInput,
+    input: UpdateBranchInput & { reason?: unknown },
     actor: AuthenticatedUser
   ): Promise<BranchDto> {
     if (input.status !== undefined && actor.role !== Role.SUPER_ADMIN) {
@@ -198,11 +201,50 @@ export class BranchService {
       );
     }
 
+    const archiveReason =
+      input.status === BranchStatus.INACTIVE
+        ? normalizeSoftDeleteReason(
+            input.reason,
+            'Tạm ngưng & lưu trữ chi nhánh theo quyết định vận hành hệ thống'
+          )
+        : undefined;
+
     if (await isDatabaseReachable()) {
       const existing = await prisma.branch.findUnique({ where: { id: branchId } });
       if (!existing || existing.deletedAt) {
         throw new BranchError('Không tìm thấy chi nhánh.', 404, 'NOT_FOUND');
       }
+
+      if (input.status === BranchStatus.INACTIVE && existing.status === BranchStatus.ACTIVE) {
+        const [activeBranches, activeSubs, upcomingSessions] = await Promise.all([
+          prisma.branch.count({ where: { status: 'ACTIVE', deletedAt: null } }),
+          prisma.membership.count({
+            where: { branchId: existing.id, status: { in: ['ACTIVE', 'FROZEN'] } },
+          }),
+          prisma.classSession.count({
+            where: {
+              branchId: existing.id,
+              status: 'SCHEDULED',
+              startsAt: { gt: new Date() },
+            },
+          }),
+        ]);
+        if (activeBranches <= 1) {
+          throw new BranchError(
+            'Không thể lưu trữ chi nhánh hoạt động cuối cùng của hệ thống FitCore.',
+            409,
+            'LAST_ACTIVE_BRANCH'
+          );
+        }
+        if (activeSubs > 0 || upcomingSessions > 0) {
+          throw new BranchError(
+            `Không thể lưu trữ chi nhánh "${existing.name}" vì đang có ${activeSubs} gói hội viên còn hiệu lực và ${upcomingSessions} ca lớp sắp diễn ra. Vui lòng điều chuyển hoặc hoàn tất trước.`,
+            409,
+            'BRANCH_HAS_ACTIVE_OPERATIONS'
+          );
+        }
+      }
+
       const updated = await prisma.branch.update({
         where: { id: branchId },
         data: {
@@ -219,12 +261,16 @@ export class BranchService {
         actorId: actor.id,
         actorRole: actor.role,
         branchId: updated.id,
-        action: 'BRANCH_UPDATED',
+        action: input.status === BranchStatus.INACTIVE ? 'BRANCH_ARCHIVED' : 'BRANCH_UPDATED',
         entityType: 'BRANCH',
         entityId: updated.id,
         outcome: AuditOutcome.SUCCESS,
         beforeJson: { name: existing.name, status: existing.status },
-        afterJson: { name: updated.name, status: updated.status },
+        afterJson: {
+          name: updated.name,
+          status: updated.status,
+          ...(archiveReason ? { reason: archiveReason } : {}),
+        },
       });
       return toDto({ ...updated, status: updated.status as BranchStatus });
     }
@@ -232,6 +278,38 @@ export class BranchService {
     const existing = inMemoryBranches.get(branchId);
     if (!existing || existing.deletedAt) {
       throw new Error('Không tìm thấy chi nhánh.');
+    }
+
+    if (input.status === BranchStatus.INACTIVE && existing.status === BranchStatus.ACTIVE) {
+      const activeBranches = Array.from(inMemoryBranches.values()).filter(
+        (b) => !b.deletedAt && b.status === BranchStatus.ACTIVE
+      ).length;
+      if (activeBranches <= 1) {
+        throw new BranchError(
+          'Không thể lưu trữ chi nhánh hoạt động cuối cùng của hệ thống FitCore.',
+          409,
+          'LAST_ACTIVE_BRANCH'
+        );
+      }
+      const now = Date.now();
+      const activeSubs = Array.from(membershipStore.values()).filter(
+        (m) =>
+          (m.branchId === existing.id || m.branchId === existing.code) &&
+          (m.status === 'ACTIVE' || m.status === 'FROZEN')
+      ).length;
+      const upcomingSessions = Array.from(classSessionStore.values()).filter(
+        (s) =>
+          (s.branchId === existing.id || s.branchId === existing.code) &&
+          (s.status ?? 'SCHEDULED') === 'SCHEDULED' &&
+          s.startsAt.getTime() > now
+      ).length;
+      if (activeSubs > 0 || upcomingSessions > 0) {
+        throw new BranchError(
+          `Không thể lưu trữ chi nhánh "${existing.name}" vì đang có ${activeSubs} gói hội viên còn hiệu lực và ${upcomingSessions} ca lớp sắp diễn ra. Vui lòng điều chuyển hoặc hoàn tất trước.`,
+          409,
+          'BRANCH_HAS_ACTIVE_OPERATIONS'
+        );
+      }
     }
 
     const before = { name: existing.name, status: existing.status };
@@ -252,19 +330,27 @@ export class BranchService {
       actorId: actor.id,
       actorRole: actor.role,
       branchId,
-      action: 'BRANCH_UPDATED',
+      action: input.status === BranchStatus.INACTIVE ? 'BRANCH_ARCHIVED' : 'BRANCH_UPDATED',
       entityType: 'BRANCH',
       entityId: branchId,
       outcome: AuditOutcome.SUCCESS,
       beforeJson: before,
-      afterJson: { name: updated.name, status: updated.status },
+      afterJson: {
+        name: updated.name,
+        status: updated.status,
+        ...(archiveReason ? { reason: archiveReason } : {}),
+      },
     });
 
     return toDto(updated);
   }
 
-  async archiveBranch(branchId: string, actor: AuthenticatedUser): Promise<BranchDto> {
-    return this.updateBranch(branchId, { status: BranchStatus.INACTIVE }, actor);
+  async archiveBranch(
+    branchId: string,
+    actor: AuthenticatedUser,
+    reason?: unknown
+  ): Promise<BranchDto> {
+    return this.updateBranch(branchId, { status: BranchStatus.INACTIVE, reason }, actor);
   }
 }
 

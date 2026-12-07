@@ -31,6 +31,8 @@ export const UpdateStaffSchema = z.object({
   isActive: z.boolean().optional(),
   specialty: z.string().trim().max(120).optional().nullable(),
   bio: z.string().trim().max(500).optional().nullable(),
+  reason: z.string().trim().min(5, 'Lý do khóa tài khoản tối thiểu 5 ký tự.').max(300).optional(),
+  resolution: z.string().trim().max(400).optional(),
 });
 
 export type CreateStaffInput = z.infer<typeof CreateStaffSchema>;

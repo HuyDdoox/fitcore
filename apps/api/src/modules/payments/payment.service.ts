@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import {
   AuditOutcome,
   MembershipStatus,
+  NotificationType,
   PaymentMethod,
   PaymentStatus,
   PlanType,
@@ -14,6 +15,11 @@ import { inMemoryUsers, isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
 import { integrationsService } from '../integrations/integrations.service.js';
 import { VoucherError, voucherService } from '../vouchers/voucher.service.js';
+import {
+  dispatchThreePartUserNotice,
+  resolveSupportContact,
+} from '../../utils/user-notice.js';
+import { notificationService } from '../notifications/notification.routes.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 import type { CheckoutInput, PayosWebhookInput, SepayWebhookInput } from './payment.schema.js';
 
@@ -879,6 +885,29 @@ export class PaymentService {
           status: 'FROZEN',
           events: { create: { type: 'FROZEN', reason, actorId: actor.id } },
         },
+        include: {
+          plan: { select: { name: true } },
+          member: {
+            include: {
+              user: { select: { id: true, fullName: true, email: true, phone: true } },
+            },
+          },
+        },
+      });
+      const contact = await resolveSupportContact(sub.branchId, 'MEMBER');
+      dispatchThreePartUserNotice({
+        userId: updated.member.user.id,
+        email: updated.member.user.email,
+        phone: updated.member.user.phone,
+        fullName: updated.member.user.fullName,
+        type: NotificationType.MEMBERSHIP_EXPIRING,
+        title: `Gói tập ${updated.plan.name} đã được tạm đóng băng`,
+        summary: `Gói hội viên "${updated.plan.name}" của bạn đã được chuyển sang trạng thái Tạm đóng băng (FROZEN).`,
+        reason,
+        contact,
+        resolution:
+          'Số ngày đóng băng sẽ được cộng bù tự động khi mở lại. Bạn có thể tự mở gói bất kỳ lúc nào tại mục Hồ sơ (/member/profile) hoặc liên hệ Quầy Lễ tân chi nhánh.',
+        dedupeKey: `sub_freeze_${sub.id}_${Date.now()}`,
       });
       await auditService.log({
         actorId: actor.id,
@@ -906,6 +935,19 @@ export class PaymentService {
 
     sub.status = MembershipStatus.FROZEN;
     sub.events.push({ type: SubscriptionEventType.FROZEN, reason, at: new Date() });
+
+    const offlineFreezeContact = await resolveSupportContact(sub.branchId, 'MEMBER');
+    dispatchThreePartUserNotice({
+      userId: sub.memberId,
+      type: NotificationType.MEMBERSHIP_EXPIRING,
+      title: 'Gói hội viên của bạn đã được tạm đóng băng',
+      summary: 'Gói hội viên của bạn đã được chuyển sang trạng thái Tạm đóng băng (FROZEN).',
+      reason,
+      contact: offlineFreezeContact,
+      resolution:
+        'Số ngày đóng băng sẽ được cộng bù tự động khi mở lại. Bạn có thể tự mở gói tại mục Hồ sơ (/member/profile) hoặc liên hệ Quầy Lễ tân chi nhánh.',
+      dedupeKey: `sub_freeze_${sub.id}_${Date.now()}`,
+    });
 
     await auditService.log({
       actorId: actor.id,
@@ -958,6 +1000,17 @@ export class PaymentService {
           endDate: compensatedEndDate,
           events: { create: { type: 'UNFROZEN', reason, actorId: actor.id } },
         },
+        include: {
+          plan: { select: { name: true } },
+          member: { include: { user: { select: { id: true, fullName: true } } } },
+        },
+      });
+      notificationService.createWithDedupe({
+        userId: updated.member.user.id,
+        type: NotificationType.MEMBERSHIP_EXPIRING,
+        title: `Gói tập ${updated.plan.name} đã được mở lại`,
+        content: `Gói hội viên của bạn đã kích hoạt lại (ACTIVE) và cộng bù ${Math.round(frozenMs / 86_400_000)} ngày đóng băng. Ghi chú: ${reason}`,
+        dedupeKey: `sub_unfreeze_${sub.id}_${Date.now()}`,
       });
       await auditService.log({
         actorId: actor.id,
@@ -1038,6 +1091,29 @@ export class PaymentService {
           status: 'CANCELLED',
           events: { create: { type: 'CANCELLED', reason, actorId: actor.id } },
         },
+        include: {
+          plan: { select: { name: true } },
+          member: {
+            include: {
+              user: { select: { id: true, fullName: true, email: true, phone: true } },
+            },
+          },
+        },
+      });
+      const contact = await resolveSupportContact(sub.branchId, 'MEMBER');
+      dispatchThreePartUserNotice({
+        userId: updated.member.user.id,
+        email: updated.member.user.email,
+        phone: updated.member.user.phone,
+        fullName: updated.member.user.fullName,
+        type: NotificationType.MEMBERSHIP_EXPIRING,
+        title: `Gói tập ${updated.plan.name} đã bị hủy kích hoạt`,
+        summary: `Gói hội viên "${updated.plan.name}" của bạn đã được Ban Quản lý chuyển sang trạng thái Đã hủy (CANCELLED).`,
+        reason,
+        contact,
+        resolution:
+          'Vui lòng mang mã hóa đơn hoặc Email đăng ký tới Quầy Lễ tân chi nhánh hoặc gọi Hotline Quản lý để được đối soát hoàn tiền hoặc hỗ trợ đăng ký mở lại gói.',
+        dedupeKey: `sub_cancel_${sub.id}_${Date.now()}`,
       });
       await auditService.log({
         actorId: actor.id,
@@ -1069,6 +1145,19 @@ export class PaymentService {
 
     sub.status = MembershipStatus.CANCELLED;
     sub.events.push({ type: SubscriptionEventType.CANCELLED, reason, at: new Date() });
+
+    const offlineCancelContact = await resolveSupportContact(sub.branchId, 'MEMBER');
+    dispatchThreePartUserNotice({
+      userId: sub.memberId,
+      type: NotificationType.MEMBERSHIP_EXPIRING,
+      title: 'Gói hội viên của bạn đã bị hủy kích hoạt',
+      summary: 'Gói hội viên của bạn đã được Ban Quản lý chuyển sang trạng thái Đã hủy (CANCELLED).',
+      reason,
+      contact: offlineCancelContact,
+      resolution:
+        'Vui lòng mang mã hóa đơn hoặc Email đăng ký tới Quầy Lễ tân chi nhánh hoặc gọi Hotline Quản lý để đối soát hoàn tiền hoặc hỗ trợ đăng ký mở lại gói.',
+      dedupeKey: `sub_cancel_${sub.id}_${Date.now()}`,
+    });
 
     await auditService.log({
       actorId: actor.id,

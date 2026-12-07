@@ -16,6 +16,7 @@ import { integrationsService } from '../integrations/integrations.service.js';
 import { membershipStore, PLAN_CATALOG } from '../payments/payment.service.js';
 import { progressStore, ptBookingStore, TRAINERS } from '../member-portal/portal.routes.js';
 import { offlineTrainerScheduleStore, workoutPlanStore } from './trainer.store.js';
+import { formatThreePartNotice, resolveSupportContact } from '../../utils/user-notice.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 import type {
   CreateWorkoutPlanInput,
@@ -489,14 +490,22 @@ export class TrainerService {
         COMPLETED: `Hoàn thành buổi tập PT 1:1 cùng ${booking.trainer.user.fullName}`,
         CANCELLED: `Lịch hẹn PT 1:1 ngày ${formattedTime} đã bị hủy`,
       };
+      const cancelSupportContact =
+        input.status === 'CANCELLED'
+          ? await resolveSupportContact(booking.branchId, 'MEMBER')
+          : null;
       const contentMap: Record<typeof input.status, string> = {
         CONFIRMED: `Buổi tập PT của bạn vào lúc ${formattedTime} (${booking.durationMin} phút) đã được xác nhận.`,
         COMPLETED: input.note
           ? `Ghi chú sau buổi tập từ HLV: ${input.note}`
           : `Cảm ơn bạn đã hoàn thành buổi tập lúc ${formattedTime}.`,
-        CANCELLED: input.note
-          ? `Lý do từ HLV: ${input.note}`
-          : 'HLV đã hủy khung giờ này. Vui lòng chọn khung giờ khác phù hợp.',
+        CANCELLED: formatThreePartNotice({
+          summary: `Lịch tập PT 1:1 cùng HLV ${booking.trainer.user.fullName} lúc ${formattedTime} đã bị hủy.`,
+          reason: input.note?.trim() || 'HLV có lịch công tác hoặc thay đổi ca dạy đột xuất',
+          contact: cancelSupportContact!,
+          resolution:
+            'Buổi tập PT của bạn KHÔNG bị trừ lượt. Vui lòng đặt lại khung giờ khác tại mục HLV cá nhân (/member/trainers) hoặc liên hệ Quầy Lễ tân để được xếp lịch ưu tiên.',
+        }),
       };
 
       notificationService.createWithDedupe({
@@ -565,11 +574,22 @@ export class TrainerService {
       }
     }
 
+    const offlinePtContent =
+      input.status === 'CANCELLED'
+        ? formatThreePartNotice({
+            summary: `Lịch tập PT 1:1 của bạn với HLV ${actor.fullName} đã bị hủy.`,
+            reason: input.note?.trim() || 'HLV có lịch công tác hoặc thay đổi ca dạy đột xuất',
+            contact: await resolveSupportContact(rec.branchId, 'MEMBER'),
+            resolution:
+              'Buổi tập PT của bạn KHÔNG bị trừ lượt. Vui lòng đặt lại khung giờ khác tại mục HLV cá nhân (/member/trainers) hoặc liên hệ Quầy Lễ tân.',
+          })
+        : input.note ?? `HLV ${actor.fullName} đã cập nhật trạng thái lịch hẹn sang ${input.status}.`;
+
     notificationService.createWithDedupe({
       userId: rec.memberId,
       type: NotificationType.BOOKING_CONFIRMATION,
       title: `Cập nhật lịch hẹn PT 1:1 (${input.status})`,
-      content: input.note ?? `HLV ${actor.fullName} đã cập nhật trạng thái lịch hẹn sang ${input.status}.`,
+      content: offlinePtContent,
       dedupeKey: `pt_${rec.id}_${input.status}`,
     });
 

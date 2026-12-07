@@ -146,6 +146,33 @@ export class VoucherController {
       res.status(400).json({ success: false, message: 'Không thể phát hành voucher.', code: 'BAD_REQUEST' });
     }
   }
+
+  async deactivate(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
+      return;
+    }
+    try {
+      const data = await voucherService.softDeactivateVoucher(
+        req.params.id,
+        req.user,
+        req.body?.reason
+      );
+      res.status(200).json({ success: true, data, message: data.message });
+    } catch (err) {
+      if (err instanceof VoucherError) {
+        res.status(err.statusCode).json({ success: false, message: err.message, code: err.code });
+        return;
+      }
+      const status = (err as { statusCode?: number })?.statusCode ?? 400;
+      const code = (err as { code?: string })?.code ?? 'BAD_REQUEST';
+      res.status(status).json({
+        success: false,
+        message: err instanceof Error ? err.message : 'Không thể thu hồi voucher.',
+        code,
+      });
+    }
+  }
 }
 
 export const voucherController = new VoucherController();

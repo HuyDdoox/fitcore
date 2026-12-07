@@ -1,8 +1,27 @@
 import { Role, MemberStatus, MembershipStatus, PaymentMethod, PaymentStatus } from '@prisma/client';
+import { AuditOutcome, NotificationType } from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { hashPassword } from '../../utils/password.js';
-import { isDatabaseReachable } from '../auth/auth.service.js';
+import {
+  isDatabaseReachable,
+  registerOfflineMemberUser,
+  setOfflineUserActive,
+} from '../auth/auth.service.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
+import { AppError } from '../../middlewares/error.middleware.js';
+import { auditService } from '../audit-logs/audit.service.js';
+import { membershipStore, paymentStore } from '../payments/payment.service.js';
+import { bookingStore, classSessionStore } from '../classes/class.service.js';
+import { ptBookingStore } from '../member-portal/portal.routes.js';
+import {
+  clearAccountLock,
+  dispatchThreePartUserNotice,
+  normalizeSoftDeleteReason,
+  recordAccountLock,
+  resolveSupportContact,
+} from '../../utils/user-notice.js';
+import { notificationService } from '../notifications/notification.routes.js';
+import { integrationsService } from '../integrations/integrations.service.js';
 
 export interface GetMembersQuery {
   page?: number;
@@ -483,6 +502,13 @@ export class MembersService {
       };
 
       inMemoryMembersList.unshift(newMember);
+      registerOfflineMemberUser({
+        id: newUserId,
+        email: emailNorm,
+        fullName: newMember.fullName,
+        phone: data.phone?.trim() || null,
+        branchId: resolvedBranchId,
+      });
       return newMember;
     }
   }
@@ -541,20 +567,313 @@ export class MembersService {
     }
   }
 
-  async deleteMember(id: string) {
+  async deleteMember(
+    id: string,
+    opts?: { reason?: unknown; resolution?: unknown; actor?: AuthenticatedUser }
+  ) {
+    const reason = normalizeSoftDeleteReason(
+      opts?.reason,
+      'Tạm khóa & xóa mềm hồ sơ hội viên theo quy định quản trị'
+    );
+    const customResolution =
+      typeof opts?.resolution === 'string' && opts.resolution.trim().length > 0
+        ? opts.resolution.trim().slice(0, 400)
+        : 'Mang theo Email/SĐT đăng ký tới trực tiếp Quầy Lễ tân chi nhánh hoặc gọi Hotline Quản lý để đối chiếu nguyên nhân và yêu cầu mở khóa lại tài khoản.';
+
     if (await isDatabaseReachable()) {
-      const member = await prisma.member.findUnique({ where: { id } });
-      if (!member) throw new Error('Hội viên không tồn tại.');
-      await prisma.member.update({
+      const member = await prisma.member.findUnique({
         where: { id },
-        data: { status: MemberStatus.CANCELLED },
+        include: {
+          user: { select: { id: true, fullName: true, email: true, phone: true, isActive: true } },
+        },
       });
-      return { success: true, message: 'Đã hủy kích hoạt trạng thái hội viên.' };
+      if (!member) {
+        throw new AppError('Hội viên không tồn tại.', 404, 'NOT_FOUND');
+      }
+
+      const now = new Date();
+      const [activeSubs, pendingPays, upcomingClasses, upcomingPt] = await Promise.all([
+        prisma.membership.count({
+          where: { memberId: member.id, status: { in: ['ACTIVE', 'FROZEN'] } },
+        }),
+        prisma.payment.count({
+          where: { memberId: member.id, status: 'PENDING' },
+        }),
+        prisma.booking.count({
+          where: {
+            memberId: member.id,
+            status: { in: ['BOOKED', 'WAITLISTED'] },
+            classSession: { startsAt: { gt: now }, status: 'SCHEDULED' },
+          },
+        }),
+        prisma.ptBooking.count({
+          where: {
+            memberId: member.id,
+            status: { in: ['PENDING', 'CONFIRMED'] },
+            scheduledAt: { gt: now },
+          },
+        }),
+      ]);
+
+      if (activeSubs > 0 || pendingPays > 0 || upcomingClasses > 0 || upcomingPt > 0) {
+        const blockers: string[] = [];
+        if (activeSubs > 0) blockers.push(`${activeSubs} gói tập đang ACTIVE/FROZEN`);
+        if (pendingPays > 0) blockers.push(`${pendingPays} hóa đơn chờ thanh toán (PENDING)`);
+        if (upcomingClasses > 0) blockers.push(`${upcomingClasses} lịch lớp học sắp tới`);
+        if (upcomingPt > 0) blockers.push(`${upcomingPt} lịch PT 1:1 sắp diễn ra`);
+        throw new AppError(
+          `Không thể xóa mềm hội viên "${member.user.fullName}" vì đang còn ${blockers.join(', ')}. Vui lòng hủy/hoàn tất gói tập và lịch hẹn trước.`,
+          409,
+          'MEMBER_HAS_ACTIVE_COMMITMENTS'
+        );
+      }
+
+      const lockedAt = new Date().toISOString();
+      await prisma.$transaction(async (tx) => {
+        await tx.member.update({
+          where: { id: member.id },
+          data: { status: MemberStatus.CANCELLED, deletedAt: new Date() },
+        });
+        await tx.user.update({
+          where: { id: member.userId },
+          data: { isActive: false, refreshTokenHash: null },
+        });
+      });
+
+      const contact = await resolveSupportContact(member.homeBranchId, 'MEMBER');
+      recordAccountLock(member.userId, member.user.email, {
+        ...contact,
+        reason,
+        lockedAt,
+        resolution: customResolution,
+      });
+
+      await auditService.log({
+        actorId: opts?.actor?.id,
+        actorRole: opts?.actor?.role,
+        branchId: member.homeBranchId,
+        action: 'MEMBER_SOFT_DELETED',
+        entityType: 'USER',
+        entityId: member.userId,
+        outcome: AuditOutcome.SUCCESS,
+        beforeJson: { memberId: member.id, status: member.status, isActive: member.user.isActive },
+        afterJson: {
+          memberId: member.id,
+          status: MemberStatus.CANCELLED,
+          isActive: false,
+          reason,
+          resolution: customResolution,
+          lockedAt,
+        },
+      });
+
+      dispatchThreePartUserNotice({
+        userId: member.userId,
+        email: member.user.email,
+        phone: member.user.phone,
+        fullName: member.user.fullName,
+        type: NotificationType.MEMBERSHIP_EXPIRING,
+        title: 'Thông báo tạm khóa & ngừng kích hoạt tài khoản Hội viên',
+        summary: `Tài khoản hội viên ${member.user.fullName} đã được tạm khóa mềm bởi Ban Quản lý FitCore.`,
+        reason,
+        contact,
+        resolution: customResolution,
+        dedupeKey: `member_lock_${member.id}_${Date.now()}`,
+      });
+
+      return {
+        success: true,
+        message: 'Đã xóa mềm & khóa tài khoản hội viên, đồng thời gửi thông báo giải trình 3 phần.',
+      };
     } else {
       const idx = inMemoryMembersList.findIndex((m) => m.id === id);
-      if (idx === -1) throw new Error('Hội viên không tồn tại.');
-      inMemoryMembersList[idx].status = MemberStatus.CANCELLED;
-      return { success: true, message: 'Đã hủy kích hoạt trạng thái hội viên.' };
+      if (idx === -1) {
+        throw new AppError('Hội viên không tồn tại.', 404, 'NOT_FOUND');
+      }
+      const target = inMemoryMembersList[idx];
+      const now = Date.now();
+
+      const hasActiveMemStore = Array.from(membershipStore.values()).some(
+        (m) =>
+          (m.memberId === target.id || m.memberId === target.userId) &&
+          (m.status === 'ACTIVE' || m.status === 'FROZEN')
+      );
+      const hasInlineActive = Boolean(
+        target.activeMembership &&
+          (target.activeMembership.status === 'ACTIVE' ||
+            target.activeMembership.status === 'FROZEN')
+      );
+      const hasPendingPay = Array.from(paymentStore.values()).some(
+        (p) =>
+          (p.memberId === target.id || p.memberId === target.userId) && p.status === 'PENDING'
+      );
+      const hasUpcomingClass = Array.from(bookingStore.values()).some((b) => {
+        if (
+          (b.memberId !== target.id && b.memberId !== target.userId) ||
+          (b.status !== 'BOOKED' && b.status !== 'WAITLISTED')
+        ) {
+          return false;
+        }
+        const sess = classSessionStore.get(b.sessionId);
+        return Boolean(sess && sess.startsAt.getTime() > now);
+      });
+      const hasUpcomingPt = Array.from(ptBookingStore.values()).some(
+        (pt) =>
+          (pt.memberId === target.id || pt.memberId === target.userId) &&
+          (pt.status === 'PENDING' || pt.status === 'CONFIRMED') &&
+          pt.scheduledAt.getTime() > now
+      );
+
+      if (hasActiveMemStore || hasInlineActive || hasPendingPay || hasUpcomingClass || hasUpcomingPt) {
+        throw new AppError(
+          `Không thể xóa mềm hội viên "${target.fullName}" vì đang còn gói tập ACTIVE/FROZEN, hóa đơn chờ thanh toán hoặc lịch tập sắp tới. Vui lòng hủy/hoàn tất trước.`,
+          409,
+          'MEMBER_HAS_ACTIVE_COMMITMENTS'
+        );
+      }
+
+      const lockedAt = new Date().toISOString();
+      target.status = MemberStatus.CANCELLED;
+      setOfflineUserActive(target.userId, false);
+      setOfflineUserActive(target.email, false);
+
+      const contact = await resolveSupportContact(target.homeBranchId, 'MEMBER');
+      recordAccountLock(target.userId, target.email, {
+        ...contact,
+        reason,
+        lockedAt,
+        resolution: customResolution,
+      });
+
+      await auditService.log({
+        actorId: opts?.actor?.id,
+        actorRole: opts?.actor?.role,
+        branchId: target.homeBranchId,
+        action: 'MEMBER_SOFT_DELETED',
+        entityType: 'USER',
+        entityId: target.userId,
+        outcome: AuditOutcome.SUCCESS,
+        afterJson: {
+          memberId: target.id,
+          status: MemberStatus.CANCELLED,
+          isActive: false,
+          reason,
+          resolution: customResolution,
+          lockedAt,
+        },
+      });
+
+      dispatchThreePartUserNotice({
+        userId: target.userId,
+        email: target.email,
+        phone: target.phone,
+        fullName: target.fullName,
+        type: NotificationType.MEMBERSHIP_EXPIRING,
+        title: 'Thông báo tạm khóa & ngừng kích hoạt tài khoản Hội viên',
+        summary: `Tài khoản hội viên ${target.fullName} đã được tạm khóa mềm bởi Ban Quản lý FitCore.`,
+        reason,
+        contact,
+        resolution: customResolution,
+        dedupeKey: `member_lock_${target.id}_${Date.now()}`,
+      });
+
+      return {
+        success: true,
+        message: 'Đã xóa mềm & khóa tài khoản hội viên, đồng thời gửi thông báo giải trình 3 phần.',
+      };
+    }
+  }
+
+  async restoreMember(id: string, opts?: { reason?: unknown; actor?: AuthenticatedUser }) {
+    const reason = normalizeSoftDeleteReason(
+      opts?.reason,
+      'Đã xác minh xử lý xong yêu cầu — khôi phục hoạt động tài khoản hội viên'
+    );
+
+    if (await isDatabaseReachable()) {
+      const member = await prisma.member.findUnique({
+        where: { id },
+        include: { user: { select: { id: true, fullName: true, email: true, phone: true } } },
+      });
+      if (!member) {
+        throw new AppError('Hội viên không tồn tại.', 404, 'NOT_FOUND');
+      }
+
+      await prisma.$transaction(async (tx) => {
+        await tx.member.update({
+          where: { id: member.id },
+          data: { status: MemberStatus.ACTIVE, deletedAt: null },
+        });
+        await tx.user.update({
+          where: { id: member.userId },
+          data: { isActive: true, deletedAt: null },
+        });
+      });
+
+      clearAccountLock(member.userId, member.user.email);
+
+      await auditService.log({
+        actorId: opts?.actor?.id,
+        actorRole: opts?.actor?.role,
+        branchId: member.homeBranchId,
+        action: 'MEMBER_RESTORED',
+        entityType: 'USER',
+        entityId: member.userId,
+        outcome: AuditOutcome.SUCCESS,
+        afterJson: { memberId: member.id, status: MemberStatus.ACTIVE, isActive: true, reason },
+      });
+
+      const reopenContent = `Tài khoản hội viên ${member.user.fullName} đã được mở khóa & kích hoạt trở lại. Ghi chú: ${reason}`;
+      notificationService.createWithDedupe({
+        userId: member.userId,
+        type: NotificationType.MEMBERSHIP_EXPIRING,
+        title: 'Tài khoản Hội viên đã được mở khóa trở lại',
+        content: reopenContent,
+        dedupeKey: `member_restore_${member.id}_${Date.now()}`,
+      });
+      void integrationsService
+        .notifyScheduleUpdate({
+          email: member.user.email,
+          phone: member.user.phone,
+          fullName: member.user.fullName,
+          title: 'Tài khoản FitCore của bạn đã được mở khóa trở lại',
+          message: reopenContent,
+          eventKey: `member_restore_${member.id}_${Date.now()}`,
+        })
+        .catch(() => {});
+
+      return { success: true, message: 'Đã mở khóa và khôi phục tài khoản hội viên thành công.' };
+    } else {
+      const idx = inMemoryMembersList.findIndex((m) => m.id === id);
+      if (idx === -1) {
+        throw new AppError('Hội viên không tồn tại.', 404, 'NOT_FOUND');
+      }
+      const target = inMemoryMembersList[idx];
+      target.status = MemberStatus.ACTIVE;
+      setOfflineUserActive(target.userId, true);
+      setOfflineUserActive(target.email, true);
+      clearAccountLock(target.userId, target.email);
+
+      await auditService.log({
+        actorId: opts?.actor?.id,
+        actorRole: opts?.actor?.role,
+        branchId: target.homeBranchId,
+        action: 'MEMBER_RESTORED',
+        entityType: 'USER',
+        entityId: target.userId,
+        outcome: AuditOutcome.SUCCESS,
+        afterJson: { memberId: target.id, status: MemberStatus.ACTIVE, isActive: true, reason },
+      });
+
+      notificationService.createWithDedupe({
+        userId: target.userId,
+        type: NotificationType.MEMBERSHIP_EXPIRING,
+        title: 'Tài khoản Hội viên đã được mở khóa trở lại',
+        content: `Tài khoản hội viên ${target.fullName} đã được mở khóa & kích hoạt trở lại. Ghi chú: ${reason}`,
+        dedupeKey: `member_restore_${target.id}_${Date.now()}`,
+      });
+
+      return { success: true, message: 'Đã mở khóa và khôi phục tài khoản hội viên thành công.' };
     }
   }
 
@@ -711,7 +1030,7 @@ export class MembersService {
   async getMemberSummary(id: string) {
     if (process.env.NODE_ENV !== 'test' && (await isDatabaseReachable())) {
       const member = await prisma.member.findFirst({
-        where: { OR: [{ id }, { userId: id }], deletedAt: null },
+        where: { OR: [{ id }, { userId: id }] },
         include: {
           user: { select: { id: true, fullName: true, email: true, phone: true } },
           homeBranch: { select: { id: true, code: true, name: true } },

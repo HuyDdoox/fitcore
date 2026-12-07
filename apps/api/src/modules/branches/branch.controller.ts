@@ -82,7 +82,11 @@ export class BranchController {
     }
 
     try {
-      const data = await branchService.archiveBranch(req.params.branchId, req.user);
+      const data = await branchService.archiveBranch(
+        req.params.branchId,
+        req.user,
+        req.body?.reason
+      );
       res.status(200).json({ success: true, data });
     } catch (err) {
       if (err instanceof BranchError) {

@@ -14,6 +14,7 @@ import {
   getRefreshTokenFromRequest,
   setRefreshCookie,
 } from '../../utils/cookie.js';
+import { AppError } from '../../middlewares/error.middleware.js';
 
 export class AuthController {
   async changePassword(req: Request, res: Response): Promise<void> {
@@ -78,6 +79,15 @@ export class AuthController {
         message: 'Đăng nhập thành công!',
       });
     } catch (error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+          code: error.code,
+          details: error.details,
+        });
+        return;
+      }
       res.status(401).json({
         success: false,
         message: error instanceof Error ? error.message : 'Đăng nhập thất bại.',

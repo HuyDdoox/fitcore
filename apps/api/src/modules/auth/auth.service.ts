@@ -11,6 +11,8 @@ import {
 import { auditService } from '../audit-logs/audit.service.js';
 import { buildFitCoreEmailHtml, integrationsService } from '../integrations/integrations.service.js';
 import { env } from '../../config/env.js';
+import { AppError } from '../../middlewares/error.middleware.js';
+import { getAccountLockDetails } from '../../utils/user-notice.js';
 
 export interface UserRecord {
   id: string;
@@ -306,14 +308,26 @@ export class AuthService {
   async login(input: { email: string; password: string }, ipAddress?: string) {
     const emailNorm = input.email.toLowerCase().trim();
     let user: UserRecord | null = null;
+    let isSoftDeleted = false;
+    let homeBranchId: string | null = null;
     const dbUp = await isDatabaseReachable();
 
     if (dbUp) {
       const dbUser = await prisma.user.findUnique({
         where: { email: emailNorm },
-        include: { branchRoles: { select: { branchId: true } } },
+        include: {
+          branchRoles: { select: { branchId: true } },
+          member: {
+            select: { id: true, homeBranchId: true, status: true, deletedAt: true },
+          },
+        },
       });
-      if (dbUser && !dbUser.deletedAt) {
+      if (dbUser) {
+        homeBranchId = dbUser.member?.homeBranchId ?? dbUser.branchRoles[0]?.branchId ?? null;
+        isSoftDeleted =
+          Boolean(dbUser.deletedAt) ||
+          Boolean(dbUser.member?.deletedAt) ||
+          dbUser.member?.status === 'CANCELLED';
         user = {
           id: dbUser.id,
           email: dbUser.email,
@@ -331,6 +345,7 @@ export class AuthService {
       }
     } else {
       user = inMemoryUsers.get(emailNorm) ?? null;
+      homeBranchId = user?.branchIds[0] ?? null;
     }
 
     if (!user) {
@@ -344,10 +359,7 @@ export class AuthService {
       throw new Error('Email hoặc mật khẩu không chính xác.');
     }
 
-    if (!user.isActive) {
-      throw new Error('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.');
-    }
-
+    // Security: Always verify password BEFORE disclosing account lock details (prevents email enumeration)
     const isDemoShortcut =
       !dbUp &&
       ((input.password === '12345678' && user.passwordHash === UNIFIED_DEMO_PASS_HASH) ||
@@ -364,6 +376,32 @@ export class AuthService {
         ipAddress,
       });
       throw new Error('Email hoặc mật khẩu không chính xác.');
+    }
+
+    if (!user.isActive || isSoftDeleted) {
+      const lockDetails = await getAccountLockDetails(
+        user.id,
+        user.email,
+        homeBranchId ?? user.branchIds[0],
+        user.role
+      );
+      await auditService.log({
+        actorId: user.id,
+        actorRole: user.role,
+        branchId: homeBranchId ?? undefined,
+        action: 'AUTH_LOGIN_BLOCKED_LOCKED',
+        entityType: 'USER',
+        entityId: user.id,
+        outcome: AuditOutcome.DENIED,
+        afterJson: { reason: lockDetails.reason },
+        ipAddress,
+      });
+      throw new AppError(
+        `Tài khoản của bạn hiện đang tạm khóa. Nguyên nhân: ${lockDetails.reason}`,
+        403,
+        'ACCOUNT_LOCKED',
+        lockDetails
+      );
     }
 
     const tokens = this.issueTokens(user);
@@ -922,6 +960,47 @@ export class AuthService {
 
     return toSafeUserDto(mem);
   }
+}
+
+export function setOfflineUserActive(userIdOrEmail: string, isActive: boolean): void {
+  const key = userIdOrEmail.toLowerCase().trim();
+  const byEmail = inMemoryUsers.get(key);
+  if (byEmail) {
+    byEmail.isActive = isActive;
+    if (!isActive) byEmail.refreshTokenHash = null;
+    byEmail.updatedAt = new Date();
+  }
+  for (const candidate of inMemoryUsers.values()) {
+    if (candidate.id === userIdOrEmail || candidate.email.toLowerCase() === key) {
+      candidate.isActive = isActive;
+      if (!isActive) candidate.refreshTokenHash = null;
+      candidate.updatedAt = new Date();
+    }
+  }
+}
+
+export function registerOfflineMemberUser(params: {
+  id: string;
+  email: string;
+  fullName: string;
+  phone?: string | null;
+  branchId?: string;
+}): void {
+  const emailNorm = params.email.toLowerCase().trim();
+  if (inMemoryUsers.has(emailNorm)) return;
+  const now = new Date();
+  inMemoryUsers.set(emailNorm, {
+    id: params.id,
+    email: emailNorm,
+    passwordHash: UNIFIED_DEMO_PASS_HASH,
+    fullName: params.fullName,
+    phone: params.phone ?? null,
+    role: Role.MEMBER,
+    branchIds: [params.branchId ?? 'branch_q1'],
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+  });
 }
 
 export const authService = new AuthService();

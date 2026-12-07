@@ -84,7 +84,10 @@ export class PlansController {
   async deletePlan(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      const result = await plansService.deletePlan(id);
+      const result = await plansService.deletePlan(id, {
+        reason: req.body?.reason,
+        actor: req.user,
+      });
       res.status(200).json({
         success: true,
         message: result.message,

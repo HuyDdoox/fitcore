@@ -37,3 +37,8 @@ voucherRoutes.post(
   roleMiddleware(Role.SUPER_ADMIN, Role.BRANCH_MANAGER, Role.RECEPTIONIST),
   (req, res) => voucherController.issue(req, res)
 );
+voucherRoutes.delete(
+  '/admin/:id',
+  roleMiddleware(Role.SUPER_ADMIN, Role.BRANCH_MANAGER),
+  (req, res) => voucherController.deactivate(req, res)
+);

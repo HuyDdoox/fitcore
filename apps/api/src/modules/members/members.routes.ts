@@ -66,3 +66,9 @@ memberRoutes.delete(
   requireBranchScope({ optional: true }),
   (req, res) => membersController.deleteMember(req, res)
 );
+memberRoutes.post(
+  '/:id/restore',
+  roleMiddleware(...MANAGER_ONLY),
+  requireBranchScope({ optional: true }),
+  (req, res) => membersController.restoreMember(req, res)
+);

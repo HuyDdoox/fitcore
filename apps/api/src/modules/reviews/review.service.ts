@@ -1,7 +1,11 @@
-import { AuditOutcome } from '@gympilot/shared';
+import { AuditOutcome, NotificationType } from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
+import {
+  dispatchThreePartUserNotice,
+  resolveSupportContact,
+} from '../../utils/user-notice.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 import type { CreateReviewInput, ModerateReviewInput } from './review.schema.js';
 
@@ -400,7 +404,16 @@ export class ReviewService {
     actor: AuthenticatedUser
   ): Promise<{ id: string; status: ReviewStatusValue; isFeatured: boolean }> {
     if (await isDatabaseReachable()) {
-      const existing = await prisma.review.findUnique({ where: { id } });
+      const existing = await prisma.review.findUnique({
+        where: { id },
+        include: {
+          member: {
+            include: {
+              user: { select: { id: true, fullName: true, email: true, phone: true } },
+            },
+          },
+        },
+      });
       if (!existing) throw new ReviewError('Không tìm thấy bài đánh giá.', 404, 'NOT_FOUND');
 
       const updated = await prisma.review.update({
@@ -411,6 +424,28 @@ export class ReviewService {
         },
       });
 
+      const hideReason =
+        input.reason?.trim() ||
+        'Nội dung bài đánh giá chưa phù hợp tiêu chuẩn kiểm duyệt cộng đồng FitCore';
+
+      if (input.status === 'HIDDEN' && existing.status !== 'HIDDEN') {
+        const contact = await resolveSupportContact(existing.member.homeBranchId, 'MEMBER');
+        dispatchThreePartUserNotice({
+          userId: existing.member.user.id,
+          email: existing.member.user.email,
+          phone: existing.member.user.phone,
+          fullName: existing.member.user.fullName,
+          type: NotificationType.MEMBERSHIP_EXPIRING,
+          title: 'Bài đánh giá cộng đồng của bạn đã tạm ẩn',
+          summary: `Đánh giá "${existing.title}" đã được quản trị viên chuyển sang trạng thái ẩn kiểm duyệt.`,
+          reason: hideReason,
+          contact,
+          resolution:
+            'Bạn có thể gửi lại đánh giá mới chuẩn mực tại mục Cộng đồng (/community) hoặc liên hệ Hotline CSKH chi nhánh nếu cần rà soát mở hiển thị lại.',
+          dedupeKey: `review_hidden_${existing.id}_${Date.now()}`,
+        });
+      }
+
       await auditService.log({
         actorId: actor.id,
         actorRole: actor.role,
@@ -418,7 +453,11 @@ export class ReviewService {
         entityType: 'REVIEW',
         entityId: updated.id,
         outcome: AuditOutcome.SUCCESS,
-        afterJson: { status: updated.status, isFeatured: updated.isFeatured },
+        afterJson: {
+          status: updated.status,
+          isFeatured: updated.isFeatured,
+          ...(input.reason ? { reason: input.reason } : {}),
+        },
       });
 
       return {
@@ -430,8 +469,25 @@ export class ReviewService {
 
     const item = inMemoryReviews.find((r) => r.id === id);
     if (!item) throw new ReviewError('Không tìm thấy bài đánh giá.', 404, 'NOT_FOUND');
+    const prevStatus = item.status;
     if (input.status) item.status = input.status;
     if (input.isFeatured !== undefined) item.isFeatured = input.isFeatured;
+    if (input.status === 'HIDDEN' && prevStatus !== 'HIDDEN') {
+      const contact = await resolveSupportContact(null, 'MEMBER');
+      dispatchThreePartUserNotice({
+        userId: item.memberId,
+        type: NotificationType.MEMBERSHIP_EXPIRING,
+        title: 'Bài đánh giá cộng đồng của bạn đã tạm ẩn',
+        summary: `Đánh giá "${item.title}" đã được quản trị viên chuyển sang trạng thái ẩn kiểm duyệt.`,
+        reason:
+          input.reason?.trim() ||
+          'Nội dung bài đánh giá chưa phù hợp tiêu chuẩn kiểm duyệt cộng đồng FitCore',
+        contact,
+        resolution:
+          'Bạn có thể gửi lại đánh giá mới chuẩn mực tại mục Cộng đồng (/community) hoặc liên hệ Hotline CSKH chi nhánh nếu cần rà soát mở hiển thị lại.',
+        dedupeKey: `review_hidden_${item.id}_${Date.now()}`,
+      });
+    }
     return { id: item.id, status: item.status, isFeatured: item.isFeatured };
   }
 }
