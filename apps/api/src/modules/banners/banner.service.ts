@@ -531,7 +531,7 @@ export class BannerService {
   ): Promise<{ id: string; deleted: boolean }> {
     const reason = normalizeSoftDeleteReason(
       rawReason,
-      'Gỡ bỏ mềm slide banner khỏi Trang chủ theo cập nhật nội dung CMS'
+      'Gỡ slide banner khỏi Trang chủ theo cập nhật nội dung'
     );
 
     if (await isDatabaseReachable()) {
@@ -545,7 +545,7 @@ export class BannerService {
         });
         if (activeCount <= 1) {
           throw new BannerError(
-            'Không thể xóa mềm Banner hiển thị cuối cùng trên Trang chủ. Vui lòng bật hoặc tạo thêm ít nhất 1 slide khác trước.',
+            'Không thể xóa Banner hiển thị cuối cùng trên Trang chủ. Vui lòng bật hoặc tạo thêm ít nhất 1 slide khác trước.',
             409,
             'LAST_ACTIVE_BANNER'
           );
@@ -573,7 +573,7 @@ export class BannerService {
       const activeCount = inMemoryBanners.filter((b) => b.isActive && !b.deletedAt).length;
       if (activeCount <= 1) {
         throw new BannerError(
-          'Không thể xóa mềm Banner hiển thị cuối cùng trên Trang chủ. Vui lòng bật hoặc tạo thêm ít nhất 1 slide khác trước.',
+          'Không thể xóa Banner hiển thị cuối cùng trên Trang chủ. Vui lòng bật hoặc tạo thêm ít nhất 1 slide khác trước.',
           409,
           'LAST_ACTIVE_BANNER'
         );

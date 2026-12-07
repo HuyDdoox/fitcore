@@ -1018,7 +1018,7 @@ export class VoucherService {
   ): Promise<{ id: string; code: string; isActive: boolean; revokedWalletCount: number; message: string }> {
     const reason = normalizeSoftDeleteReason(
       rawReason,
-      'Kết thúc sớm chương trình ưu đãi & thu hồi mềm mã voucher'
+      'Kết thúc sớm chương trình ưu đãi & thu hồi mã voucher'
     );
     const resolution =
       'Bạn có thể săn các mã ưu đãi khác đang mở tại mục Ví Voucher (/member/vouchers) hoặc liên hệ Quầy Lễ tân / Hotline CSKH để được hỗ trợ cấp mã ưu đãi thay thế.';
@@ -1085,7 +1085,7 @@ export class VoucherService {
           fullName: w.member.user.fullName,
           type: NotificationType.PAYMENT_REMINDER,
           title: `Mã ưu đãi ${voucher.code} đã ngưng áp dụng`,
-          summary: `Mã voucher ${voucher.code} trong ví ưu đãi của bạn đã được Ban Quản lý FitCore thu hồi mềm.`,
+          summary: `Mã voucher ${voucher.code} trong ví ưu đãi của bạn đã được Ban Quản lý FitCore thu hồi.`,
           reason,
           contact,
           resolution,
@@ -1114,7 +1114,7 @@ export class VoucherService {
         code: voucher.code,
         isActive: false,
         revokedWalletCount: affectedWallets.length,
-        message: `Đã thu hồi mềm mã "${voucher.code}" và thông báo tới ${affectedWallets.length} hội viên đang giữ mã.`,
+        message: `Đã thu hồi mã "${voucher.code}" và gửi thông báo tới ${affectedWallets.length} hội viên đang giữ mã.`,
       };
     }
 
@@ -1157,7 +1157,7 @@ export class VoucherService {
           userId: mv.memberId,
           type: NotificationType.PAYMENT_REMINDER,
           title: `Mã ưu đãi ${voucher.code} đã ngưng áp dụng`,
-          summary: `Mã voucher ${voucher.code} trong ví ưu đãi của bạn đã được Ban Quản lý FitCore thu hồi mềm.`,
+          summary: `Mã voucher ${voucher.code} trong ví ưu đãi của bạn đã được Ban Quản lý FitCore thu hồi.`,
           reason,
           contact,
           resolution,
@@ -1182,7 +1182,7 @@ export class VoucherService {
       code: voucher.code,
       isActive: false,
       revokedWalletCount,
-      message: `Đã thu hồi mềm mã "${voucher.code}" và thông báo tới ${revokedWalletCount} hội viên đang giữ mã.`,
+      message: `Đã thu hồi mã "${voucher.code}" và gửi thông báo tới ${revokedWalletCount} hội viên đang giữ mã.`,
     };
   }
 }

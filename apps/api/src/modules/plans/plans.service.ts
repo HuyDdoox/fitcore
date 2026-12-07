@@ -300,7 +300,7 @@ export class PlansService {
   async deletePlan(id: string, opts?: { reason?: unknown; actor?: AuthenticatedUser }) {
     const reason = normalizeSoftDeleteReason(
       opts?.reason,
-      'Ngưng kinh doanh & lưu trữ mềm gói tập theo quyết định quản trị'
+      'Ngưng kinh doanh & gỡ gói tập theo quyết định quản trị'
     );
 
     if (await isDatabaseReachable()) {
@@ -308,7 +308,7 @@ export class PlansService {
         where: { id, deletedAt: null },
       });
       if (!plan) {
-        throw new AppError('Không tìm thấy gói tập cần xóa mềm.', 404, 'NOT_FOUND');
+        throw new AppError('Không tìm thấy gói tập cần xóa.', 404, 'NOT_FOUND');
       }
 
       const activeCount = await prisma.membership.count({
@@ -319,13 +319,12 @@ export class PlansService {
       });
       if (activeCount > 0) {
         throw new AppError(
-          `Không thể xóa mềm gói tập "${plan.name}" vì đang có ${activeCount} hội viên còn hiệu lực hoặc đơn chờ thanh toán. Vui lòng chuyển sang Tạm ngưng bán mới hoặc chờ các gói hết hạn.`,
+          `Không thể xóa gói tập "${plan.name}" vì đang có ${activeCount} hội viên còn hiệu lực hoặc đơn chờ thanh toán. Vui lòng chuyển sang Tạm ngưng bán mới hoặc chờ các gói hết hạn.`,
           409,
           'PLAN_IN_USE'
         );
       }
 
-      // 0% Hard Delete — strictly soft-delete via deletedAt + isActive=false
       await prisma.plan.update({
         where: { id },
         data: { isActive: false, deletedAt: new Date() },
@@ -344,12 +343,12 @@ export class PlansService {
       });
 
       return {
-        message: 'Đã xóa mềm và lưu trữ gói tập thành công (bảo toàn toàn bộ lịch sử hóa đơn).',
+        message: 'Đã xóa gói tập khỏi danh mục mở bán thành công.',
       };
     } else {
       const index = inMemoryPlansList.findIndex((p) => p.id === id && !p.deletedAt);
       if (index === -1) {
-        throw new AppError('Không tìm thấy gói tập cần xóa mềm.', 404, 'NOT_FOUND');
+        throw new AppError('Không tìm thấy gói tập cần xóa.', 404, 'NOT_FOUND');
       }
 
       const targetPlan = inMemoryPlansList[index];
@@ -363,7 +362,7 @@ export class PlansService {
 
       if (activeCount > 0) {
         throw new AppError(
-          `Không thể xóa mềm gói tập "${targetPlan.name}" vì đang có ${activeCount} hội viên còn hiệu lực hoặc đơn chờ thanh toán. Vui lòng chuyển sang Tạm ngưng bán mới hoặc chờ các gói hết hạn.`,
+          `Không thể xóa gói tập "${targetPlan.name}" vì đang có ${activeCount} hội viên còn hiệu lực hoặc đơn chờ thanh toán. Vui lòng chuyển sang Tạm ngưng bán mới hoặc chờ các gói hết hạn.`,
           409,
           'PLAN_IN_USE'
         );
@@ -385,7 +384,7 @@ export class PlansService {
         afterJson: { isActive: false, deletedAt: targetPlan.deletedAt, reason },
       });
 
-      return { message: 'Đã xóa mềm và lưu trữ gói tập thành công.' };
+      return { message: 'Đã xóa gói tập khỏi danh mục mở bán thành công.' };
     }
   }
 }

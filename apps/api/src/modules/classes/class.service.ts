@@ -1121,7 +1121,7 @@ export class ClassService {
   ): Promise<{ id: string; deleted: boolean; message: string }> {
     const reason = normalizeSoftDeleteReason(
       rawReason,
-      'Ngưng mở môn học & lưu trữ mềm theo kế hoạch đào tạo chi nhánh'
+      'Ngưng mở môn học theo kế hoạch đào tạo chi nhánh'
     );
 
     if (await isDatabaseReachable()) {
@@ -1129,11 +1129,11 @@ export class ClassService {
         where: { id: classId, deletedAt: null },
       });
       if (!existing) {
-        throw new ClassError('Không tìm thấy môn học cần xóa mềm.', 404, 'NOT_FOUND');
+        throw new ClassError('Không tìm thấy môn học cần xóa.', 404, 'NOT_FOUND');
       }
       if (actor.role !== Role.SUPER_ADMIN && !actor.branchIds.includes(existing.branchId)) {
         throw new ClassError(
-          'Không có quyền xóa mềm môn học của chi nhánh khác.',
+          'Không có quyền xóa môn học của chi nhánh khác.',
           403,
           'FORBIDDEN_BRANCH_SCOPE'
         );
@@ -1148,7 +1148,7 @@ export class ClassService {
       });
       if (upcomingCount > 0) {
         throw new ClassError(
-          `Không thể xóa mềm môn học "${existing.name}" vì đang có ${upcomingCount} ca dạy sắp diễn ra. Vui lòng hủy các ca dạy tương lai trước.`,
+          `Không thể xóa môn học "${existing.name}" vì đang có ${upcomingCount} ca dạy sắp diễn ra. Vui lòng hủy các ca dạy tương lai trước.`,
           409,
           'CLASS_HAS_UPCOMING_SESSIONS'
         );
@@ -1174,17 +1174,17 @@ export class ClassService {
       return {
         id: existing.id,
         deleted: true,
-        message: `Đã xóa mềm môn học "${existing.name}" thành công.`,
+        message: `Đã xóa môn học "${existing.name}" thành công.`,
       };
     }
 
     const found = this.inMemoryCatalog.find((c) => c.id === classId && c.isActive);
     if (!found) {
-      throw new ClassError('Không tìm thấy môn học cần xóa mềm.', 404, 'NOT_FOUND');
+      throw new ClassError('Không tìm thấy môn học cần xóa.', 404, 'NOT_FOUND');
     }
     if (actor.role !== Role.SUPER_ADMIN && !actor.branchIds.includes(found.branchId)) {
       throw new ClassError(
-        'Không có quyền xóa mềm môn học của chi nhánh khác.',
+        'Không có quyền xóa môn học của chi nhánh khác.',
         403,
         'FORBIDDEN_BRANCH_SCOPE'
       );
@@ -1199,7 +1199,7 @@ export class ClassService {
     ).length;
     if (upcomingCount > 0) {
       throw new ClassError(
-        `Không thể xóa mềm môn học "${found.name}" vì đang có ${upcomingCount} ca dạy sắp diễn ra. Vui lòng hủy các ca dạy tương lai trước.`,
+        `Không thể xóa môn học "${found.name}" vì đang có ${upcomingCount} ca dạy sắp diễn ra. Vui lòng hủy các ca dạy tương lai trước.`,
         409,
         'CLASS_HAS_UPCOMING_SESSIONS'
       );
@@ -1219,7 +1219,7 @@ export class ClassService {
     return {
       id: found.id,
       deleted: true,
-      message: `Đã xóa mềm môn học "${found.name}" thành công.`,
+      message: `Đã xóa môn học "${found.name}" thành công.`,
     };
   }
 

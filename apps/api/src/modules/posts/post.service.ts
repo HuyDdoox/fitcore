@@ -337,7 +337,7 @@ export class PostService {
   ): Promise<{ id: string; deleted: boolean }> {
     const reason = normalizeSoftDeleteReason(
       rawReason,
-      'Gỡ bỏ mềm bài viết cộng đồng theo rà soát biên tập'
+      'Gỡ bài viết cộng đồng theo rà soát biên tập'
     );
 
     if (await isDatabaseReachable()) {

@@ -573,7 +573,7 @@ export class MembersService {
   ) {
     const reason = normalizeSoftDeleteReason(
       opts?.reason,
-      'Tạm khóa & xóa mềm hồ sơ hội viên theo quy định quản trị'
+      'Tạm khóa tài khoản hội viên theo quy định quản trị'
     );
     const customResolution =
       typeof opts?.resolution === 'string' && opts.resolution.trim().length > 0
@@ -622,7 +622,7 @@ export class MembersService {
         if (upcomingClasses > 0) blockers.push(`${upcomingClasses} lịch lớp học sắp tới`);
         if (upcomingPt > 0) blockers.push(`${upcomingPt} lịch PT 1:1 sắp diễn ra`);
         throw new AppError(
-          `Không thể xóa mềm hội viên "${member.user.fullName}" vì đang còn ${blockers.join(', ')}. Vui lòng hủy/hoàn tất gói tập và lịch hẹn trước.`,
+          `Không thể khóa tài khoản hội viên "${member.user.fullName}" vì đang còn ${blockers.join(', ')}. Vui lòng hủy/hoàn tất gói tập và lịch hẹn trước.`,
           409,
           'MEMBER_HAS_ACTIVE_COMMITMENTS'
         );
@@ -674,7 +674,7 @@ export class MembersService {
         fullName: member.user.fullName,
         type: NotificationType.MEMBERSHIP_EXPIRING,
         title: 'Thông báo tạm khóa & ngừng kích hoạt tài khoản Hội viên',
-        summary: `Tài khoản hội viên ${member.user.fullName} đã được tạm khóa mềm bởi Ban Quản lý FitCore.`,
+        summary: `Tài khoản hội viên ${member.user.fullName} đã được tạm khóa bởi Ban Quản lý FitCore.`,
         reason,
         contact,
         resolution: customResolution,
@@ -683,7 +683,7 @@ export class MembersService {
 
       return {
         success: true,
-        message: 'Đã xóa mềm & khóa tài khoản hội viên, đồng thời gửi thông báo giải trình 3 phần.',
+        message: 'Đã khóa tài khoản hội viên và gửi thông báo hướng dẫn mở khóa cho người dùng.',
       };
     } else {
       const idx = inMemoryMembersList.findIndex((m) => m.id === id);
@@ -726,7 +726,7 @@ export class MembersService {
 
       if (hasActiveMemStore || hasInlineActive || hasPendingPay || hasUpcomingClass || hasUpcomingPt) {
         throw new AppError(
-          `Không thể xóa mềm hội viên "${target.fullName}" vì đang còn gói tập ACTIVE/FROZEN, hóa đơn chờ thanh toán hoặc lịch tập sắp tới. Vui lòng hủy/hoàn tất trước.`,
+          `Không thể khóa tài khoản hội viên "${target.fullName}" vì đang còn gói tập ACTIVE/FROZEN, hóa đơn chờ thanh toán hoặc lịch tập sắp tới. Vui lòng hủy/hoàn tất trước.`,
           409,
           'MEMBER_HAS_ACTIVE_COMMITMENTS'
         );
@@ -770,7 +770,7 @@ export class MembersService {
         fullName: target.fullName,
         type: NotificationType.MEMBERSHIP_EXPIRING,
         title: 'Thông báo tạm khóa & ngừng kích hoạt tài khoản Hội viên',
-        summary: `Tài khoản hội viên ${target.fullName} đã được tạm khóa mềm bởi Ban Quản lý FitCore.`,
+        summary: `Tài khoản hội viên ${target.fullName} đã được tạm khóa bởi Ban Quản lý FitCore.`,
         reason,
         contact,
         resolution: customResolution,
@@ -779,7 +779,7 @@ export class MembersService {
 
       return {
         success: true,
-        message: 'Đã xóa mềm & khóa tài khoản hội viên, đồng thời gửi thông báo giải trình 3 phần.',
+        message: 'Đã khóa tài khoản hội viên và gửi thông báo hướng dẫn mở khóa cho người dùng.',
       };
     }
   }
