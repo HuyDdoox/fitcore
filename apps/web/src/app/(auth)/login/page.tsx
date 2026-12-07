@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Eye, EyeOff, PhoneCall, ShieldAlert } from 'lucide-react';
 import { Role, type ApiResponse, type AuthResponseDto } from '@gympilot/shared';
 import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
 import { useAuth } from '@/contexts/AuthContext';
@@ -65,6 +65,15 @@ export default function LoginPage() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [forgotBusy, setForgotBusy] = useState(false);
+  const [lockedAccountInfo, setLockedAccountInfo] = useState<{
+    reason: string;
+    lockedAt?: string;
+    branchName?: string;
+    contactPerson: string;
+    contactPhone: string;
+    contactEmail: string;
+    resolution: string;
+  } | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -84,6 +93,7 @@ export default function LoginPage() {
 
   const switchMode = (next: 'LOGIN' | 'REGISTER' | 'FORGOT') => {
     setMode(next);
+    setLockedAccountInfo(null);
     clearErrors();
     if (next !== 'FORGOT') {
       setResetToken('');
@@ -161,6 +171,7 @@ export default function LoginPage() {
 
   const onSubmit = async (values: AuthForm) => {
     clearErrors();
+    setLockedAccountInfo(null);
 
     if (mode === 'LOGIN') {
       const parsed = loginSchema.safeParse(values);
@@ -202,9 +213,44 @@ export default function LoginPage() {
           router.push(target);
         }
       } catch (err) {
-        const msg =
-          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-          'Email hoặc mật khẩu không chính xác.';
+        const resData = (
+          err as {
+            response?: {
+              data?: {
+                code?: string;
+                message?: string;
+                details?: {
+                  reason?: string;
+                  lockedAt?: string;
+                  branchName?: string;
+                  contactPerson?: string;
+                  contactPhone?: string;
+                  contactEmail?: string;
+                  resolution?: string;
+                };
+              };
+            };
+          }
+        )?.response?.data;
+
+        if (resData?.code === 'ACCOUNT_LOCKED' && resData.details?.reason) {
+          setLockedAccountInfo({
+            reason: resData.details.reason,
+            lockedAt: resData.details.lockedAt,
+            branchName: resData.details.branchName,
+            contactPerson:
+              resData.details.contactPerson ?? 'Ban Quản lý & Quầy Lễ tân FitCore',
+            contactPhone: resData.details.contactPhone ?? '028 3822 8899 / 1900 636 888',
+            contactEmail: resData.details.contactEmail ?? 'support@fitcore.vn',
+            resolution:
+              resData.details.resolution ??
+              'Liên hệ trực tiếp Quầy Lễ tân hoặc Hotline chi nhánh để đối chiếu và mở khóa lại tài khoản.',
+          });
+          toast.error('Tài khoản đang tạm khóa', resData.details.reason);
+          return;
+        }
+
+        const msg = resData?.message ?? 'Email hoặc mật khẩu không chính xác.';
         toast.error('Đăng nhập thất bại', msg);
       }
       return;
@@ -335,6 +381,54 @@ export default function LoginPage() {
                 ? 'Đăng ký miễn phí, tự động tạo thẻ QR check-in ngay lập tức'
                 : 'Nhập email đăng ký để nhận mã xác thực và đặt lại mật khẩu mới'}
           </p>
+
+          {lockedAccountInfo && mode === 'LOGIN' && (
+            <div
+              data-testid="account-locked-panel"
+              className="mt-5 border-2 border-[#DC2626] bg-[#1A0D0D] p-4 text-xs text-zinc-100"
+            >
+              <div className="flex items-start gap-2.5 border-b border-[#DC2626]/40 pb-3">
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#FF5500]" />
+                <div>
+                  <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#FF5500]">
+                    TÀI KHOẢN HIỆN ĐANG TẠM KHÓA / NGƯNG KÍCH HOẠT
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-300">
+                    Vui lòng xem rõ nguyên nhân và đầu mối liên hệ mở khóa bên dưới:
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3 space-y-2.5 leading-relaxed">
+                <div className="border-l-2 border-[#DC2626] bg-[#261111] px-3 py-2">
+                  <p className="font-mono text-[10px] font-bold uppercase text-red-400">
+                    ① NGUYÊN NHÂN / LÝ DO
+                  </p>
+                  <p className="mt-0.5 font-bold text-white">{lockedAccountInfo.reason}</p>
+                </div>
+
+                <div className="border-l-2 border-[#FF5500] bg-[#161616] px-3 py-2">
+                  <p className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase text-[#FF5500]">
+                    <PhoneCall className="h-3 w-3" /> ② LIÊN HỆ AI ĐỂ MỞ KHÓA
+                  </p>
+                  <p className="mt-0.5 font-semibold text-zinc-100">
+                    {lockedAccountInfo.contactPerson}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] text-zinc-300">
+                    Hotline: <strong className="text-white">{lockedAccountInfo.contactPhone}</strong>{' '}
+                    • Email: <strong className="text-white">{lockedAccountInfo.contactEmail}</strong>
+                  </p>
+                </div>
+
+                <div className="border-l-2 border-emerald-500 bg-[#0F1F17] px-3 py-2">
+                  <p className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase text-emerald-400">
+                    <AlertTriangle className="h-3 w-3" /> ③ CÁCH GIẢI QUYẾT / XỬ LÝ
+                  </p>
+                  <p className="mt-0.5 text-emerald-100">{lockedAccountInfo.resolution}</p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {mode === 'FORGOT' ? (
             <div className="mt-6 space-y-5">

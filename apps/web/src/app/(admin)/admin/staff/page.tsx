@@ -7,6 +7,7 @@ import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 interface StaffItem {
   id: string;
@@ -182,23 +183,57 @@ export default function AdminStaffPage() {
     }
   };
 
+  const [lockTarget, setLockTarget] = useState<StaffItem | null>(null);
+  const [lockBusy, setLockBusy] = useState(false);
+
   const handleToggleActive = async (s: StaffItem) => {
+    if (s.isActive) {
+      setLockTarget(s);
+      return;
+    }
     try {
       const res = await apiClient.patch<ApiResponse<StaffItem>>(`/staff/${s.id}`, {
-        isActive: !s.isActive,
+        isActive: true,
       });
       if (res.data.success) {
-        toast.success(
-          res.data.data.isActive ? 'Đã mở khóa tài khoản' : 'Đã khóa tài khoản',
-          s.fullName
-        );
+        toast.success('Đã mở khóa tài khoản', s.fullName);
         await loadData();
       }
     } catch (err) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        'Không thể đổi trạng thái nhân sự.';
+        'Không thể mở khóa nhân sự.';
       toast.error('Thao tác thất bại', msg);
+    }
+  };
+
+  const handleConfirmLockStaff = async ({
+    reason,
+    resolution,
+  }: {
+    reason: string;
+    resolution?: string;
+  }) => {
+    if (!lockTarget) return;
+    setLockBusy(true);
+    try {
+      const res = await apiClient.patch<ApiResponse<StaffItem>>(`/staff/${lockTarget.id}`, {
+        isActive: false,
+        reason,
+        resolution,
+      });
+      if (res.data.success) {
+        toast.success('Đã khóa tài khoản', `${lockTarget.fullName} — đã gửi thông báo giải trình 3 phần.`);
+        setLockTarget(null);
+        await loadData();
+      }
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể khóa tài khoản nhân sự này.';
+      toast.error('Bị chặn theo quy tắc nghiệp vụ', msg);
+    } finally {
+      setLockBusy(false);
     }
   };
 
@@ -535,6 +570,24 @@ export default function AdminStaffPage() {
           </div>
         </div>
       )}
+
+      <SoftDeleteModal
+        open={Boolean(lockTarget)}
+        title="KHÓA MỀM TÀI KHOẢN NHÂN SỰ / HLV"
+        targetName={lockTarget ? `${lockTarget.fullName} (${lockTarget.email})` : ''}
+        description="Chỉ cho khóa khi KHÔNG tự khóa chính mình và HLV không còn ca dạy lớp nhóm hoặc lịch PT 1:1 sắp diễn ra."
+        confirmLabel="XÁC NHẬN KHÓA TÀI KHOẢN"
+        notifiesUser
+        defaultResolution="Liên hệ trực tiếp Quản lý Chi nhánh hoặc Ban Giám đốc FitCore để đối chiếu bàn giao công việc và mở khóa lại tài khoản."
+        presetReasons={[
+          'Nhân sự nghỉ phép dài hạn / tạm ngưng công tác',
+          'Chờ rà soát đối chiếu bàn giao công việc nội bộ',
+          'Kết thúc hợp đồng lao động / chuyển bộ phận',
+        ]}
+        loading={lockBusy}
+        onClose={() => setLockTarget(null)}
+        onConfirm={handleConfirmLockStaff}
+      />
     </div>
   );
 }

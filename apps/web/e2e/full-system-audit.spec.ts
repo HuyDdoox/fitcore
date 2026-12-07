@@ -193,6 +193,8 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     const createdPlanRow = page.locator('tr', { hasText: planName });
     await expect(createdPlanRow).toBeVisible();
     await createdPlanRow.locator('button[title="Xóa / Ngưng kích hoạt"]').click();
+    await page.getByTestId('soft-delete-reason').fill('Dọn gói kiểm thử E2E tự động');
+    await page.getByTestId('soft-delete-confirm').click();
     await expect(page.getByText('Đã xử lý gói tập')).toBeVisible();
 
     // 2b. /admin/vouchers: Create a new voucher code

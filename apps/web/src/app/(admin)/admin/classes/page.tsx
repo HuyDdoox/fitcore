@@ -7,6 +7,7 @@ import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 interface GymClassCatalogItem {
   id: string;
@@ -314,19 +315,31 @@ export default function AdminClassesPage() {
     }
   };
 
+  const [cancelTarget, setCancelTarget] = useState<ClassSessionItem | null>(null);
+  const [deleteClassTarget, setDeleteClassTarget] = useState<GymClassCatalogItem | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+
   const handleCancelSession = async (sess: ClassSessionItem) => {
+    setCancelTarget(sess);
+  };
+
+  const handleConfirmCancelSession = async ({ reason }: { reason: string }) => {
+    if (!cancelTarget) return;
+    setActionBusy(true);
     try {
       const res = await apiClient.patch<ApiResponse<{ id: string; notifiedCount: number }>>(
-        `/classes/sessions/${sess.id}/cancel`
+        `/classes/sessions/${cancelTarget.id}/cancel`,
+        { reason }
       );
       if (res.data.success) {
         const count = res.data.data.notifiedCount;
         toast.success(
           'Đã hủy buổi học',
           count > 0
-            ? `Đã gửi thông báo đến ${count} hội viên đã đặt chỗ.`
-            : 'Buổi học đã được gỡ khỏi lịch mở.'
+            ? `Đã gửi thông báo giải trình 3 phần đến ${count} hội viên đã đặt chỗ.`
+            : 'Buổi học đã được chuyển sang trạng thái hủy mềm.'
         );
+        setCancelTarget(null);
         await loadData();
       }
     } catch (err) {
@@ -334,6 +347,32 @@ export default function AdminClassesPage() {
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
         'Không thể hủy buổi học.';
       toast.error('Thao tác thất bại', msg);
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleConfirmSoftDeleteClass = async ({ reason }: { reason: string }) => {
+    if (!deleteClassTarget) return;
+    setActionBusy(true);
+    try {
+      const res = await apiClient.delete<{ success: boolean; message?: string }>(
+        `/classes/catalog/${deleteClassTarget.id}`,
+        { data: { reason } }
+      );
+      toast.success(
+        'Đã xóa mềm môn học',
+        res.data.message ?? `${deleteClassTarget.name} đã được lưu trữ mềm.`
+      );
+      setDeleteClassTarget(null);
+      await loadData();
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể xóa mềm môn học này.';
+      toast.error('Bị chặn theo quy tắc nghiệp vụ', msg);
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -405,7 +444,17 @@ export default function AdminClassesPage() {
                     {c.description && (
                       <p className="mt-1 line-clamp-2 text-[11px] text-zinc-600">{c.description}</p>
                     )}
-                    <p className="mt-1 text-[10px] font-semibold text-zinc-500">{c.branchName}</p>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-semibold text-zinc-500">{c.branchName}</p>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteClassTarget(c)}
+                        className="inline-flex items-center gap-1 border border-[#DC2626] bg-white px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
+                        title="Xóa mềm môn học"
+                      >
+                        <Trash2 className="h-2.5 w-2.5" /> XÓA MỀM
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -876,6 +925,43 @@ export default function AdminClassesPage() {
           </div>
         </div>
       )}
+
+      <SoftDeleteModal
+        open={Boolean(cancelTarget)}
+        title="HỦY MỀM CA DẠY LỚP NHÓM"
+        targetName={
+          cancelTarget
+            ? `${cancelTarget.name} — ${cancelTarget.room} (${new Date(cancelTarget.startsAt).toLocaleString('vi-VN')})`
+            : ''
+        }
+        description="Ca dạy được chuyển trạng thái CANCELLED (không xóa cứng) và tự động gửi thông báo giải trình 3 phần (Nguyên nhân • Liên hệ • Cách đặt lại miễn phí) cho toàn bộ học viên đã đặt."
+        confirmLabel="XÁC NHẬN HỦY CA DẠY"
+        notifiesUser
+        presetReasons={[
+          'HLV phụ trách nghỉ đột xuất / thay đổi lịch công tác',
+          'Bảo trì đột xuất thiết bị & âm thanh phòng Studio',
+          'Sĩ số đăng ký chưa đủ điều kiện mở lớp theo quy định',
+        ]}
+        loading={actionBusy}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={handleConfirmCancelSession}
+      />
+
+      <SoftDeleteModal
+        open={Boolean(deleteClassTarget)}
+        title="XÓA MỀM DANH MỤC MÔN HỌC"
+        targetName={deleteClassTarget ? `${deleteClassTarget.name} (${deleteClassTarget.branchName})` : ''}
+        description="Hệ thống chỉ cho phép xóa mềm môn học khi KHÔNG còn ca dạy SCHEDULED sắp diễn ra. Lịch sử điểm danh các khóa cũ được giữ nguyên 100%."
+        confirmLabel="XÁC NHẬN XÓA MỀM MÔN HỌC"
+        presetReasons={[
+          'Tạm ngưng đào tạo bộ môn theo lịch mùa mới',
+          'Chuyển đổi cơ cấu phòng Studio sang bộ môn khác',
+          'Đã thay thế bằng phiên bản giáo trình nâng cấp',
+        ]}
+        loading={actionBusy}
+        onClose={() => setDeleteClassTarget(null)}
+        onConfirm={handleConfirmSoftDeleteClass}
+      />
     </div>
   );
 }

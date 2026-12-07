@@ -7,6 +7,7 @@ import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
+import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 type PlanTypeValue =
   | 'DROP_IN'
@@ -136,13 +137,30 @@ export default function AdminPlansPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const [deleteTarget, setDeleteTarget] = useState<PlanItem | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const handleConfirmSoftDelete = async ({ reason }: { reason: string }) => {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
     try {
-      await apiClient.delete(`/plans/${id}`);
-      toast.success('Đã xử lý gói tập', 'Gói tập đã được xóa / ngưng kích hoạt.');
+      const res = await apiClient.delete<{ success: boolean; message?: string }>(
+        `/plans/${deleteTarget.id}`,
+        { data: { reason } }
+      );
+      toast.success(
+        'Đã xử lý gói tập',
+        res.data.message ?? 'Gói tập đã được xóa mềm và lưu vết kiểm toán.'
+      );
+      setDeleteTarget(null);
       await loadPlans();
-    } catch {
-      toast.error('Thao tác thất bại', 'Không thể xóa gói tập.');
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể xóa mềm gói tập này.';
+      toast.error('Bị chặn theo quy tắc nghiệp vụ', msg);
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -346,7 +364,7 @@ export default function AdminPlansPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleDelete(p.id)}
+                          onClick={() => setDeleteTarget(p)}
                           className="border border-[#DC2626] p-1.5 text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
                           title="Xóa / Ngưng kích hoạt"
                         >
@@ -361,6 +379,22 @@ export default function AdminPlansPage() {
           </div>
         </div>
       </main>
+
+      <SoftDeleteModal
+        open={Boolean(deleteTarget)}
+        title="XÓA MỀM GÓI HỘI VIÊN"
+        targetName={deleteTarget ? `${deleteTarget.name} (${formatVnd(deleteTarget.price)})` : ''}
+        description="Hệ thống chỉ cho phép xóa mềm khi gói KHÔNG còn hội viên đang ACTIVE/FROZEN hoặc đơn chờ thanh toán. Lịch sử hóa đơn cũ được bảo toàn 100%."
+        confirmLabel="XÁC NHẬN XÓA MỀM GÓI"
+        presetReasons={[
+          'Ngưng kinh doanh gói tập theo chính sách giá mới',
+          'Gói khuyến mãi ngắn hạn đã kết thúc chương trình',
+          'Thay thế bằng gói hội viên phiên bản nâng cấp',
+        ]}
+        loading={deleteBusy}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmSoftDelete}
+      />
     </div>
   );
 }

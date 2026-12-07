@@ -17,6 +17,7 @@ import { apiClient } from '@/lib/api';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
 import { useLazySlice } from '@/lib/use-lazy-slice';
+import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 type PostCategory = 'WORKOUT_GUIDE' | 'NUTRITION' | 'BEGINNER' | 'MOTIVATION';
 
@@ -135,8 +136,16 @@ export default function AdminCommunityPage() {
       .catch(() => {});
   });
 
+  const [hideReviewTarget, setHideReviewTarget] = useState<AdminReviewItem | null>(null);
+  const [deletePostTarget, setDeletePostTarget] = useState<AdminPostItem | null>(null);
+  const [modalBusy, setModalBusy] = useState(false);
+
   // Review Moderation Actions (0ms Optimistic UI + Rollback)
   const setReviewStatus = async (r: AdminReviewItem, nextStatus: 'PUBLISHED' | 'HIDDEN') => {
+    if (nextStatus === 'HIDDEN') {
+      setHideReviewTarget(r);
+      return;
+    }
     const previous = reviews;
     setReviews((prev) =>
       prev.map((item) => (item.id === r.id ? { ...item, status: nextStatus } : item))
@@ -147,16 +156,38 @@ export default function AdminCommunityPage() {
         { status: nextStatus }
       );
       if (res.data.success) {
-        toast.success(
-          nextStatus === 'PUBLISHED'
-            ? 'Đã duyệt hiển thị công khai!'
-            : 'Đã từ chối / ẩn đánh giá',
-          r.title
-        );
+        toast.success('Đã duyệt hiển thị công khai!', r.title);
       }
     } catch {
       setReviews(previous);
       toast.error('Thao tác thất bại', 'Không thể cập nhật trạng thái đánh giá.');
+    }
+  };
+
+  const handleConfirmHideReview = async ({ reason }: { reason: string }) => {
+    if (!hideReviewTarget) return;
+    setModalBusy(true);
+    const previous = reviews;
+    setReviews((prev) =>
+      prev.map((item) => (item.id === hideReviewTarget.id ? { ...item, status: 'HIDDEN' } : item))
+    );
+    try {
+      const res = await apiClient.patch<ApiResponse<{ id: string; status: string }>>(
+        `/reviews/${hideReviewTarget.id}`,
+        { status: 'HIDDEN', reason }
+      );
+      if (res.data.success) {
+        toast.success(
+          'Đã từ chối / ẩn đánh giá',
+          'Đã gửi thông báo giải trình 3 phần về cho tác giả đánh giá.'
+        );
+        setHideReviewTarget(null);
+      }
+    } catch {
+      setReviews(previous);
+      toast.error('Thao tác thất bại', 'Không thể ẩn bài đánh giá.');
+    } finally {
+      setModalBusy(false);
     }
   };
 
@@ -251,14 +282,26 @@ export default function AdminCommunityPage() {
   };
 
   const softDeletePost = async (p: AdminPostItem) => {
+    setDeletePostTarget(p);
+  };
+
+  const handleConfirmSoftDeletePost = async ({ reason }: { reason: string }) => {
+    if (!deletePostTarget) return;
+    setModalBusy(true);
     const previous = posts;
-    setPosts((prev) => prev.filter((item) => item.id !== p.id));
+    setPosts((prev) => prev.filter((item) => item.id !== deletePostTarget.id));
     try {
-      await apiClient.delete(`/posts/${p.id}`);
-      toast.info('Đã gỡ bài viết', p.title);
-    } catch {
+      await apiClient.delete(`/posts/${deletePostTarget.id}`, { data: { reason } });
+      toast.info('Đã gỡ bài viết', `${deletePostTarget.title} — đã lưu vết xóa mềm.`);
+      setDeletePostTarget(null);
+    } catch (err) {
       setPosts(previous);
-      toast.error('Thao tác thất bại', 'Không thể gỡ bài viết.');
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể gỡ bài viết.';
+      toast.error('Thao tác thất bại', msg);
+    } finally {
+      setModalBusy(false);
     }
   };
 
@@ -760,6 +803,41 @@ export default function AdminCommunityPage() {
           </div>
         </div>
       )}
+
+      <SoftDeleteModal
+        open={Boolean(hideReviewTarget)}
+        title="ẨN BÀI ĐÁNH GIÁ CỘNG ĐỒNG"
+        targetName={
+          hideReviewTarget ? `"${hideReviewTarget.title}" — ${hideReviewTarget.memberName}` : ''
+        }
+        description="Bài đánh giá được chuyển sang trạng thái HIDDEN (không xóa cứng) và hệ thống tự động gửi thông báo giải trình 3 phần về cho hội viên."
+        confirmLabel="XÁC NHẬN ẨN ĐÁNH GIÁ"
+        notifiesUser
+        presetReasons={[
+          'Nội dung chứa ngôn từ chưa phù hợp tiêu chuẩn cộng đồng',
+          'Bài đánh giá trùng lặp hoặc thông tin chưa chính xác',
+          'Tạm ẩn chờ xác minh trải nghiệm thực tế cùng CSKH',
+        ]}
+        loading={modalBusy}
+        onClose={() => setHideReviewTarget(null)}
+        onConfirm={handleConfirmHideReview}
+      />
+
+      <SoftDeleteModal
+        open={Boolean(deletePostTarget)}
+        title="XÓA MỀM BÀI VIẾT CỘNG ĐỒNG"
+        targetName={deletePostTarget ? deletePostTarget.title : ''}
+        description="Bài viết sẽ được đánh dấu xóa mềm (deletedAt) và gỡ khỏi trang /community, lưu đầy đủ lý do vào AuditLog."
+        confirmLabel="XÁC NHẬN XÓA MỀM BÀI VIẾT"
+        presetReasons={[
+          'Nội dung bài viết đã cũ, thay thế bằng cẩm nang mới',
+          'Cần tạm gỡ để biên tập lại thông tin chuyên môn',
+          'Chiến dịch cộng đồng đính kèm đã kết thúc',
+        ]}
+        loading={modalBusy}
+        onClose={() => setDeletePostTarget(null)}
+        onConfirm={handleConfirmSoftDeletePost}
+      />
     </div>
   );
 }

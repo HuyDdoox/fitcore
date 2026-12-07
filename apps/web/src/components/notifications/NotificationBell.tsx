@@ -60,6 +60,7 @@ export function NotificationBell({ variant = 'light' }: { variant?: 'light' | 'd
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<'ALL' | 'UNREAD'>('ALL');
   const [busyAll, setBusyAll] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const queryKey = ['user-notifications', user?.id ?? 'anon'] as const;
@@ -288,6 +289,16 @@ export function NotificationBell({ variant = 'light' }: { variant?: 'light' | 'd
               visibleItems.map((n) => {
                 const meta = resolveNotificationMeta(n, user.role);
                 const timeLabel = formatRelativeTimeVi(n.sentAt ?? n.createdAt);
+                const isStructuredNotice =
+                  n.content.includes('• Nguyên nhân:') || n.content.includes('\n• ');
+                const isExpanded =
+                  expandedIds[n.id] !== undefined
+                    ? expandedIds[n.id]
+                    : isStructuredNotice && !n.isRead;
+                const lines = n.content
+                  .split('\n')
+                  .map((l) => l.trim())
+                  .filter(Boolean);
                 return (
                   <div
                     key={n.id}
@@ -297,43 +308,92 @@ export function NotificationBell({ variant = 'light' }: { variant?: 'light' | 'd
                         : 'border-l-[3px] border-l-[#FF5500] bg-[#FFF7ED] hover:bg-[#FFEDD5]'
                     }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!n.isRead) void markSingleRead(n.id, false);
-                        setOpen(false);
-                        router.push(meta.href);
-                      }}
-                      className="flex min-w-0 flex-1 items-start gap-3 text-left"
-                    >
-                      <span
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!n.isRead) void markSingleRead(n.id, false);
+                          setOpen(false);
+                          router.push(meta.href);
+                        }}
                         className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center ${meta.accentBg}`}
                       >
                         <NotificationKindIcon kind={meta.kind} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${meta.badgeCls}`}
-                          >
-                            {meta.badgeText}
-                          </span>
-                          <span className="font-mono text-[10px] font-semibold text-slate-500">
-                            {timeLabel}
-                          </span>
-                        </div>
-                        <p
-                          className={`mt-1 text-xs leading-snug ${
-                            n.isRead ? 'font-semibold text-slate-700' : 'font-extrabold text-[#0A0A0A]'
-                          }`}
+                      </button>
+                      <div className="min-w-0 flex-1 text-left">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!n.isRead) void markSingleRead(n.id, false);
+                            setOpen(false);
+                            router.push(meta.href);
+                          }}
+                          className="block w-full text-left"
                         >
-                          {n.title}
-                        </p>
-                        <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-slate-600">
-                          {n.content}
-                        </p>
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${meta.badgeCls}`}
+                            >
+                              {meta.badgeText}
+                            </span>
+                            <span className="font-mono text-[10px] font-semibold text-slate-500">
+                              {timeLabel}
+                            </span>
+                          </div>
+                          <p
+                            className={`mt-1 text-xs leading-snug ${
+                              n.isRead ? 'font-semibold text-slate-700' : 'font-extrabold text-[#0A0A0A]'
+                            }`}
+                          >
+                            {n.title}
+                          </p>
+                        </button>
+
+                        {isStructuredNotice && isExpanded ? (
+                          <div className="mt-1.5 space-y-1.5 border border-[#E4E4E7] bg-white p-2.5 text-[11px] leading-relaxed text-slate-700">
+                            {lines.map((line, idx) => {
+                              const isReason = line.startsWith('• Nguyên nhân:');
+                              const isContact = line.startsWith('• Liên hệ hỗ trợ:');
+                              const isResolution = line.startsWith('• Hướng giải quyết:');
+                              return (
+                                <p
+                                  key={idx}
+                                  className={
+                                    isReason
+                                      ? 'font-bold text-[#DC2626]'
+                                      : isContact
+                                        ? 'font-semibold text-[#0A0A0A]'
+                                        : isResolution
+                                          ? 'font-semibold text-emerald-800'
+                                          : 'text-slate-600'
+                                  }
+                                >
+                                  {line}
+                                </p>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-slate-600">
+                            {n.content}
+                          </p>
+                        )}
+
+                        {isStructuredNotice && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedIds((prev) => ({ ...prev, [n.id]: !isExpanded }))
+                            }
+                            className="mt-1 font-mono text-[10px] font-extrabold uppercase text-[#FF5500] hover:underline"
+                          >
+                            {isExpanded
+                              ? '▲ Thu gọn hướng dẫn'
+                              : '▼ Xem nguyên nhân & cách xử lý'}
+                          </button>
+                        )}
                       </div>
-                    </button>
+                    </div>
 
                     <div className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5">
                       {!n.isRead ? (

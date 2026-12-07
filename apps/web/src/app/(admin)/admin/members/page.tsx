@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Eye, Gift, Pencil, Plus, Search, Trash2, Upload, Users, X } from 'lucide-react';
+import { Eye, Gift, Pencil, Plus, RotateCcw, Search, Trash2, Upload, Users, X } from 'lucide-react';
 import { Role, type ApiResponse } from '@gympilot/shared';
 import { MemberCsvImportModal } from '@/components/admin/MemberCsvImportModal';
+import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -306,13 +307,52 @@ export default function AdminMembersPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const [deleteTarget, setDeleteTarget] = useState<MemberItem | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const handleConfirmSoftDelete = async ({
+    reason,
+    resolution,
+  }: {
+    reason: string;
+    resolution?: string;
+  }) => {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
     try {
-      await apiClient.delete(`/members/${id}`);
-      toast.success('Đã cập nhật trạng thái', 'Hội viên đã chuyển sang ngưng hoạt động.');
+      const res = await apiClient.delete<{ success: boolean; message?: string }>(
+        `/members/${deleteTarget.id}`,
+        { data: { reason, resolution } }
+      );
+      toast.success(
+        'Đã xóa mềm & khóa hội viên',
+        res.data.message ?? 'Đã gửi thông báo giải trình 3 phần tới người dùng.'
+      );
+      setDeleteTarget(null);
       await loadMembers();
-    } catch {
-      toast.error('Thao tác thất bại', 'Không thể khóa hội viên này.');
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể khóa hội viên này.';
+      toast.error('Bị chặn theo quy tắc nghiệp vụ', msg);
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  const handleRestoreMember = async (m: MemberItem) => {
+    const name = m.user?.fullName ?? m.fullName ?? 'Hội viên';
+    try {
+      await apiClient.post(`/members/${m.id}/restore`, {
+        reason: `Mở khóa & khôi phục tài khoản hội viên ${name} sau khi đã đối chiếu xong`,
+      });
+      toast.success('Đã mở khóa hội viên', `${name} đã có thể đăng nhập & tập luyện trở lại.`);
+      await loadMembers();
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể khôi phục hội viên này.';
+      toast.error('Thao tác thất bại', msg);
     }
   };
 
@@ -508,16 +548,26 @@ export default function AdminMembersPage() {
                             >
                               <Pencil className="h-3 w-3" /> SỬA
                             </button>
-                            {canDelete && (
-                              <button
-                                type="button"
-                                onClick={() => void handleDelete(m.id)}
-                                className="border border-[#DC2626] p-1.5 text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
-                                title="Ngưng hoạt động"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            )}
+                            {canDelete &&
+                              (m.status === 'CANCELLED' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRestoreMember(m)}
+                                  className="inline-flex items-center gap-1 border border-emerald-600 bg-emerald-50 px-2 py-1.5 text-[10px] font-extrabold uppercase text-emerald-700 hover:bg-emerald-600 hover:text-white"
+                                  title="Mở khóa / Khôi phục tài khoản"
+                                >
+                                  <RotateCcw className="h-3 w-3" /> MỞ KHÓA
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(m)}
+                                  className="border border-[#DC2626] p-1.5 text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
+                                  title="Xóa mềm & khóa tài khoản"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              ))}
                           </div>
                         </td>
                       </tr>
@@ -842,6 +892,28 @@ export default function AdminMembersPage() {
         open={showCsvModal}
         onClose={() => setShowCsvModal(false)}
         onImported={loadMembers}
+      />
+
+      <SoftDeleteModal
+        open={Boolean(deleteTarget)}
+        title="XÓA MỀM & KHÓA TÀI KHOẢN HỘI VIÊN"
+        targetName={
+          deleteTarget
+            ? `${deleteTarget.user?.fullName ?? deleteTarget.fullName ?? 'Hội viên'} (${deleteTarget.user?.email ?? deleteTarget.email ?? ''})`
+            : ''
+        }
+        description="Hệ thống chỉ cho xóa mềm khi hội viên KHÔNG còn gói ACTIVE/FROZEN, hóa đơn PENDING hoặc lịch Lớp/PT sắp tới. Mọi hóa đơn lịch sử vẫn được giữ nguyên 100% cho Kế toán."
+        confirmLabel="XÁC NHẬN KHÓA & XÓA MỀM"
+        notifiesUser
+        defaultResolution="Mang theo Email/SĐT đăng ký tới trực tiếp Quầy Lễ tân chi nhánh hoặc gọi Hotline Quản lý để đối chiếu nguyên nhân và mở khóa lại tài khoản."
+        presetReasons={[
+          'Hội viên đề nghị đóng & ngưng sử dụng tài khoản',
+          'Vi phạm nội quy an toàn khu vực tập luyện nhiều lần',
+          'Tài khoản đăng ký trùng lặp cần gom về hồ sơ chính',
+        ]}
+        loading={deleteBusy}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmSoftDelete}
       />
     </div>
   );

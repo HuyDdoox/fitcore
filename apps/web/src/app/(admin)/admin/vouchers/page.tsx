@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Gift, Plus, Search, X } from 'lucide-react';
+import { Ban, Gift, Plus, Search, X } from 'lucide-react';
 import { Role, type ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 interface AdminVoucherApi {
   id: string;
@@ -156,6 +157,33 @@ export default function AdminVouchersPage() {
       toast.error('Phát hành thất bại', msg);
     } finally {
       setIssuing(false);
+    }
+  };
+
+  const [revokeTarget, setRevokeTarget] = useState<AdminVoucherApi | null>(null);
+  const [revoking, setRevoking] = useState(false);
+
+  const handleConfirmRevoke = async ({ reason }: { reason: string }) => {
+    if (!revokeTarget) return;
+    setRevoking(true);
+    try {
+      const res = await apiClient.delete<{ success: boolean; message?: string }>(
+        `/vouchers/admin/${revokeTarget.id}`,
+        { data: { reason } }
+      );
+      toast.success(
+        'Đã thu hồi mềm Voucher',
+        res.data.message ?? `Mã ${revokeTarget.code} đã ngưng áp dụng.`
+      );
+      setRevokeTarget(null);
+      await refetch();
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể thu hồi voucher này.';
+      toast.error('Bị chặn theo quy tắc nghiệp vụ', msg);
+    } finally {
+      setRevoking(false);
     }
   };
 
@@ -342,13 +370,27 @@ export default function AdminVouchersPage() {
                         </td>
                         {canManage && (
                           <td className="px-6 py-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => setIssueVoucher(v)}
-                              className="inline-flex items-center gap-1 border border-[#0A0A0A] px-2.5 py-1.5 text-[10px] font-extrabold uppercase hover:bg-[#0A0A0A] hover:text-white"
-                            >
-                              <Gift className="h-3 w-3" /> CẤP CHO KHÁCH
-                            </button>
+                            <div className="inline-flex items-center gap-1.5">
+                              {v.isActive && (
+                                <button
+                                  type="button"
+                                  onClick={() => setIssueVoucher(v)}
+                                  className="inline-flex items-center gap-1 border border-[#0A0A0A] px-2.5 py-1.5 text-[10px] font-extrabold uppercase hover:bg-[#0A0A0A] hover:text-white"
+                                >
+                                  <Gift className="h-3 w-3" /> CẤP CHO KHÁCH
+                                </button>
+                              )}
+                              {v.isActive && (
+                                <button
+                                  type="button"
+                                  onClick={() => setRevokeTarget(v)}
+                                  className="inline-flex items-center gap-1 border border-[#DC2626] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
+                                  title="Thu hồi mềm mã ưu đãi"
+                                >
+                                  <Ban className="h-3 w-3" /> THU HỒI
+                                </button>
+                              )}
+                            </div>
                           </td>
                         )}
                       </tr>
@@ -557,6 +599,23 @@ export default function AdminVouchersPage() {
           </div>
         </div>
       )}
+
+      <SoftDeleteModal
+        open={Boolean(revokeTarget)}
+        title="THU HỒI MỀM MÃ VOUCHER"
+        targetName={revokeTarget ? `${revokeTarget.code} — ${revokeTarget.campaignName}` : ''}
+        description="Hệ thống chỉ cho thu hồi mềm khi không có đơn thanh toán PENDING đang áp mã này. Các lượt đã sử dụng trước đó vẫn giữ nguyên đối soát Kế toán; hội viên đang giữ mã chưa dùng sẽ nhận thông báo giải trình 3 phần."
+        confirmLabel="XÁC NHẬN THU HỒI MÃ"
+        notifiesUser
+        presetReasons={[
+          'Chương trình khuyến mãi kết thúc sớm hơn dự kiến',
+          'Điều chỉnh ngân sách ưu đãi sang chiến dịch mới',
+          'Phát hiện mã được chia sẻ sai đối tượng áp dụng',
+        ]}
+        loading={revoking}
+        onClose={() => setRevokeTarget(null)}
+        onConfirm={handleConfirmRevoke}
+      />
     </div>
   );
 }

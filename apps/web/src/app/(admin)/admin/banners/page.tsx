@@ -7,6 +7,7 @@ import { apiClient } from '@/lib/api';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
 import { uploadImageFile } from '@/lib/upload';
+import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 type DataSource = 'BRANCHES' | 'PLANS' | 'TRAINERS' | 'CLASSES';
 type SortMode = 'ADMIN_SETUP' | 'TOP_POPULAR';
@@ -156,15 +157,24 @@ export default function AdminBannersPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    const previous = banners;
-    setBanners((prev) => prev.filter((item) => item.id !== id));
+  const [deleteTarget, setDeleteTarget] = useState<BannerItem | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const handleConfirmDeleteBanner = async ({ reason }: { reason: string }) => {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
     try {
-      await apiClient.delete(`/banners/${id}`);
-      toast.success('Đã xóa mềm Banner', 'Slide đã được gỡ khỏi Trang chủ.');
-    } catch {
-      setBanners(previous);
-      toast.error('Thao tác thất bại', 'Không thể xóa banner.');
+      await apiClient.delete(`/banners/${deleteTarget.id}`, { data: { reason } });
+      setBanners((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      toast.success('Đã xóa mềm Banner', 'Slide đã được gỡ khỏi Trang chủ và lưu vết AuditLog.');
+      setDeleteTarget(null);
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể xóa banner.';
+      toast.error('Bị chặn theo quy tắc nghiệp vụ', msg);
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -393,7 +403,7 @@ export default function AdminBannersPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleDelete(b.id)}
+                          onClick={() => setDeleteTarget(b)}
                           className="border border-[#DC2626] p-1.5 text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
                           title="Xóa mềm"
                         >
@@ -408,6 +418,22 @@ export default function AdminBannersPage() {
           </div>
         </div>
       </main>
+
+      <SoftDeleteModal
+        open={Boolean(deleteTarget)}
+        title="XÓA MỀM SLIDE BANNER TRANG CHỦ"
+        targetName={deleteTarget ? `${deleteTarget.tabLabel} — ${deleteTarget.headlineWhite}` : ''}
+        description="Hệ thống chặn xóa mềm Banner hiển thị cuối cùng để Trang chủ luôn có slide hoạt động. Dữ liệu chỉ đánh dấu deletedAt, không xóa cứng."
+        confirmLabel="XÁC NHẬN XÓA MỀM BANNER"
+        presetReasons={[
+          'Chiến dịch truyền thông / ưu đãi trên banner đã kết thúc',
+          'Thay thế bằng bộ hình ảnh Studio mới',
+          'Điều chỉnh bố cục nội dung hiển thị Trang chủ',
+        ]}
+        loading={deleteBusy}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDeleteBanner}
+      />
     </div>
   );
 }

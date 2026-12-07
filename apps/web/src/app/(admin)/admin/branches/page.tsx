@@ -7,6 +7,7 @@ import { BranchStatus, Role, type ApiResponse, type BranchDto } from '@gympilot/
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 interface BranchFormState {
   code: string;
@@ -123,15 +124,17 @@ export default function AdminBranchesPage() {
     }
   };
 
+  const [archiveTarget, setArchiveTarget] = useState<BranchDto | null>(null);
+  const [archiveBusy, setArchiveBusy] = useState(false);
+
   const toggleArchive = async (b: BranchDto) => {
+    if (b.status === BranchStatus.ACTIVE) {
+      setArchiveTarget(b);
+      return;
+    }
     try {
-      if (b.status === BranchStatus.ACTIVE) {
-        await apiClient.patch(`/branches/${b.id}/archive`);
-        toast.success('Đã lưu trữ chi nhánh', `${b.name} đã chuyển sang INACTIVE.`);
-      } else {
-        await apiClient.put(`/branches/${b.id}`, { status: BranchStatus.ACTIVE });
-        toast.success('Đã kích hoạt lại chi nhánh', `${b.name} đang hoạt động trở lại.`);
-      }
+      await apiClient.put(`/branches/${b.id}`, { status: BranchStatus.ACTIVE });
+      toast.success('Đã kích hoạt lại chi nhánh', `${b.name} đang hoạt động trở lại.`);
       await queryClient.invalidateQueries({ queryKey: ['branches'] });
       await loadBranches();
     } catch (err) {
@@ -139,6 +142,25 @@ export default function AdminBranchesPage() {
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
         'Chỉ SUPER_ADMIN mới có quyền đổi trạng thái chi nhánh.';
       toast.error('Không có quyền thực hiện', msg);
+    }
+  };
+
+  const handleConfirmArchive = async ({ reason }: { reason: string }) => {
+    if (!archiveTarget) return;
+    setArchiveBusy(true);
+    try {
+      await apiClient.patch(`/branches/${archiveTarget.id}/archive`, { reason });
+      toast.success('Đã lưu trữ chi nhánh', `${archiveTarget.name} đã chuyển sang INACTIVE.`);
+      setArchiveTarget(null);
+      await queryClient.invalidateQueries({ queryKey: ['branches'] });
+      await loadBranches();
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể lưu trữ chi nhánh này.';
+      toast.error('Bị chặn theo quy tắc nghiệp vụ', msg);
+    } finally {
+      setArchiveBusy(false);
     }
   };
 
@@ -362,6 +384,22 @@ export default function AdminBranchesPage() {
           </div>
         </div>
       )}
+
+      <SoftDeleteModal
+        open={Boolean(archiveTarget)}
+        title="LƯU TRỮ MỀM CHI NHÁNH"
+        targetName={archiveTarget ? `${archiveTarget.name} (${archiveTarget.code})` : ''}
+        description="Hệ thống chỉ cho lưu trữ mềm (INACTIVE) khi KHÔNG phải chi nhánh hoạt động cuối cùng và đã điều chuyển hết hội viên ACTIVE / lịch lớp sắp diễn ra."
+        confirmLabel="XÁC NHẬN LƯU TRỮ"
+        presetReasons={[
+          'Tạm đóng cửa nâng cấp mặt bằng & trang thiết bị',
+          'Chuyển địa điểm kinh doanh sang cơ sở mới',
+          'Tạm ngưng vận hành chi nhánh theo kế hoạch quý',
+        ]}
+        loading={archiveBusy}
+        onClose={() => setArchiveTarget(null)}
+        onConfirm={handleConfirmArchive}
+      />
     </div>
   );
 }

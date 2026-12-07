@@ -47,6 +47,8 @@ test.describe('2-Tier Governance (BRANCH_MANAGER vs SUPER_ADMIN)', () => {
     // Immediately lock the throwaway E2E trainer so public /trainers preserves exact 9 active trainers
     const createdTrainerRow = page.locator('tr', { hasText: trainerName });
     await createdTrainerRow.getByRole('button', { name: 'KHÓA' }).click();
+    await page.getByTestId('soft-delete-reason').fill('Khóa tài khoản HLV kiểm thử E2E tự động');
+    await page.getByTestId('soft-delete-confirm').click();
     await expect(page.getByText('Đã khóa tài khoản')).toBeVisible();
 
     // 4. Navigate to /admin/classes -> schedule a session & cancel it cleanly
@@ -62,6 +64,8 @@ test.describe('2-Tier Governance (BRANCH_MANAGER vs SUPER_ADMIN)', () => {
     const sessionRow = page.locator('tr', { hasText: `Studio E2E ${stamp.toString().slice(-3)}` }).first();
     await expect(sessionRow).toBeVisible();
     await sessionRow.getByRole('button', { name: 'HỦY BUỔI HỌC' }).click();
+    await page.getByTestId('soft-delete-reason').fill('Hủy ca kiểm thử E2E tự động');
+    await page.getByTestId('soft-delete-confirm').click();
     await expect(page.getByText('Đã hủy buổi học')).toBeVisible();
   });
 
