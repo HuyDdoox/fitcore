@@ -9,7 +9,8 @@ import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
 import type { UpdateIntegrationSettingsInput } from './integrations.schema.js';
 
 export interface IntegrationSettings {
-  activeGateway: 'SEPAY' | 'PAYOS';
+  activeGateway: 'SANDBOX' | 'SEPAY' | 'PAYOS';
+  gatewayVersion?: number;
   bankCode: string;
   bankShortName: string;
   accountNo: string;
@@ -43,7 +44,7 @@ export interface MaskedIntegrationSettings extends IntegrationSettings {
 }
 
 export interface PublicPaymentConfig {
-  activeGateway: 'SEPAY' | 'PAYOS';
+  activeGateway: 'SANDBOX' | 'SEPAY' | 'PAYOS';
   bankCode: string;
   bankShortName: string;
   accountNo: string;
@@ -68,8 +69,15 @@ export interface MessageDeliveryRecord {
 const SETTINGS_KEY = 'INTEGRATIONS_CONFIG';
 
 function buildDefaultSettings(): IntegrationSettings {
+  const defaultGw =
+    process.env.DEFAULT_PAYMENT_GATEWAY === 'SEPAY'
+      ? 'SEPAY'
+      : process.env.DEFAULT_PAYMENT_GATEWAY === 'PAYOS'
+        ? 'PAYOS'
+        : 'SANDBOX';
   return {
-    activeGateway: 'SEPAY',
+    activeGateway: defaultGw,
+    gatewayVersion: 2,
     bankCode: process.env.VIETQR_BANK_CODE || 'MB',
     bankShortName: process.env.VIETQR_BANK_SHORT_NAME || 'MBBank',
     accountNo: process.env.VIETQR_ACCOUNT_NO || '0901000001',
@@ -160,6 +168,13 @@ export class IntegrationsService {
       if (row && row.valueJson && typeof row.valueJson === 'object') {
         const stored = row.valueJson as Partial<IntegrationSettings>;
         const merged: IntegrationSettings = { ...buildDefaultSettings(), ...stored };
+        if (
+          stored.gatewayVersion !== 2 &&
+          !stored.payosEnabled &&
+          (!stored.sepayWebhookApiKey || stored.sepayWebhookApiKey === 'fitcore-dev-webhook-secret')
+        ) {
+          merged.activeGateway = 'SANDBOX';
+        }
         inMemorySettings = merged;
         return merged;
       }
@@ -210,6 +225,7 @@ export class IntegrationsService {
 
     const next: IntegrationSettings = {
       activeGateway: input.activeGateway ?? current.activeGateway,
+      gatewayVersion: 2,
       bankCode: input.bankCode ? input.bankCode.toUpperCase() : current.bankCode,
       bankShortName: input.bankShortName ?? current.bankShortName,
       accountNo: input.accountNo ?? current.accountNo,

@@ -155,7 +155,7 @@ describe('2-Tier Management RBAC (BRANCH_MANAGER vs SUPER_ADMIN)', () => {
       .send({
         planId: 'plan_premium',
         branchId: 'branch_q1',
-        method: 'CASH',
+        method: 'BANK_TRANSFER',
         idempotencyKey: `sub-life-${Date.now()}`,
       });
     expect([200, 201]).toContain(checkoutRes.status);

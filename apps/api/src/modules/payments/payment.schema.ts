@@ -54,9 +54,14 @@ export const PayosWebhookSchema = z.object({
   signature: z.string().min(8, 'Thiếu chữ ký HMAC PayOS.'),
 });
 
+export const SandboxAuthorizeSchema = z.object({
+  action: z.enum(['APPROVE', 'CANCEL']),
+});
+
 export type CheckoutInput = z.infer<typeof CheckoutSchema>;
 export type ReasonInput = z.infer<typeof ReasonSchema>;
 export type RefundInput = z.infer<typeof RefundSchema>;
 export type PaymentWebhookInput = z.infer<typeof PaymentWebhookSchema>;
 export type SepayWebhookInput = z.infer<typeof SepayWebhookSchema>;
 export type PayosWebhookInput = z.infer<typeof PayosWebhookSchema>;
+export type SandboxAuthorizeInput = z.infer<typeof SandboxAuthorizeSchema>;

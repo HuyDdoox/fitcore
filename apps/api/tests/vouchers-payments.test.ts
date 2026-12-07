@@ -182,7 +182,7 @@ describe('Sprint 2A Strict QA: CORE-006, CORE-007, CORE-011 (8/8 Lock Scenarios)
         .send({
           planId: 'plan_premium',
           branchId: 'branch_q1',
-          method: 'CASH',
+          method: 'BANK_TRANSFER',
           memberVoucherId: 'mv_mem1_flash1',
           idempotencyKey: `idem-race-1-${Date.now()}`,
         }),

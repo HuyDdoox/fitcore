@@ -11,6 +11,10 @@ paymentRoutes.post('/webhook', (req, res) => void paymentController.webhook(req,
 paymentRoutes.post('/webhook/sepay', (req, res) => void paymentController.sepayWebhook(req, res));
 paymentRoutes.post('/webhook/payos', (req, res) => void paymentController.payosWebhook(req, res));
 
+// Public Signed Mobile QR Virtual Bank Sandbox Endpoints (HMAC-token protected, no laptop auth needed)
+paymentRoutes.get('/sandbox/:token', (req, res) => void paymentController.sandboxInfo(req, res));
+paymentRoutes.post('/sandbox/:token/authorize', (req, res) => void paymentController.sandboxAuthorize(req, res));
+
 paymentRoutes.use(authMiddleware);
 
 paymentRoutes.get(

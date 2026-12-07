@@ -5,6 +5,7 @@ import {
   PayosWebhookSchema,
   ReasonSchema,
   RefundSchema,
+  SandboxAuthorizeSchema,
   SepayWebhookSchema,
 } from './payment.schema.js';
 import { PaymentError, paymentService, VoucherError } from './payment.service.js';
@@ -81,6 +82,36 @@ export class PaymentController {
       res.status(200).json({ success: true, data });
     } catch (err) {
       handleErr(res, err, 'Không thể ghi nhận xác nhận quét mã QR.');
+    }
+  }
+
+  async sandboxInfo(req: Request, res: Response): Promise<void> {
+    try {
+      const data = await paymentService.getSandboxSession(req.params.token);
+      res.status(200).json({ success: true, data });
+    } catch (err) {
+      handleErr(res, err, 'Không thể tải phiên thanh toán ngân hàng ảo.');
+    }
+  }
+
+  async sandboxAuthorize(req: Request, res: Response): Promise<void> {
+    const parsed = SandboxAuthorizeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        message: parsed.error.issues[0]?.message || 'Yêu cầu xác nhận không hợp lệ.',
+        code: 'VALIDATION_ERROR',
+      });
+      return;
+    }
+    try {
+      const data = await paymentService.authorizeSandboxPayment(
+        req.params.token,
+        parsed.data.action
+      );
+      res.status(200).json({ success: true, data });
+    } catch (err) {
+      handleErr(res, err, 'Không thể xử lý giao dịch ngân hàng ảo.');
     }
   }
 

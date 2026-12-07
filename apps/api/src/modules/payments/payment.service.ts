@@ -55,6 +55,7 @@ export interface PaymentRecord {
   createdById: string;
   confirmedById: string | null;
   paidAt: Date | null;
+  providerRef?: string | null;
   note?: string | null;
   refundReason: string | null;
   refundAmount?: number | null;
@@ -114,6 +115,39 @@ async function resolveOrCreateMemberId(userId: string, branchId: string): Promis
 }
 
 export class PaymentService {
+  createSandboxToken(paymentId: string): string {
+    const encodedId = Buffer.from(paymentId, 'utf8').toString('base64url');
+    const sig = crypto
+      .createHmac('sha256', env.JWT_SECRET)
+      .update(`fitcore-sandbox-v1:${paymentId}`)
+      .digest('base64url')
+      .slice(0, 22);
+    return `${encodedId}.${sig}`;
+  }
+
+  verifySandboxToken(token: string): string | null {
+    const parts = token.trim().split('.');
+    if (parts.length !== 2) return null;
+    const [encodedId, incomingSig] = parts;
+    if (!encodedId || !incomingSig || incomingSig.length !== 22) return null;
+    let paymentId = '';
+    try {
+      paymentId = Buffer.from(encodedId, 'base64url').toString('utf8');
+    } catch {
+      return null;
+    }
+    if (!paymentId) return null;
+    const expectedSig = crypto
+      .createHmac('sha256', env.JWT_SECRET)
+      .update(`fitcore-sandbox-v1:${paymentId}`)
+      .digest('base64url')
+      .slice(0, 22);
+    const a = Buffer.from(expectedSig, 'utf8');
+    const b = Buffer.from(incomingSig, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    return paymentId;
+  }
+
   async checkout(actor: AuthenticatedUser, input: CheckoutInput) {
     if (actor.role === Role.MEMBER && input.memberId && input.memberId !== actor.id) {
       throw new PaymentError('Hội viên không thể tạo hóa đơn thay cho tài khoản khác.', 403, 'FORBIDDEN');
@@ -128,6 +162,7 @@ export class PaymentService {
         return {
           payment: existing,
           membership: existing.membership,
+          sandboxToken: existing.status === 'PENDING' ? this.createSandboxToken(existing.id) : null,
           idempotent: true,
         };
       }
@@ -178,6 +213,17 @@ export class PaymentService {
       }
 
       const finalAmount = subtotalAmount - discountAmount;
+      if (actor.role === Role.MEMBER && input.method === PaymentMethod.CASH && finalAmount > 0) {
+        throw new PaymentError(
+          'Thanh toán tiền mặt chỉ áp dụng trực tiếp tại Quầy Lễ tân phòng tập. Vui lòng thanh toán trực tuyến qua mã QR.',
+          422,
+          'CASH_COUNTER_ONLY'
+        );
+      }
+      const effectiveMethod =
+        actor.role === Role.MEMBER && input.method === PaymentMethod.CASH && finalAmount <= 0
+          ? PaymentMethod.BANK_TRANSFER
+          : input.method;
       const now = new Date();
       const invoiceCode = `INV-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 4).toUpperCase()}`;
 
@@ -210,7 +256,7 @@ export class PaymentService {
             subtotalAmount,
             discountAmount,
             finalAmount,
-            method: input.method,
+            method: effectiveMethod,
             status: 'PENDING',
             idempotencyKey: input.idempotencyKey,
             appliedMemberVoucherId: input.memberVoucherId ?? null,
@@ -225,7 +271,7 @@ export class PaymentService {
       if (
         finalAmount <= 0 ||
         (actor.role !== Role.MEMBER &&
-          input.method === PaymentMethod.CASH &&
+          effectiveMethod === PaymentMethod.CASH &&
           input.autoConfirmCash)
       ) {
         const confirmActor =
@@ -233,10 +279,30 @@ export class PaymentService {
             ? { ...actor, role: Role.SUPER_ADMIN, branchIds: [branchId] }
             : actor;
         const confirmed = await this.confirmPayment(result.payment.id, confirmActor);
-        return { ...confirmed, autoConfirmed: true };
+        return { ...confirmed, sandboxToken: null, autoConfirmed: true };
       }
 
-      return { ...result, idempotent: false };
+      const settings = await integrationsService.getRawSettings();
+      let payos: { checkoutUrl: string; qrCode: string | null; orderCode: number } | null = null;
+      if (
+        settings.activeGateway === 'PAYOS' &&
+        settings.payosClientId &&
+        settings.payosApiKey &&
+        settings.payosChecksumKey
+      ) {
+        try {
+          payos = await this.createPayosPaymentLink(result.payment.id, actor);
+        } catch {
+          payos = null;
+        }
+      }
+
+      return {
+        ...result,
+        sandboxToken: this.createSandboxToken(result.payment.id),
+        payos,
+        idempotent: false,
+      };
     }
 
     // In-memory fallback (for offline unit tests)
@@ -247,6 +313,10 @@ export class PaymentService {
         return {
           payment: existingPayment,
           membership: membershipStore.get(existingPayment.membershipId) ?? null,
+          sandboxToken:
+            existingPayment.status === PaymentStatus.PENDING
+              ? this.createSandboxToken(existingPayment.id)
+              : null,
           idempotent: true,
         };
       }
@@ -286,6 +356,17 @@ export class PaymentService {
     }
 
     const finalAmount = subtotalAmount - discountAmount;
+    if (actor.role === Role.MEMBER && input.method === PaymentMethod.CASH && finalAmount > 0) {
+      throw new PaymentError(
+        'Thanh toán tiền mặt chỉ áp dụng trực tiếp tại Quầy Lễ tân phòng tập. Vui lòng thanh toán trực tuyến qua mã QR.',
+        422,
+        'CASH_COUNTER_ONLY'
+      );
+    }
+    const effectiveMethod =
+      actor.role === Role.MEMBER && input.method === PaymentMethod.CASH && finalAmount <= 0
+        ? PaymentMethod.BANK_TRANSFER
+        : input.method;
     const now = new Date();
     const membershipId = `sub_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const paymentId = `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -312,13 +393,14 @@ export class PaymentService {
       subtotalAmount,
       discountAmount,
       finalAmount,
-      method: input.method,
+      method: effectiveMethod,
       status: PaymentStatus.PENDING,
       idempotencyKey: input.idempotencyKey,
       appliedMemberVoucherId: input.memberVoucherId ?? null,
       createdById: actor.id,
       confirmedById: null,
       paidAt: null,
+      providerRef: null,
       refundReason: null,
       createdAt: now,
     };
@@ -330,7 +412,7 @@ export class PaymentService {
     if (
       finalAmount <= 0 ||
       (actor.role !== Role.MEMBER &&
-        input.method === PaymentMethod.CASH &&
+        effectiveMethod === PaymentMethod.CASH &&
         input.autoConfirmCash)
     ) {
       const confirmActor =
@@ -338,10 +420,16 @@ export class PaymentService {
           ? { ...actor, role: Role.SUPER_ADMIN, branchIds: [input.branchId] }
           : actor;
       const confirmed = await this.confirmPayment(paymentId, confirmActor);
-      return { ...confirmed, autoConfirmed: true };
+      return { ...confirmed, sandboxToken: null, autoConfirmed: true };
     }
 
-    return { payment, membership, idempotent: false };
+    return {
+      payment,
+      membership,
+      sandboxToken: this.createSandboxToken(payment.id),
+      payos: null,
+      idempotent: false,
+    };
   }
 
   // Atomic & Idempotent Payment Confirmation (WF-003)
@@ -998,7 +1086,7 @@ export class PaymentService {
 
   async getStatus(paymentId: string, actor: AuthenticatedUser) {
     if (await isDatabaseReachable()) {
-      const payment = await prisma.payment.findUnique({
+      let payment = await prisma.payment.findUnique({
         where: { id: paymentId },
         include: { member: { select: { userId: true } } },
       });
@@ -1008,12 +1096,51 @@ export class PaymentService {
       if (actor.role === Role.MEMBER && payment.member.userId !== actor.id) {
         throw new PaymentError('Bạn không có quyền xem giao dịch của người khác.', 403, 'FORBIDDEN');
       }
+
+      // Active PayOS gateway fallback check when payment has an orderCode & webhook hasn't arrived yet
+      if (payment.status === 'PENDING' && payment.providerRef?.startsWith('PAYOS_ORDER:')) {
+        const orderCode = payment.providerRef.replace('PAYOS_ORDER:', '').trim();
+        const settings = await integrationsService.getRawSettings();
+        if (orderCode && settings.payosClientId && settings.payosApiKey) {
+          try {
+            const resp = await fetch(`https://api-merchant.payos.vn/v2/payment-requests/${orderCode}`, {
+              headers: {
+                'x-client-id': settings.payosClientId,
+                'x-api-key': settings.payosApiKey,
+              },
+              signal: AbortSignal.timeout(4000),
+            });
+            const json = (await resp.json().catch(() => ({}))) as {
+              code?: string;
+              data?: { status?: string; amountPaid?: number; amount?: number };
+            };
+            const paidAmt = Number(json.data?.amountPaid ?? json.data?.amount ?? 0);
+            if (resp.ok && json.code === '00' && json.data?.status === 'PAID' && paidAmt >= payment.finalAmount) {
+              await this.processWebhook({
+                invoiceCode: payment.invoiceCode,
+                amount: paidAmt,
+                providerRef: `PAYOS-${orderCode}`,
+              });
+              const refreshed = await prisma.payment.findUnique({
+                where: { id: paymentId },
+                include: { member: { select: { userId: true } } },
+              });
+              if (refreshed) payment = refreshed;
+            }
+          } catch {
+            // Keep current status on transient gateway timeout
+          }
+        }
+      }
+
       return {
         id: payment.id,
         invoiceCode: payment.invoiceCode,
         status: payment.status,
         finalAmount: payment.finalAmount,
         paidAt: payment.paidAt,
+        providerRef: payment.providerRef,
+        sandboxToken: payment.status === 'PENDING' ? this.createSandboxToken(payment.id) : null,
       };
     }
 
@@ -1030,6 +1157,198 @@ export class PaymentService {
       status: payment.status,
       finalAmount: payment.finalAmount,
       paidAt: payment.paidAt,
+      providerRef: payment.providerRef ?? null,
+      sandboxToken: payment.status === PaymentStatus.PENDING ? this.createSandboxToken(payment.id) : null,
+    };
+  }
+
+  async getSandboxSession(token: string) {
+    const paymentId = this.verifySandboxToken(token);
+    if (!paymentId) {
+      throw new PaymentError(
+        'Mã QR thanh toán ảo không hợp lệ hoặc đã bị thay đổi.',
+        401,
+        'INVALID_SANDBOX_TOKEN'
+      );
+    }
+
+    const settings = await integrationsService.getRawSettings();
+
+    if (await isDatabaseReachable()) {
+      const payment = await prisma.payment.findUnique({
+        where: { id: paymentId },
+        include: {
+          branch: { select: { name: true, code: true } },
+          member: { include: { user: { select: { fullName: true, email: true } } } },
+          membership: { include: { plan: { select: { name: true, durationDays: true, totalSessions: true } } } },
+        },
+      });
+      if (!payment) {
+        throw new PaymentError('Không tìm thấy giao dịch thanh toán.', 404, 'NOT_FOUND');
+      }
+      return {
+        paymentId: payment.id,
+        invoiceCode: payment.invoiceCode,
+        status: payment.status,
+        subtotalAmount: payment.subtotalAmount,
+        discountAmount: payment.discountAmount,
+        finalAmount: payment.finalAmount,
+        paidAt: payment.paidAt,
+        providerRef: payment.providerRef,
+        createdAt: payment.createdAt,
+        planName: payment.membership.plan.name,
+        branchName: payment.branch.name,
+        sandboxEnabled: process.env.NODE_ENV === 'test' || settings.activeGateway === 'SANDBOX',
+        receiver: {
+          bankName: `FitPay Virtual Bank (${settings.bankShortName || 'MBBank'} Sandbox)`,
+          accountNo: settings.accountNo || '9901000888',
+          accountName: settings.accountName || 'FITCORE STUDIO',
+        },
+        sender: {
+          accountNo: '8868 9999 6868',
+          holderName: payment.member.user.fullName.toUpperCase(),
+          virtualBalance: 50_000_000,
+        },
+      };
+    }
+
+    const payment = paymentStore.get(paymentId);
+    if (!payment) {
+      throw new PaymentError('Không tìm thấy giao dịch thanh toán.', 404, 'NOT_FOUND');
+    }
+    const sub = membershipStore.get(payment.membershipId);
+    const plan = sub ? PLAN_CATALOG.get(sub.planId) : null;
+    const memberUser = Array.from(inMemoryUsers.values()).find((u) => u.id === payment.memberId);
+
+    return {
+      paymentId: payment.id,
+      invoiceCode: payment.invoiceCode,
+      status: payment.status,
+      subtotalAmount: payment.subtotalAmount,
+      discountAmount: payment.discountAmount,
+      finalAmount: payment.finalAmount,
+      paidAt: payment.paidAt,
+      providerRef: payment.providerRef ?? null,
+      createdAt: payment.createdAt,
+      planName: plan?.name ?? 'Gói hội viên FitCore',
+      branchName: 'FitCore Signature — Quận 1',
+      sandboxEnabled: process.env.NODE_ENV === 'test' || settings.activeGateway === 'SANDBOX',
+      receiver: {
+        bankName: `FitPay Virtual Bank (${settings.bankShortName || 'MBBank'} Sandbox)`,
+        accountNo: settings.accountNo || '9901000888',
+        accountName: settings.accountName || 'FITCORE STUDIO',
+      },
+      sender: {
+        accountNo: '8868 9999 6868',
+        holderName: (memberUser?.fullName ?? 'HỘI VIÊN FITCORE').toUpperCase(),
+        virtualBalance: 50_000_000,
+      },
+    };
+  }
+
+  async authorizeSandboxPayment(token: string, action: 'APPROVE' | 'CANCEL') {
+    const paymentId = this.verifySandboxToken(token);
+    if (!paymentId) {
+      throw new PaymentError(
+        'Mã QR thanh toán ảo không hợp lệ hoặc đã bị thay đổi.',
+        401,
+        'INVALID_SANDBOX_TOKEN'
+      );
+    }
+
+    const settings = await integrationsService.getRawSettings();
+    if (process.env.NODE_ENV !== 'test' && settings.activeGateway !== 'SANDBOX') {
+      throw new PaymentError(
+        'Cổng thanh toán ảo Sandbox hiện đang tắt. Hệ thống đang chạy chế độ thu tiền thật.',
+        403,
+        'SANDBOX_DISABLED'
+      );
+    }
+
+    let invoiceCode = '';
+    let status = '';
+    let finalAmount = 0;
+    let branchId = 'branch_q1';
+    let createdById = 'usr_sa_01';
+    let existingProviderRef: string | null = null;
+
+    if (await isDatabaseReachable()) {
+      const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
+      if (!payment) {
+        throw new PaymentError('Không tìm thấy giao dịch thanh toán.', 404, 'NOT_FOUND');
+      }
+      invoiceCode = payment.invoiceCode;
+      status = payment.status;
+      finalAmount = payment.finalAmount;
+      branchId = payment.branchId;
+      createdById = payment.createdById;
+      existingProviderRef = payment.providerRef;
+    } else {
+      const payment = paymentStore.get(paymentId);
+      if (!payment) {
+        throw new PaymentError('Không tìm thấy giao dịch thanh toán.', 404, 'NOT_FOUND');
+      }
+      invoiceCode = payment.invoiceCode;
+      status = payment.status;
+      finalAmount = payment.finalAmount;
+      branchId = payment.branchId;
+      createdById = payment.createdById;
+      existingProviderRef = payment.providerRef ?? null;
+    }
+
+    if (status === 'PAID' || status === PaymentStatus.PAID) {
+      if (action === 'APPROVE') {
+        return {
+          status: 'PAID',
+          invoiceCode,
+          finalAmount,
+          providerRef: existingProviderRef ?? 'VTBANK-PAID',
+          membershipStatus: 'ACTIVE',
+          idempotent: true,
+        };
+      }
+      throw new PaymentError('Hóa đơn này đã thanh toán thành công trước đó.', 409, 'ALREADY_PAID');
+    }
+
+    if (status !== 'PENDING' && status !== PaymentStatus.PENDING) {
+      throw new PaymentError(
+        'Giao dịch này đã bị hủy hoặc không còn ở trạng thái chờ thanh toán.',
+        409,
+        'INVALID_PAYMENT_STATE'
+      );
+    }
+
+    if (action === 'APPROVE') {
+      const providerRef = `VTBANK-${Date.now().toString().slice(-8)}`;
+      const confirmed = await this.processWebhook({
+        invoiceCode,
+        amount: finalAmount,
+        providerRef,
+      });
+      return {
+        status: 'PAID',
+        invoiceCode,
+        finalAmount,
+        providerRef,
+        membershipStatus: 'ACTIVE',
+        idempotent: Boolean(confirmed.idempotent),
+      };
+    }
+
+    const systemActor: AuthenticatedUser = {
+      id: createdById,
+      email: 'sandbox@fitcore.vn',
+      fullName: 'FitPay Virtual Bank',
+      role: Role.SUPER_ADMIN,
+      branchIds: [branchId],
+    };
+    await this.failPayment(paymentId, systemActor);
+    return {
+      status: 'FAILED',
+      invoiceCode,
+      finalAmount,
+      providerRef: null,
+      membershipStatus: 'CANCELLED',
     };
   }
 
@@ -1343,6 +1662,7 @@ export class PaymentService {
     if (input.amount < payment.finalAmount) {
       throw new PaymentError('Số tiền chuyển khoản chưa đủ để xác nhận hóa đơn.', 422, 'INSUFFICIENT_AMOUNT');
     }
+    payment.providerRef = input.providerRef;
     return this.confirmPayment(payment.id, systemActor);
   }
 
@@ -1523,7 +1843,37 @@ export class PaymentService {
         ? payload.data.reference
         : String(payload.data.orderCode ?? Date.now());
 
-    const matched = await this.resolvePaymentByTransferText(description);
+    const orderCodeRaw = payload.data.orderCode;
+    let matched: {
+      mode: 'DB' | 'MEMORY';
+      paymentId: string;
+      invoiceCode: string;
+      status: string;
+      finalAmount: number;
+      branchId: string;
+      createdById: string;
+    } | null = null;
+
+    if (orderCodeRaw !== undefined && orderCodeRaw !== null && (await isDatabaseReachable())) {
+      const byOrder = await prisma.payment.findFirst({
+        where: { providerRef: `PAYOS_ORDER:${String(orderCodeRaw)}` },
+        select: {
+          id: true,
+          invoiceCode: true,
+          status: true,
+          finalAmount: true,
+          branchId: true,
+          createdById: true,
+        },
+      });
+      if (byOrder) {
+        matched = { mode: 'DB', paymentId: byOrder.id, ...byOrder };
+      }
+    }
+
+    if (!matched) {
+      matched = await this.resolvePaymentByTransferText(description);
+    }
     if (!matched) {
       return { matched: false, ignored: true, message: 'Không khớp hóa đơn FitCore.' };
     }
@@ -1588,6 +1938,15 @@ export class PaymentService {
       );
     }
 
+    if (await isDatabaseReachable()) {
+      await prisma.payment
+        .update({
+          where: { id: paymentId },
+          data: { providerRef: `PAYOS_ORDER:${orderCode}` },
+        })
+        .catch(() => {});
+    }
+
     return {
       checkoutUrl: json.data.checkoutUrl,
       qrCode: json.data.qrCode ?? null,
@@ -1604,40 +1963,54 @@ export class PaymentService {
         member: { include: { user: { select: { fullName: true, email: true, phone: true } } } },
         refunds: { select: { id: true, amount: true, reason: true } },
       };
+      const withTokens = <T extends { id: string; status: string }>(rows: T[]) =>
+        rows.map((row) => ({
+          ...row,
+          sandboxToken: row.status === 'PENDING' ? this.createSandboxToken(row.id) : null,
+        }));
+
       if (actor.role === Role.MEMBER) {
         const member = await prisma.member.findUnique({ where: { userId: actor.id }, select: { id: true } });
         if (!member) return [];
-        return prisma.payment.findMany({
+        const rows = await prisma.payment.findMany({
           where: { memberId: member.id },
           include: paymentInclude,
           orderBy: { createdAt: 'desc' },
         });
+        return withTokens(rows);
       }
       if (actor.role === Role.SUPER_ADMIN || actor.role === Role.ACCOUNTANT) {
-        return prisma.payment.findMany({
+        const rows = await prisma.payment.findMany({
           where: reqBranch ? { branchId: reqBranch } : undefined,
           include: paymentInclude,
           orderBy: { createdAt: 'desc' },
         });
+        return withTokens(rows);
       }
       if (reqBranch && !actor.branchIds.includes(reqBranch)) {
         return [];
       }
-      return prisma.payment.findMany({
+      const rows = await prisma.payment.findMany({
         where: { branchId: reqBranch ? reqBranch : { in: actor.branchIds } },
         include: paymentInclude,
         orderBy: { createdAt: 'desc' },
       });
+      return withTokens(rows);
     }
 
-    return Array.from(paymentStore.values()).filter((p) => {
-      if (actor.role === Role.MEMBER) return p.memberId === actor.id;
-      if (actor.role === Role.SUPER_ADMIN || actor.role === Role.ACCOUNTANT) {
-        return !reqBranch || p.branchId === reqBranch;
-      }
-      if (reqBranch && !actor.branchIds.includes(reqBranch)) return false;
-      return reqBranch ? p.branchId === reqBranch : actor.branchIds.includes(p.branchId);
-    });
+    return Array.from(paymentStore.values())
+      .filter((p) => {
+        if (actor.role === Role.MEMBER) return p.memberId === actor.id;
+        if (actor.role === Role.SUPER_ADMIN || actor.role === Role.ACCOUNTANT) {
+          return !reqBranch || p.branchId === reqBranch;
+        }
+        if (reqBranch && !actor.branchIds.includes(reqBranch)) return false;
+        return reqBranch ? p.branchId === reqBranch : actor.branchIds.includes(p.branchId);
+      })
+      .map((p) => ({
+        ...p,
+        sandboxToken: p.status === PaymentStatus.PENDING ? this.createSandboxToken(p.id) : null,
+      }));
   }
 }
 

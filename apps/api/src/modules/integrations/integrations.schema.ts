@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const UpdateIntegrationSettingsSchema = z.object({
-  activeGateway: z.enum(['SEPAY', 'PAYOS']).optional(),
+  activeGateway: z.enum(['SANDBOX', 'SEPAY', 'PAYOS']).optional(),
   bankCode: z.string().trim().min(2).max(20).optional(),
   bankShortName: z.string().trim().min(2).max(40).optional(),
   accountNo: z.string().trim().min(4).max(32).optional(),
