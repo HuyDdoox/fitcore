@@ -775,14 +775,38 @@ export default function AdminIntegrationsPage() {
                     className="w-full border border-[#E4E4E7] px-3 py-2.5 font-mono text-sm outline-none focus:border-[#0A0A0A]"
                   />
                 </div>
-                <div className="border border-[#E4E4E7] bg-[#F5F5F7] p-3 leading-relaxed text-zinc-600 md:col-span-5">
-                  <p className="font-extrabold uppercase text-[#0A0A0A]">
-                    Authorized JavaScript Origins cần điền trên Google Cloud:
-                  </p>
-                  <p className="mt-1 font-mono text-[11px] text-[#0A0A0A]">
-                    https://fitcore-huydo2.vercel.app
-                  </p>
-                  <p className="font-mono text-[11px] text-zinc-500">http://localhost:3000</p>
+                <div className="space-y-2 border border-[#E4E4E7] bg-[#F5F5F7] p-3 leading-relaxed text-zinc-600 md:col-span-5">
+                  <div>
+                    <p className="font-extrabold uppercase text-[#0A0A0A]">
+                      Authorized Redirect URIs (Chuyển trang cùng Tab):
+                    </p>
+                    <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[11px] text-[#0A0A0A]">
+                      <span className="truncate">https://fitcore-huydo2.vercel.app/login</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyText(
+                            'https://fitcore-huydo2.vercel.app/login',
+                            'Google Redirect URI'
+                          )
+                        }
+                        className="inline-flex shrink-0 items-center gap-1 font-bold text-[#FF5500] hover:underline"
+                      >
+                        <Copy className="h-3 w-3" /> COPY
+                      </button>
+                    </div>
+                    <p className="font-mono text-[11px] text-zinc-500">
+                      http://localhost:3000/login
+                    </p>
+                  </div>
+                  <div className="border-t border-[#E4E4E7] pt-2">
+                    <p className="font-extrabold uppercase text-[#0A0A0A]">
+                      Authorized JavaScript Origins:
+                    </p>
+                    <p className="mt-0.5 font-mono text-[11px] text-zinc-600">
+                      https://fitcore-huydo2.vercel.app • http://localhost:3000
+                    </p>
+                  </div>
                 </div>
               </div>
             </section>

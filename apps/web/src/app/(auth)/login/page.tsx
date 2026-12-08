@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -10,36 +10,6 @@ import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
-
-declare global {
-  interface Window {
-    google?: {
-      accounts?: {
-        id?: {
-          initialize: (cfg: {
-            client_id: string;
-            callback: (resp: { credential?: string }) => void;
-          }) => void;
-          renderButton: (
-            el: HTMLElement,
-            options: Record<string, string | number | boolean>
-          ) => void;
-        };
-        oauth2?: {
-          initTokenClient: (cfg: {
-            client_id: string;
-            scope: string;
-            prompt?: string;
-            callback: (resp: { access_token?: string; error?: string }) => void;
-            error_callback?: (err: { type?: string; message?: string }) => void;
-          }) => {
-            requestAccessToken: (overrideConfig?: { prompt?: string }) => void;
-          };
-        };
-      };
-    };
-  }
-}
 
 const DEFAULT_GOOGLE_CLIENT_ID =
   process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
@@ -117,6 +87,7 @@ export default function LoginPage() {
   const [googleClientId, setGoogleClientId] = useState(DEFAULT_GOOGLE_CLIENT_ID);
   const [emailOtpLive, setEmailOtpLive] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const oauthCallbackHandledRef = useRef(false);
   const [registerOtp, setRegisterOtp] = useState('');
   const [registerOtpSent, setRegisterOtpSent] = useState(false);
   const [registerOtpBusy, setRegisterOtpBusy] = useState(false);
@@ -279,18 +250,43 @@ export default function LoginPage() {
     return () => window.clearTimeout(t);
   }, [resendActivationCooldown]);
 
-  // Preload Google Identity Services SDK once for instant synchronous OAuth2 popup click
+  // Handle Same-Tab Google OAuth 2.0 redirect return (#access_token=...)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (window.google?.accounts?.oauth2) return;
-    const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
-    if (existing) return;
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    document.head.appendChild(script);
-  }, []);
+    if (typeof window === 'undefined' || oauthCallbackHandledRef.current) return;
+    const rawHash = window.location.hash;
+    if (!rawHash || rawHash.length < 2) return;
+    const hashParams = new URLSearchParams(rawHash.slice(1));
+    const accessToken = hashParams.get('access_token');
+    const oauthError = hashParams.get('error');
+    if (!accessToken && !oauthError) return;
+
+    oauthCallbackHandledRef.current = true;
+    const expectedState = window.sessionStorage.getItem('fitcore_google_oauth_state');
+    const savedRedirect = window.sessionStorage.getItem('fitcore_google_oauth_redirect');
+    const returnedState = hashParams.get('state');
+    window.sessionStorage.removeItem('fitcore_google_oauth_state');
+    window.sessionStorage.removeItem('fitcore_google_oauth_redirect');
+
+    const cleanSearch =
+      savedRedirect && savedRedirect.startsWith('/') && !savedRedirect.startsWith('//')
+        ? `?redirect=${encodeURIComponent(savedRedirect)}`
+        : window.location.search;
+    window.history.replaceState(null, '', `${window.location.pathname}${cleanSearch}`);
+
+    if (oauthError) {
+      if (oauthError !== 'access_denied') {
+        toast.error('Đăng nhập Google không thành công', `Mã lỗi từ Google: ${oauthError}`);
+      }
+      return;
+    }
+    if (expectedState && returnedState && expectedState !== returnedState) {
+      toast.error('Phiên xác thực không khớp', 'Vui lòng bấm lại nút Đăng nhập bằng Google.');
+      return;
+    }
+    if (accessToken) {
+      void handleGoogleCredential(accessToken);
+    }
+  }, [handleGoogleCredential]);
 
   const handleGoogleButtonClick = () => {
     const activeClientId = googleClientId.trim() || DEFAULT_GOOGLE_CLIENT_ID;
@@ -301,40 +297,34 @@ export default function LoginPage() {
       );
       return;
     }
-    const oauth2 = typeof window !== 'undefined' ? window.google?.accounts?.oauth2 : undefined;
-    if (!oauth2) {
-      toast.error(
-        'Không thể mở kết nối Google',
-        'Trình duyệt hiện tại đang chặn accounts.google.com (hoặc đang tải SDK). Hãy mở trang trên Chrome / Edge ngoài rồi thử lại.'
-      );
-      return;
+    if (typeof window === 'undefined') return;
+
+    setGoogleBusy(true);
+    setLockedAccountInfo(null);
+
+    const stateBytes = new Uint8Array(16);
+    window.crypto.getRandomValues(stateBytes);
+    const state = Array.from(stateBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    window.sessionStorage.setItem('fitcore_google_oauth_state', state);
+
+    const currentRedirect = new URLSearchParams(window.location.search).get('redirect');
+    if (currentRedirect && currentRedirect.startsWith('/') && !currentRedirect.startsWith('//')) {
+      window.sessionStorage.setItem('fitcore_google_oauth_redirect', currentRedirect);
+    } else {
+      window.sessionStorage.removeItem('fitcore_google_oauth_redirect');
     }
 
-    setLockedAccountInfo(null);
-    const tokenClient = oauth2.initTokenClient({
+    const redirectUri = `${window.location.origin}/login`;
+    const params = new URLSearchParams({
       client_id: activeClientId,
+      redirect_uri: redirectUri,
+      response_type: 'token',
       scope: 'openid email profile',
-      callback: (resp) => {
-        if (resp.error || !resp.access_token) {
-          setGoogleBusy(false);
-          if (resp.error && resp.error !== 'access_denied') {
-            toast.error('Xác thực Google thất bại', resp.error);
-          }
-          return;
-        }
-        void handleGoogleCredential(resp.access_token);
-      },
-      error_callback: (err) => {
-        setGoogleBusy(false);
-        if (err?.type === 'popup_failed_to_open') {
-          toast.error(
-            'Cửa sổ Google bị trình duyệt chặn',
-            'Vui lòng cho phép mở Popup trên trình duyệt Chrome / Edge để chọn tài khoản Google.'
-          );
-        }
-      },
+      include_granted_scopes: 'true',
+      prompt: 'select_account',
+      state,
     });
-    tokenClient.requestAccessToken({ prompt: 'select_account' });
+    window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
   };
 
   const switchMode = (next: 'LOGIN' | 'REGISTER' | 'FORGOT') => {
