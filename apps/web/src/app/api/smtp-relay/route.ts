@@ -16,6 +16,10 @@ function resolveApiBase(): string {
   return raw.endsWith('/api') ? raw : `${raw}/api`;
 }
 
+export async function GET(): Promise<NextResponse> {
+  return NextResponse.json({ ok: true, relay: 'fitcore-smtp' }, { status: 200 });
+}
+
 export async function POST(req: Request): Promise<NextResponse> {
   try {
     const body = (await req.json().catch(() => null)) as {
