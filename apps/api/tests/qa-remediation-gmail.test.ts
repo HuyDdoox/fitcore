@@ -351,4 +351,61 @@ describe('QA/QC Remediation, Security Hardening, Google OAuth & Gmail OTP', () =
       for (const id of ids) classSessionStore.delete(id);
     }
   });
+
+  it('CRIT-02: trainer confirms and completes PT 1:1 booking without null-contact notification crash', async () => {
+    const memberLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'member@gmail.com', password: '12345678' });
+    const memberToken = memberLogin.body.data.tokens.accessToken as string;
+
+    const recLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'reception@gmail.com', password: '12345678' });
+    const recToken = recLogin.body.data.tokens.accessToken as string;
+
+    // Top up 1 PT pack session for member in offline store
+    await request(app)
+      .post('/api/payments/checkout')
+      .set('Authorization', `Bearer ${recToken}`)
+      .send({
+        planId: 'plan_pt_10',
+        branchId: 'branch_q1',
+        memberId: 'usr_mem_01',
+        method: 'CASH',
+        autoConfirmCash: true,
+        idempotencyKey: `crit02-pt-${Date.now()}`,
+      });
+
+    const futureIso = new Date(Date.now() + 120 * 3_600_000).toISOString();
+    const bookRes = await request(app)
+      .post('/api/portal/pt-bookings')
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({
+        trainerId: 't1',
+        scheduledAt: futureIso,
+        durationMin: 60,
+        note: 'CRIT-02 regression PT test',
+      });
+    expect(bookRes.status).toBe(201);
+    const ptId = bookRes.body.data.id as string;
+
+    const trainerLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'trainer@gmail.com', password: '12345678' });
+    const trainerToken = trainerLogin.body.data.tokens.accessToken as string;
+
+    const confirmRes = await request(app)
+      .patch(`/api/trainer/pt-bookings/${ptId}/status`)
+      .set('Authorization', `Bearer ${trainerToken}`)
+      .send({ status: 'CONFIRMED' });
+    expect(confirmRes.status).toBe(200);
+    expect(confirmRes.body.data.status).toBe('CONFIRMED');
+
+    const completeRes = await request(app)
+      .patch(`/api/trainer/pt-bookings/${ptId}/status`)
+      .set('Authorization', `Bearer ${trainerToken}`)
+      .send({ status: 'COMPLETED', note: 'Form chuẩn 10/10' });
+    expect(completeRes.status).toBe(200);
+    expect(completeRes.body.data.status).toBe('COMPLETED');
+  });
 });
