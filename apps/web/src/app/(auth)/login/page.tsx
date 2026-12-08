@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -25,10 +25,25 @@ declare global {
             options: Record<string, string | number | boolean>
           ) => void;
         };
+        oauth2?: {
+          initTokenClient: (cfg: {
+            client_id: string;
+            scope: string;
+            prompt?: string;
+            callback: (resp: { access_token?: string; error?: string }) => void;
+            error_callback?: (err: { type?: string; message?: string }) => void;
+          }) => {
+            requestAccessToken: (overrideConfig?: { prompt?: string }) => void;
+          };
+        };
       };
     };
   }
 }
+
+const DEFAULT_GOOGLE_CLIENT_ID =
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+  '319773349028-aqrpvu945fsfujmbcddctfl2b7rhkio2.apps.googleusercontent.com';
 
 const VN_MOBILE_REGEX = /^(0|\+?84)(3|5|7|8|9)\d{8}$/;
 
@@ -99,10 +114,9 @@ export default function LoginPage() {
   const [forgotBusy, setForgotBusy] = useState(false);
 
   // Google OAuth 2.0 + Gmail Register OTP state
-  const [googleClientId, setGoogleClientId] = useState('');
+  const [googleClientId, setGoogleClientId] = useState(DEFAULT_GOOGLE_CLIENT_ID);
   const [emailOtpLive, setEmailOtpLive] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
-  const googleBtnHostRef = useRef<HTMLDivElement | null>(null);
   const [registerOtp, setRegisterOtp] = useState('');
   const [registerOtpSent, setRegisterOtpSent] = useState(false);
   const [registerOtpBusy, setRegisterOtpBusy] = useState(false);
@@ -240,17 +254,14 @@ export default function LoginPage() {
       .get<ApiResponse<{ googleClientId: string; emailOtpLive: boolean }>>('/auth/public-config')
       .then((res) => {
         if (res.data.success) {
-          setGoogleClientId(
-            res.data.data.googleClientId || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ''
-          );
+          const remoteId = res.data.data.googleClientId?.trim();
+          if (remoteId) {
+            setGoogleClientId(remoteId);
+          }
           setEmailOtpLive(Boolean(res.data.data.emailOtpLive));
         }
       })
-      .catch(() => {
-        if (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) {
-          setGoogleClientId(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
-        }
-      });
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -268,45 +279,63 @@ export default function LoginPage() {
     return () => window.clearTimeout(t);
   }, [resendActivationCooldown]);
 
+  // Preload Google Identity Services SDK once for instant synchronous OAuth2 popup click
   useEffect(() => {
-    if (!googleClientId || mode === 'FORGOT' || typeof window === 'undefined') return;
-    const mountButton = () => {
-      const host = googleBtnHostRef.current;
-      const gId = window.google?.accounts?.id;
-      if (!host || !gId) return;
-      host.innerHTML = '';
-      gId.initialize({
-        client_id: googleClientId,
-        callback: (resp) => {
-          if (resp.credential) void handleGoogleCredential(resp.credential);
-        },
-      });
-      gId.renderButton(host, {
-        theme: 'filled_black',
-        size: 'large',
-        shape: 'rectangular',
-        text: mode === 'REGISTER' ? 'signup_with' : 'continue_with',
-        width: Math.min(host.clientWidth || 380, 420),
-        locale: 'vi',
-      });
-    };
-
-    if (window.google?.accounts?.id) {
-      mountButton();
-      return;
-    }
-    const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
-    if (existingScript) {
-      existingScript.addEventListener('load', mountButton);
-      return () => existingScript.removeEventListener('load', mountButton);
-    }
+    if (typeof window === 'undefined') return;
+    if (window.google?.accounts?.oauth2) return;
+    const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    if (existing) return;
     const script = document.createElement('script');
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
     script.defer = true;
-    script.onload = mountButton;
     document.head.appendChild(script);
-  }, [googleClientId, mode, handleGoogleCredential]);
+  }, []);
+
+  const handleGoogleButtonClick = () => {
+    const activeClientId = googleClientId.trim() || DEFAULT_GOOGLE_CLIENT_ID;
+    if (!activeClientId) {
+      toast.info(
+        'Chưa gắn Google Client ID',
+        'Quản trị viên vui lòng dán Google OAuth Client ID tại /admin/integrations để kích hoạt nút đăng nhập Google.'
+      );
+      return;
+    }
+    const oauth2 = typeof window !== 'undefined' ? window.google?.accounts?.oauth2 : undefined;
+    if (!oauth2) {
+      toast.error(
+        'Không thể mở kết nối Google',
+        'Trình duyệt hiện tại đang chặn accounts.google.com (hoặc đang tải SDK). Hãy mở trang trên Chrome / Edge ngoài rồi thử lại.'
+      );
+      return;
+    }
+
+    setLockedAccountInfo(null);
+    const tokenClient = oauth2.initTokenClient({
+      client_id: activeClientId,
+      scope: 'openid email profile',
+      callback: (resp) => {
+        if (resp.error || !resp.access_token) {
+          setGoogleBusy(false);
+          if (resp.error && resp.error !== 'access_denied') {
+            toast.error('Xác thực Google thất bại', resp.error);
+          }
+          return;
+        }
+        void handleGoogleCredential(resp.access_token);
+      },
+      error_callback: (err) => {
+        setGoogleBusy(false);
+        if (err?.type === 'popup_failed_to_open') {
+          toast.error(
+            'Cửa sổ Google bị trình duyệt chặn',
+            'Vui lòng cho phép mở Popup trên trình duyệt Chrome / Edge để chọn tài khoản Google.'
+          );
+        }
+      },
+    });
+    tokenClient.requestAccessToken({ prompt: 'select_account' });
+  };
 
   const switchMode = (next: 'LOGIN' | 'REGISTER' | 'FORGOT') => {
     setMode(next);
@@ -907,53 +936,41 @@ export default function LoginPage() {
             </div>
           ) : (
           <div className="mt-6 space-y-5">
-            {/* 1-Click Google OAuth (Gmail) */}
+            {/* 1-Click Unified 0px Native Google OAuth Button */}
             <div>
-              {googleClientId ? (
-                <div
-                  data-testid="google-auth-btn"
-                  className="flex min-h-[44px] w-full items-center justify-center border border-[#262626] bg-[#161616] p-1"
-                >
-                  <div ref={googleBtnHostRef} className="flex w-full justify-center" />
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  data-testid="google-auth-btn"
-                  disabled={googleBusy}
-                  onClick={() =>
-                    toast.info(
-                      'Chưa gắn Google Client ID',
-                      'Quản trị viên vui lòng dán Google OAuth Client ID tại /admin/integrations để kích hoạt nút đăng nhập Gmail 1 chạm.'
-                    )
-                  }
-                  className="flex w-full items-center justify-center gap-3 border border-[#262626] bg-[#161616] px-4 py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:border-[#FF5500] hover:bg-[#1F1F1F] disabled:opacity-50"
-                >
-                  <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      fill="#4285F4"
-                      d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
-                    />
-                    <path
-                      fill="#EA4335"
-                      d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                    />
-                  </svg>
-                  <span>
-                    {mode === 'REGISTER'
-                      ? 'ĐĂNG KÝ NHANH BẰNG GOOGLE (GMAIL)'
-                      : 'TIẾP TỤC VỚI GOOGLE (GMAIL)'}
-                  </span>
-                </button>
-              )}
+              <button
+                type="button"
+                data-testid="google-auth-btn"
+                disabled={googleBusy}
+                onClick={handleGoogleButtonClick}
+                className="flex h-[46px] w-full items-center justify-center gap-3 border border-[#262626] bg-[#161616] px-4 text-xs font-extrabold uppercase tracking-wider text-white outline-none transition hover:border-[#FF5500] hover:bg-[#1F1F1F] focus-visible:border-[#FF5500] disabled:opacity-50"
+              >
+                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                <span>
+                  {googleBusy
+                    ? 'ĐANG XÁC THỰC GOOGLE...'
+                    : mode === 'REGISTER'
+                      ? 'ĐĂNG KÝ NHANH BẰNG GOOGLE'
+                      : 'TIẾP TỤC VỚI GOOGLE'}
+                </span>
+              </button>
 
               <div className="mt-4 flex items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
                 <span className="h-px flex-1 bg-[#262626]" />
