@@ -15,6 +15,18 @@ export class IntegrationsController {
     res.status(200).json({ success: true, data });
   }
 
+  async verifySmtpRelay(req: Request, res: Response): Promise<void> {
+    const relayToken = typeof req.body?.relayToken === 'string' ? req.body.relayToken.trim() : '';
+    const payloadHash =
+      typeof req.body?.payloadHash === 'string' ? req.body.payloadHash.trim() : '';
+    const valid = integrationsService.verifyAndConsumeSmtpRelayToken(relayToken, payloadHash);
+    if (!valid) {
+      res.status(401).json({ success: false, valid: false, message: 'Invalid or expired relay token.' });
+      return;
+    }
+    res.status(200).json({ success: true, valid: true });
+  }
+
   async getSettings(_req: Request, res: Response): Promise<void> {
     const data = await integrationsService.getMaskedSettings();
     res.status(200).json({ success: true, data });

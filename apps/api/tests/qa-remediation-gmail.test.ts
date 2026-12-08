@@ -5,7 +5,10 @@ import {
   setGoogleTokenVerifierForTest,
   setOfflineUserActive,
 } from '../src/modules/auth/auth.service.js';
-import { inMemoryDeliveries } from '../src/modules/integrations/integrations.service.js';
+import {
+  inMemoryDeliveries,
+  integrationsService,
+} from '../src/modules/integrations/integrations.service.js';
 import { classSessionStore } from '../src/modules/classes/class.service.js';
 import { microCache } from '../src/middlewares/performance.middleware.js';
 
@@ -407,5 +410,26 @@ describe('QA/QC Remediation, Security Hardening, Google OAuth & Gmail OTP', () =
       .send({ status: 'COMPLETED', note: 'Form chuẩn 10/10' });
     expect(completeRes.status).toBe(200);
     expect(completeRes.body.data.status).toBe('COMPLETED');
+  });
+
+  it('SMTP HTTPS Relay handshake verifies one-time HMAC token once and blocks replay/tamper', async () => {
+    const hash = 'abc123payloadhash';
+    const tamperToken = integrationsService.createSmtpRelayToken(hash);
+    const tamper = await request(app)
+      .post('/api/integrations/verify-smtp-relay')
+      .send({ relayToken: tamperToken, payloadHash: 'wronghash' });
+    expect(tamper.status).toBe(401);
+
+    const token = integrationsService.createSmtpRelayToken(hash);
+    const ok = await request(app)
+      .post('/api/integrations/verify-smtp-relay')
+      .send({ relayToken: token, payloadHash: hash });
+    expect(ok.status).toBe(200);
+    expect(ok.body.valid).toBe(true);
+
+    const replay = await request(app)
+      .post('/api/integrations/verify-smtp-relay')
+      .send({ relayToken: token, payloadHash: hash });
+    expect(replay.status).toBe(401);
   });
 });

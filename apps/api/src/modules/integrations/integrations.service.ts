@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { Prisma } from '@prisma/client';
 import { AuditOutcome } from '@gympilot/shared';
@@ -111,6 +112,28 @@ function buildDefaultSettings(): IntegrationSettings {
 
 let inMemorySettings: IntegrationSettings = buildDefaultSettings();
 export const inMemoryDeliveries: MessageDeliveryRecord[] = [];
+const pendingSmtpRelayNonces = new Map<string, { payloadHash: string; exp: number }>();
+
+function sha256Hex(value: string): string {
+  return crypto.createHash('sha256').update(value).digest('hex');
+}
+
+function isSyntheticTestEmail(email: string): boolean {
+  const lower = email.trim().toLowerCase();
+  return (
+    lower.endsWith('@gym.vn') ||
+    lower.endsWith('@fitcore.local') ||
+    lower.endsWith('@example.com')
+  );
+}
+
+function resolveVercelRelayBaseUrl(): string {
+  const candidates = env.CLIENT_URL.split(',')
+    .map((u) => u.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  const prod = candidates.find((u) => u.startsWith('https://'));
+  return prod || 'https://fitcore-huydo2.vercel.app';
+}
 
 function maskSecret(val: string): string {
   if (!val) return '';
@@ -348,6 +371,49 @@ export class IntegrationsService {
     return entry;
   }
 
+  createSmtpRelayToken(payloadHash: string): string {
+    const now = Date.now();
+    for (const [k, v] of pendingSmtpRelayNonces.entries()) {
+      if (v.exp < now) pendingSmtpRelayNonces.delete(k);
+    }
+    const nonce = crypto.randomBytes(16).toString('hex');
+    const exp = now + 30_000;
+    pendingSmtpRelayNonces.set(nonce, { payloadHash, exp });
+    const sig = crypto
+      .createHmac('sha256', env.JWT_SECRET)
+      .update(`${nonce}:${exp}:${payloadHash}`)
+      .digest('hex');
+    return `${nonce}.${exp}.${sig}`;
+  }
+
+  verifyAndConsumeSmtpRelayToken(token: string, payloadHash: string): boolean {
+    if (!token || !payloadHash) return false;
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const [nonce, expStr, sig] = parts;
+    const exp = Number(expStr);
+    if (!nonce || !Number.isFinite(exp) || Date.now() > exp) {
+      if (nonce) pendingSmtpRelayNonces.delete(nonce);
+      return false;
+    }
+    const stored = pendingSmtpRelayNonces.get(nonce);
+    if (!stored || stored.exp < Date.now() || stored.payloadHash !== payloadHash) {
+      pendingSmtpRelayNonces.delete(nonce);
+      return false;
+    }
+    const expectedSig = crypto
+      .createHmac('sha256', env.JWT_SECRET)
+      .update(`${nonce}:${exp}:${payloadHash}`)
+      .digest('hex');
+    const a = Buffer.from(sig, 'utf8');
+    const b = Buffer.from(expectedSig, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return false;
+    }
+    pendingSmtpRelayNonces.delete(nonce);
+    return true;
+  }
+
   async sendEmail(input: {
     to: string;
     subject: string;
@@ -357,7 +423,7 @@ export class IntegrationsService {
   }): Promise<MessageDeliveryRecord> {
     const s = await this.getRawSettings();
 
-    if (process.env.NODE_ENV === 'test') {
+    if (process.env.NODE_ENV === 'test' || isSyntheticTestEmail(input.to)) {
       return this.recordDelivery({
         channel: 'EMAIL',
         provider: `${s.emailProvider}_SANDBOX`,
@@ -423,12 +489,16 @@ export class IntegrationsService {
     }
 
     if (s.emailProvider === 'SMTP' && s.smtpHost && s.smtpUser && s.smtpPass) {
+      const cleanPass = s.smtpPass.replace(/\s+/g, '');
       try {
         const transporter = nodemailer.createTransport({
           host: s.smtpHost,
           port: s.smtpPort,
           secure: s.smtpPort === 465,
-          auth: { user: s.smtpUser, pass: s.smtpPass },
+          auth: { user: s.smtpUser, pass: cleanPass },
+          connectionTimeout: 4500,
+          greetingTimeout: 4500,
+          socketTimeout: 8000,
         });
         await transporter.sendMail({
           from: s.emailFrom,
@@ -447,6 +517,72 @@ export class IntegrationsService {
           errorMessage: null,
         });
       } catch (err) {
+        const errMsg = err instanceof Error ? err.message : 'SMTP error';
+        const isPortBlocked =
+          /ETIMEDOUT|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|ESOCKET|timeout|Greeting never received/i.test(
+            errMsg
+          );
+        if (isPortBlocked) {
+          try {
+            const payloadHash = sha256Hex(`${s.smtpUser}:${input.to}:${input.subject}`);
+            const relayToken = this.createSmtpRelayToken(payloadHash);
+            const relayUrl = `${resolveVercelRelayBaseUrl()}/api/smtp-relay`;
+            const relayResp = await fetch(relayUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                relayToken,
+                smtpHost: s.smtpHost,
+                smtpPort: s.smtpPort,
+                smtpUser: s.smtpUser,
+                smtpPass: cleanPass,
+                from: s.emailFrom,
+                to: input.to,
+                subject: input.subject,
+                html: input.html,
+              }),
+              signal: AbortSignal.timeout(14000),
+            });
+            const relayJson = (await relayResp.json().catch(() => ({}))) as {
+              success?: boolean;
+              message?: string;
+            };
+            if (relayResp.ok && relayJson.success) {
+              return this.recordDelivery({
+                channel: 'EMAIL',
+                provider: 'SMTP_HTTPS_RELAY',
+                recipient: input.to,
+                subjectOrTemplate: input.subject,
+                payloadPreview: input.textPreview,
+                status: 'SENT',
+                eventKey: input.eventKey ?? null,
+                errorMessage: null,
+              });
+            }
+            return this.recordDelivery({
+              channel: 'EMAIL',
+              provider: 'SMTP_HTTPS_RELAY',
+              recipient: input.to,
+              subjectOrTemplate: input.subject,
+              payloadPreview: input.textPreview,
+              status: 'FAILED',
+              eventKey: input.eventKey ?? null,
+              errorMessage: relayJson.message || `Relay HTTP ${relayResp.status}`,
+            });
+          } catch (relayErr) {
+            return this.recordDelivery({
+              channel: 'EMAIL',
+              provider: 'SMTP_HTTPS_RELAY',
+              recipient: input.to,
+              subjectOrTemplate: input.subject,
+              payloadPreview: input.textPreview,
+              status: 'FAILED',
+              eventKey: input.eventKey ?? null,
+              errorMessage:
+                relayErr instanceof Error ? relayErr.message : `SMTP relay failed (${errMsg})`,
+            });
+          }
+        }
         return this.recordDelivery({
           channel: 'EMAIL',
           provider: 'SMTP',
@@ -455,7 +591,7 @@ export class IntegrationsService {
           payloadPreview: input.textPreview,
           status: 'FAILED',
           eventKey: input.eventKey ?? null,
-          errorMessage: err instanceof Error ? err.message : 'SMTP error',
+          errorMessage: errMsg,
         });
       }
     }

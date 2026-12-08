@@ -11,6 +11,11 @@ integrationRoutes.get('/public-payment-config', (req, res) =>
   void integrationsController.publicPaymentConfig(req, res)
 );
 
+// Public one-time HMAC callback used by Vercel HTTPS SMTP Relay to authenticate Render-signed emails
+integrationRoutes.post('/verify-smtp-relay', (req, res) =>
+  void integrationsController.verifySmtpRelay(req, res)
+);
+
 // Protected Admin Integration Console endpoints
 integrationRoutes.use(authMiddleware);
 
