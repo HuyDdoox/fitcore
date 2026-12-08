@@ -14,12 +14,28 @@ import { microCache } from '../src/middlewares/performance.middleware.js';
 
 function extractOtpFromDeliveries(email: string): string {
   const rec = inMemoryDeliveries.find(
-    (d) => d.channel === 'EMAIL' && d.recipient.toLowerCase() === email.toLowerCase()
+    (d) =>
+      d.channel === 'EMAIL' &&
+      d.recipient.toLowerCase() === email.toLowerCase() &&
+      /\b\d{6}\b/.test(d.payloadPreview)
   );
-  if (!rec) throw new Error(`No email delivery found for ${email}`);
+  if (!rec) throw new Error(`No OTP email delivery found for ${email}`);
   const m = rec.payloadPreview.match(/\b(\d{6})\b/);
   if (!m) throw new Error(`No 6-digit OTP in preview: ${rec.payloadPreview}`);
   return m[1];
+}
+
+function extractActivationTokenFromDeliveries(email: string): string {
+  const rec = inMemoryDeliveries.find(
+    (d) =>
+      d.channel === 'EMAIL' &&
+      d.recipient.toLowerCase() === email.toLowerCase() &&
+      d.payloadPreview.includes('/verify-email?token=')
+  );
+  if (!rec) throw new Error(`No activation email delivery found for ${email}`);
+  const m = rec.payloadPreview.match(/\/verify-email\?token=([^\s&]+)/);
+  if (!m) throw new Error(`No activation token in preview: ${rec.payloadPreview}`);
+  return decodeURIComponent(m[1]);
 }
 
 describe('QA/QC Remediation, Security Hardening, Google OAuth & Gmail OTP', () => {
@@ -431,5 +447,194 @@ describe('QA/QC Remediation, Security Hardening, Google OAuth & Gmail OTP', () =
       .post('/api/integrations/verify-smtp-relay')
       .send({ relayToken: token, payloadHash: hash });
     expect(replay.status).toBe(401);
+  });
+
+  it('Real email signup enforces VN phone + 6-digit OTP + 24h email activation link + change-password OTP', async () => {
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@gmail.com', password: '12345678' });
+    expect(adminLogin.status).toBe(200);
+    const adminToken = adminLogin.body.data.tokens.accessToken as string;
+
+    // Temporarily activate live SMTP config so emailOtpLive === true
+    const enableRes = await request(app)
+      .put('/api/integrations/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        emailProvider: 'SMTP',
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+        smtpUser: 'fitcore.test.sender@gmail.com',
+        smtpPass: 'test-smtp-pass-16ch',
+      });
+    expect(enableRes.status).toBe(200);
+
+    try {
+      const pubCfg = await request(app).get('/api/auth/public-config');
+      expect(pubCfg.body.data.emailOtpLive).toBe(true);
+
+      const realEmail = `real.member.${Date.now()}@outlook.com`;
+
+      // 1. Missing phone rejected with 422 PHONE_REQUIRED
+      const noPhone = await request(app).post('/api/auth/register').send({
+        fullName: 'Real Outlook User',
+        email: realEmail,
+        password: 'Password@123',
+      });
+      expect(noPhone.status).toBe(422);
+      expect(noPhone.body.code).toBe('PHONE_REQUIRED');
+
+      // 2. Invalid VN phone rejected with 422 INVALID_PHONE
+      const badPhone = await request(app).post('/api/auth/register').send({
+        fullName: 'Real Outlook User',
+        email: realEmail,
+        phone: '0123456789',
+        password: 'Password@123',
+      });
+      expect(badPhone.status).toBe(422);
+      expect(badPhone.body.code).toBe('INVALID_PHONE');
+
+      // 3. Valid VN phone without register OTP rejected with 422 OTP_REQUIRED
+      const noOtp = await request(app).post('/api/auth/register').send({
+        fullName: 'Real Outlook User',
+        email: realEmail,
+        phone: '0909123456',
+        password: 'Password@123',
+      });
+      expect(noOtp.status).toBe(422);
+      expect(noOtp.body.code).toBe('OTP_REQUIRED');
+
+      // 4. Send 6-digit register OTP & complete signup -> pending activation (tokens === null)
+      const sendRegOtp = await request(app)
+        .post('/api/auth/send-register-otp')
+        .send({ email: realEmail });
+      expect(sendRegOtp.status).toBe(200);
+      const regOtp = extractOtpFromDeliveries(realEmail);
+
+      const created = await request(app).post('/api/auth/register').send({
+        fullName: 'Real Outlook User',
+        email: realEmail,
+        phone: '0909 123 456',
+        password: 'Password@123',
+        otpCode: regOtp,
+      });
+      expect(created.status).toBe(201);
+      expect(created.body.data.requiresEmailActivation).toBe(true);
+      expect(created.body.data.tokens).toBeNull();
+      expect(created.body.data.user.phone).toBe('0909123456');
+
+      // 5. Password login blocked with 403 EMAIL_NOT_ACTIVATED before activation link clicked
+      const blockedLogin = await request(app).post('/api/auth/login').send({
+        email: realEmail,
+        password: 'Password@123',
+      });
+      expect(blockedLogin.status).toBe(403);
+      expect(blockedLogin.body.code).toBe('EMAIL_NOT_ACTIVATED');
+
+      // 6. Resend activation email works cleanly
+      const resendRes = await request(app)
+        .post('/api/auth/resend-activation')
+        .send({ email: realEmail });
+      expect(resendRes.status).toBe(200);
+
+      // 7. Invalid activation token rejected with 422
+      const badVerify = await request(app)
+        .post('/api/auth/verify-email')
+        .send({ token: 'invalid.jwt.token.value' });
+      expect(badVerify.status).toBe(422);
+      expect(badVerify.body.code).toBe('INVALID_ACTIVATION_TOKEN');
+
+      // 8. Valid activation link activates account and issues tokens
+      const activationToken = extractActivationTokenFromDeliveries(realEmail);
+      const verified = await request(app)
+        .post('/api/auth/verify-email')
+        .send({ token: activationToken });
+      expect(verified.status).toBe(200);
+      expect(verified.body.data.tokens.accessToken).toBeTruthy();
+      expect(verified.body.data.user.email).toBe(realEmail);
+
+      // 9. Resend activation after already activated returns 409 ALREADY_ACTIVATED
+      const alreadyAct = await request(app)
+        .post('/api/auth/resend-activation')
+        .send({ email: realEmail });
+      expect(alreadyAct.status).toBe(409);
+      expect(alreadyAct.body.code).toBe('ALREADY_ACTIVATED');
+
+      // 10. Normal login now succeeds
+      const loginOk = await request(app).post('/api/auth/login').send({
+        email: realEmail,
+        password: 'Password@123',
+      });
+      expect(loginOk.status).toBe(200);
+      const memberToken = loginOk.body.data.tokens.accessToken as string;
+
+      // 11. Change password without OTP rejected with 422 OTP_REQUIRED
+      const chgNoOtp = await request(app)
+        .post('/api/auth/change-password')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({ currentPassword: 'Password@123', newPassword: 'NewPassword@456' });
+      expect(chgNoOtp.status).toBe(422);
+      expect(chgNoOtp.body.code).toBe('OTP_REQUIRED');
+
+      // 12. Send change-password OTP, reject wrong OTP, accept valid OTP
+      const sendChgOtp = await request(app)
+        .post('/api/auth/send-change-password-otp')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({});
+      expect(sendChgOtp.status).toBe(200);
+      const chgOtp = extractOtpFromDeliveries(realEmail);
+
+      const chgWrongOtp = await request(app)
+        .post('/api/auth/change-password')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({
+          currentPassword: 'Password@123',
+          newPassword: 'NewPassword@456',
+          otp: chgOtp === '000000' ? '111111' : '000000',
+        });
+      expect(chgWrongOtp.status).toBe(422);
+      expect(chgWrongOtp.body.code).toBe('INVALID_OTP');
+
+      const chgOk = await request(app)
+        .post('/api/auth/change-password')
+        .set('Authorization', `Bearer ${memberToken}`)
+        .send({
+          currentPassword: 'Password@123',
+          newPassword: 'NewPassword@456',
+          otp: chgOtp,
+        });
+      expect(chgOk.status).toBe(200);
+
+      // 13. Login with new password succeeds, old password fails
+      const oldLogin = await request(app)
+        .post('/api/auth/login')
+        .send({ email: realEmail, password: 'Password@123' });
+      expect(oldLogin.status).toBe(401);
+
+      const newLogin = await request(app)
+        .post('/api/auth/login')
+        .send({ email: realEmail, password: 'NewPassword@456' });
+      expect(newLogin.status).toBe(200);
+
+      // 14. Synthetic test domain (@gym.vn) remains immediate without email activation gate
+      const synReg = await request(app).post('/api/auth/register').send({
+        fullName: 'Synthetic QA Member',
+        email: `qa.syn.${Date.now()}@gym.vn`,
+        phone: '0908777666',
+        password: 'Password@123',
+      });
+      expect(synReg.status).toBe(201);
+      expect(synReg.body.data.requiresEmailActivation).toBe(false);
+      expect(synReg.body.data.tokens.accessToken).toBeTruthy();
+    } finally {
+      await request(app)
+        .put('/api/integrations/settings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          smtpUser: '',
+          smtpPass: '',
+          resendApiKey: '',
+        });
+    }
   });
 });

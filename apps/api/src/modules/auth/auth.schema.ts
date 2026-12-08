@@ -23,6 +23,14 @@ export const SendRegisterOtpSchema = z.object({
   email: z.string().trim().email('Email không đúng định dạng.'),
 });
 
+export const VerifyEmailLinkSchema = z.object({
+  token: z.string().trim().min(10, 'Link kích hoạt không hợp lệ hoặc bị thiếu mã xác thực.'),
+});
+
+export const ResendActivationSchema = z.object({
+  email: z.string().trim().email('Email không đúng định dạng.'),
+});
+
 export const GoogleAuthSchema = z.object({
   credential: z.string().trim().min(10, 'Thiếu mã xác thực Google ID Token.'),
 });
@@ -50,6 +58,12 @@ export const ResetPasswordSchema = z
 export const ChangePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại.'),
   newPassword: z.string().min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự.'),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Mã xác thực OTP phải gồm đúng 6 chữ số.')
+    .optional()
+    .or(z.literal('')),
 });
 
 export const UpdateSelfProfileSchema = z.object({

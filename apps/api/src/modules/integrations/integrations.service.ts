@@ -118,13 +118,31 @@ function sha256Hex(value: string): string {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 
-function isSyntheticTestEmail(email: string): boolean {
+export function isSyntheticTestEmail(email: string): boolean {
   const lower = email.trim().toLowerCase();
   return (
     lower.endsWith('@gym.vn') ||
     lower.endsWith('@fitcore.local') ||
     lower.endsWith('@example.com')
   );
+}
+
+export function resolvePublicWebBaseUrl(): string {
+  const explicit = (process.env.PUBLIC_WEB_URL || '').trim().replace(/\/+$/, '');
+  if (explicit) return explicit;
+  const candidates = env.CLIENT_URL.split(',')
+    .map((u) => u.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  if (process.env.NODE_ENV !== 'production') {
+    const local = candidates.find(
+      (u) => u.startsWith('http://localhost') || u.startsWith('http://127.0.0.1')
+    );
+    if (local) return local;
+  }
+  const activeProd = candidates.find(
+    (u) => u.startsWith('https://') && u !== 'https://fitcore.vercel.app'
+  );
+  return activeProd || 'https://fitcore-huydo2.vercel.app';
 }
 
 function resolveVercelRelayBaseUrl(): string {
@@ -742,7 +760,7 @@ export class IntegrationsService {
               'Thẻ Check-in QR của bạn đã sẵn sàng sử dụng tại cổng tập FitCore.',
             ],
             'MỞ THẺ QR CHECK-IN',
-            `${env.CLIENT_URL}/member/profile`
+            `${resolvePublicWebBaseUrl()}/member/profile`
           ),
           textPreview: `Biên lai ${params.invoiceCode}: ${params.planName} (${formattedAmount}) — Hạn: ${expiryLabel}`,
           eventKey: `receipt-email-${params.invoiceCode}`,
@@ -791,7 +809,7 @@ export class IntegrationsService {
             params.title,
             [`Xin chào <strong>${params.fullName}</strong>,`, params.message],
             'XEM LỊCH TẬP CỦA TÔI',
-            `${env.CLIENT_URL}/member`
+            `${resolvePublicWebBaseUrl()}/member`
           ),
           textPreview: `${params.title}: ${params.message}`,
           eventKey: params.eventKey ? `email-${params.eventKey}` : undefined,
@@ -846,7 +864,7 @@ export class IntegrationsService {
             title,
             [`Xin chào <strong>${params.fullName}</strong>,`, content],
             'GIA HẠN GÓI NGAY',
-            `${env.CLIENT_URL}/memberships`
+            `${resolvePublicWebBaseUrl()}/memberships`
           ),
           textPreview: `${title} — ${params.fullName}`,
           eventKey: `email-${params.eventKey}`,

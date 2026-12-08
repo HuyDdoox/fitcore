@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
 import { Prisma } from '@prisma/client';
 import { AuditOutcome, Role } from '@gympilot/shared';
@@ -11,7 +12,12 @@ import {
   verifyAccessToken,
 } from '../../utils/jwt.js';
 import { auditService } from '../audit-logs/audit.service.js';
-import { buildFitCoreEmailHtml, integrationsService } from '../integrations/integrations.service.js';
+import {
+  buildFitCoreEmailHtml,
+  integrationsService,
+  isSyntheticTestEmail,
+  resolvePublicWebBaseUrl,
+} from '../integrations/integrations.service.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { getAccountLockDetails } from '../../utils/user-notice.js';
@@ -23,7 +29,7 @@ export interface VerifiedGoogleProfile {
   picture?: string | null;
 }
 
-type OtpPurpose = 'reset-password' | 'register-email';
+type OtpPurpose = 'reset-password' | 'register-email' | 'change-password';
 
 interface StoredOtpRecord {
   otpHash: string;
@@ -34,6 +40,80 @@ interface StoredOtpRecord {
 const OTP_TTL_MS = 10 * 60_000;
 const OTP_MAX_ATTEMPTS = 5;
 const inMemoryOtpStore = new Map<string, StoredOtpRecord>();
+const inMemoryPendingActivations = new Map<string, { createdAt: number; userId: string }>();
+const VN_MOBILE_REGEX = /^(0|\+?84)(3|5|7|8|9)\d{8}$/;
+
+function normalizeAndValidateVnPhone(raw: string | undefined): {
+  cleaned: string;
+  isValid: boolean;
+} {
+  const cleaned = (raw || '').replace(/[\s.-]/g, '').trim();
+  if (!cleaned) return { cleaned: '', isValid: false };
+  return { cleaned, isValid: VN_MOBILE_REGEX.test(cleaned) };
+}
+
+function pendingActivationKey(emailNorm: string): string {
+  return `PENDING_EMAIL_ACTIVATION:${emailNorm}`;
+}
+
+async function setPendingEmailActivation(emailNorm: string, userId: string): Promise<void> {
+  const key = pendingActivationKey(emailNorm);
+  const record = { createdAt: Date.now(), userId };
+  inMemoryPendingActivations.set(key, record);
+  if (await isDatabaseReachable()) {
+    await prisma.systemSetting.upsert({
+      where: { key },
+      create: { key, valueJson: record as unknown as Prisma.InputJsonValue },
+      update: { valueJson: record as unknown as Prisma.InputJsonValue },
+    });
+  }
+}
+
+async function isEmailPendingActivation(emailNorm: string): Promise<boolean> {
+  const key = pendingActivationKey(emailNorm);
+  if (await isDatabaseReachable()) {
+    const row = await prisma.systemSetting.findUnique({ where: { key } });
+    if (row) return true;
+  }
+  return inMemoryPendingActivations.has(key);
+}
+
+async function clearPendingEmailActivation(emailNorm: string): Promise<void> {
+  const key = pendingActivationKey(emailNorm);
+  inMemoryPendingActivations.delete(key);
+  if (await isDatabaseReachable()) {
+    await prisma.systemSetting.deleteMany({ where: { key } });
+  }
+}
+
+async function dispatchActivationLinkEmail(emailNorm: string, fullName: string): Promise<string> {
+  const activationToken = jwt.sign(
+    { email: emailNorm, purpose: 'verify-email' },
+    env.JWT_SECRET,
+    { expiresIn: '24h' }
+  );
+  const activationUrl = `${resolvePublicWebBaseUrl()}/verify-email?token=${encodeURIComponent(activationToken)}`;
+
+  await integrationsService.sendEmail({
+    to: emailNorm,
+    subject: '[FitCore] Kích hoạt tài khoản hội viên — Xác nhận đường dẫn email',
+    html: buildFitCoreEmailHtml(
+      'KÍCH HOẠT TÀI KHOẢN HỘI VIÊN FITCORE',
+      [
+        `Xin chào <strong>${fullName}</strong>,`,
+        `Tài khoản hội viên FitCore của bạn với email <strong>${emailNorm}</strong> đã được tạo thành công.`,
+        'Vui lòng bấm vào nút bên dưới trong vòng <strong>24 giờ</strong> để kích hoạt tài khoản và bắt đầu đăng nhập sử dụng hệ thống.',
+        `Nếu nút không hoạt động, hãy sao chép đường dẫn sau dán vào trình duyệt:<br/><span style="font-size:12px;color:#52525B;word-break:break-all;">${activationUrl}</span>`,
+      ],
+      'KÍCH HOẠT TÀI KHOẢN NGAY',
+      activationUrl
+    ),
+    textPreview: `Kích hoạt tài khoản FitCore (${emailNorm}): ${activationUrl}`,
+    eventKey: `activate-email-${emailNorm}-${Date.now()}`,
+  });
+
+  return activationUrl;
+}
 
 let googleTokenVerifierOverride:
   | ((credential: string, clientId: string) => Promise<VerifiedGoogleProfile>)
@@ -559,6 +639,25 @@ export class AuthService {
       );
     }
 
+    if (await isEmailPendingActivation(emailNorm)) {
+      await auditService.log({
+        actorId: user.id,
+        actorRole: user.role,
+        branchId: homeBranchId ?? undefined,
+        action: 'AUTH_LOGIN_BLOCKED_UNACTIVATED',
+        entityType: 'USER',
+        entityId: user.id,
+        outcome: AuditOutcome.DENIED,
+        ipAddress,
+      });
+      throw new AppError(
+        'Tài khoản của bạn chưa được kích hoạt email. Vui lòng mở hộp thư và bấm vào đường dẫn kích hoạt tài khoản FitCore.',
+        403,
+        'EMAIL_NOT_ACTIVATED',
+        { email: emailNorm }
+      );
+    }
+
     const tokens = this.issueTokens(user);
     const refreshHash = sha256(tokens.refreshToken);
 
@@ -620,7 +719,7 @@ export class AuthService {
 
     await integrationsService.sendEmail({
       to: emailNorm,
-      subject: '[FitCore] Mã OTP 6 chữ số xác thực đăng ký tài khoản Gmail',
+      subject: '[FitCore] Mã OTP 6 chữ số xác thực đăng ký tài khoản',
       html: buildFitCoreEmailHtml(
         'XÁC THỰC ĐĂNG KÝ TÀI KHOẢN HỘI VIÊN FITCORE',
         [
@@ -629,9 +728,9 @@ export class AuthService {
           'Không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện đăng ký, hãy bỏ qua email này.',
         ],
         'QUAY LẠI TRANG ĐĂNG KÝ',
-        `${env.CLIENT_URL}/login?mode=register`
+        `${resolvePublicWebBaseUrl()}/login?mode=register`
       ),
-      textPreview: `Mã OTP đăng ký Gmail FitCore: ${otp} (hiệu lực 10 phút) — ${emailNorm}`,
+      textPreview: `Mã OTP đăng ký tài khoản FitCore: ${otp} (hiệu lực 10 phút) — ${emailNorm}`,
       eventKey: `reg-otp-${emailNorm}-${Date.now()}`,
     });
 
@@ -710,6 +809,7 @@ export class AuthService {
           );
         }
 
+        await clearPendingEmailActivation(emailNorm);
         const nextAvatar = existing.avatarUrl || profile.picture || null;
         const userRecord: UserRecord = {
           id: existing.id,
@@ -829,6 +929,7 @@ export class AuthService {
           lockDetails
         );
       }
+      await clearPendingEmailActivation(emailNorm);
       if (!memExisting.avatarUrl && profile.picture) {
         memExisting.avatarUrl = profile.picture;
       }
@@ -865,29 +966,49 @@ export class AuthService {
     otpCode?: string;
   }) {
     const emailNorm = input.email.toLowerCase().trim();
-    const otpTrim = input.otpCode?.trim() || '';
-    if (otpTrim) {
-      await verifyAndConsumeOtpRecord('register-email', emailNorm, otpTrim);
-    } else {
-      const cfg = await integrationsService.getPublicAuthConfig();
-      if (cfg.emailOtpLive && emailNorm.endsWith('@gmail.com')) {
-        throw new AppError(
-          'Vui lòng bấm Gửi mã OTP và nhập 6 chữ số gửi về hộp thư Gmail của bạn.',
-          422,
-          'OTP_REQUIRED'
-        );
-      }
+    const cfg = await integrationsService.getPublicAuthConfig();
+    const enforceRealVerification = cfg.emailOtpLive && !isSyntheticTestEmail(emailNorm);
+
+    const { cleaned: cleanedPhone, isValid: isPhoneValid } = normalizeAndValidateVnPhone(input.phone);
+    if (enforceRealVerification && !cleanedPhone) {
+      throw new AppError(
+        'Vui lòng nhập số điện thoại di động Việt Nam hợp lệ (VD: 0901234567) để đăng ký tài khoản.',
+        422,
+        'PHONE_REQUIRED'
+      );
+    }
+    if (cleanedPhone && !isPhoneValid) {
+      throw new AppError(
+        'Số điện thoại không hợp lệ. Vui lòng nhập số di động Việt Nam 10 chữ số (đầu số 03, 05, 07, 08, 09 hoặc +84).',
+        422,
+        'INVALID_PHONE'
+      );
     }
 
-    const passwordHash = await hashPassword(input.password);
     const dbUp = await isDatabaseReachable();
-
     if (dbUp) {
       const existing = await prisma.user.findUnique({ where: { email: emailNorm } });
       if (existing) {
         throw new Error('Email này đã được đăng ký trong hệ thống.');
       }
+    } else if (inMemoryUsers.has(emailNorm)) {
+      throw new Error('Email này đã được đăng ký trong hệ thống.');
+    }
 
+    const otpTrim = input.otpCode?.trim() || '';
+    if (otpTrim) {
+      await verifyAndConsumeOtpRecord('register-email', emailNorm, otpTrim);
+    } else if (enforceRealVerification) {
+      throw new AppError(
+        'Vui lòng bấm Gửi mã OTP và nhập 6 chữ số đã gửi về hộp thư email của bạn.',
+        422,
+        'OTP_REQUIRED'
+      );
+    }
+
+    const passwordHash = await hashPassword(input.password);
+
+    if (dbUp) {
       const activeBranch =
         (await prisma.branch.findFirst({ where: { status: 'ACTIVE', deletedAt: null } })) ??
         (await prisma.branch.findFirst({ where: { deletedAt: null } }));
@@ -901,7 +1022,7 @@ export class AuthService {
             email: emailNorm,
             passwordHash,
             fullName: input.fullName.trim(),
-            phone: input.phone?.trim() || null,
+            phone: cleanedPhone || null,
             role: Role.MEMBER,
             isActive: true,
           },
@@ -935,6 +1056,28 @@ export class AuthService {
         createdAt: created.createdAt,
         updatedAt: created.updatedAt,
       };
+
+      if (enforceRealVerification) {
+        await setPendingEmailActivation(emailNorm, created.id);
+        await dispatchActivationLinkEmail(emailNorm, created.fullName);
+        await auditService.log({
+          actorId: created.id,
+          actorRole: Role.MEMBER,
+          branchId: activeBranch.id,
+          action: 'AUTH_MEMBER_REGISTERED_PENDING_ACTIVATION',
+          entityType: 'USER',
+          entityId: created.id,
+          outcome: AuditOutcome.SUCCESS,
+        });
+        return {
+          requiresEmailActivation: true,
+          email: emailNorm,
+          user: toSafeUserDto(userRecord),
+          tokens: null,
+          message: `Đăng ký thành công! Chúng tôi đã gửi đường dẫn kích hoạt tới ${emailNorm}. Vui lòng mở email và bấm kích hoạt để đăng nhập.`,
+        };
+      }
+
       const tokens = this.issueTokens(userRecord);
       await prisma.user.update({
         where: { id: created.id },
@@ -951,11 +1094,12 @@ export class AuthService {
         outcome: AuditOutcome.SUCCESS,
       });
 
-      return { user: toSafeUserDto(userRecord), tokens };
-    }
-
-    if (inMemoryUsers.has(emailNorm)) {
-      throw new Error('Email này đã được đăng ký trong hệ thống.');
+      return {
+        requiresEmailActivation: false,
+        email: emailNorm,
+        user: toSafeUserDto(userRecord),
+        tokens,
+      };
     }
 
     const now = new Date();
@@ -964,17 +1108,198 @@ export class AuthService {
       email: emailNorm,
       passwordHash,
       fullName: input.fullName.trim(),
-      phone: input.phone?.trim() || null,
+      phone: cleanedPhone || null,
       role: Role.MEMBER,
       branchIds: ['branch_q1'],
       isActive: true,
       createdAt: now,
       updatedAt: now,
     };
+    inMemoryUsers.set(emailNorm, userRecord);
+
+    if (enforceRealVerification) {
+      await setPendingEmailActivation(emailNorm, userRecord.id);
+      await dispatchActivationLinkEmail(emailNorm, userRecord.fullName);
+      await auditService.log({
+        actorId: userRecord.id,
+        actorRole: Role.MEMBER,
+        branchId: 'branch_q1',
+        action: 'AUTH_MEMBER_REGISTERED_PENDING_ACTIVATION',
+        entityType: 'USER',
+        entityId: userRecord.id,
+        outcome: AuditOutcome.SUCCESS,
+      });
+      return {
+        requiresEmailActivation: true,
+        email: emailNorm,
+        user: toSafeUserDto(userRecord),
+        tokens: null,
+        message: `Đăng ký thành công! Chúng tôi đã gửi đường dẫn kích hoạt tới ${emailNorm}. Vui lòng mở email và bấm kích hoạt để đăng nhập.`,
+      };
+    }
+
     const tokens = this.issueTokens(userRecord);
     userRecord.refreshTokenHash = sha256(tokens.refreshToken);
-    inMemoryUsers.set(emailNorm, userRecord);
-    return { user: toSafeUserDto(userRecord), tokens };
+    return {
+      requiresEmailActivation: false,
+      email: emailNorm,
+      user: toSafeUserDto(userRecord),
+      tokens,
+    };
+  }
+
+  async verifyEmailActivation(token: string, ipAddress?: string) {
+    let decoded: { email?: string; purpose?: string };
+    try {
+      decoded = jwt.verify(token.trim(), env.JWT_SECRET) as { email?: string; purpose?: string };
+    } catch {
+      throw new AppError(
+        'Đường dẫn kích hoạt không hợp lệ hoặc đã hết hạn (24 giờ). Vui lòng yêu cầu gửi lại email kích hoạt mới.',
+        422,
+        'INVALID_ACTIVATION_TOKEN'
+      );
+    }
+    if (decoded.purpose !== 'verify-email' || !decoded.email) {
+      throw new AppError(
+        'Mã kích hoạt không hợp lệ cho thao tác xác thực email.',
+        422,
+        'INVALID_ACTIVATION_TOKEN'
+      );
+    }
+
+    const emailNorm = decoded.email.toLowerCase().trim();
+    const dbUp = await isDatabaseReachable();
+    let user: UserRecord | null = null;
+    let isSoftDeleted = false;
+    let homeBranchId: string | null = null;
+
+    if (dbUp) {
+      const dbUser = await prisma.user.findUnique({
+        where: { email: emailNorm },
+        include: {
+          branchRoles: { select: { branchId: true } },
+          member: {
+            select: { id: true, homeBranchId: true, status: true, deletedAt: true },
+          },
+        },
+      });
+      if (dbUser) {
+        homeBranchId = dbUser.member?.homeBranchId ?? dbUser.branchRoles[0]?.branchId ?? null;
+        isSoftDeleted =
+          Boolean(dbUser.deletedAt) ||
+          Boolean(dbUser.member?.deletedAt) ||
+          dbUser.member?.status === 'CANCELLED';
+        user = {
+          id: dbUser.id,
+          email: dbUser.email,
+          passwordHash: dbUser.passwordHash,
+          fullName: dbUser.fullName,
+          phone: dbUser.phone,
+          avatarUrl: dbUser.avatarUrl,
+          role: dbUser.role as Role,
+          branchIds: dbUser.branchRoles.map((b) => b.branchId),
+          isActive: dbUser.isActive,
+          refreshTokenHash: dbUser.refreshTokenHash,
+          createdAt: dbUser.createdAt,
+          updatedAt: dbUser.updatedAt,
+        };
+      }
+    } else {
+      user = inMemoryUsers.get(emailNorm) ?? null;
+      homeBranchId = user?.branchIds[0] ?? null;
+    }
+
+    if (!user) {
+      throw new AppError(
+        'Không tìm thấy tài khoản tương ứng với đường dẫn kích hoạt.',
+        404,
+        'USER_NOT_FOUND'
+      );
+    }
+    if (!user.isActive || isSoftDeleted) {
+      const lockDetails = await getAccountLockDetails(
+        user.id,
+        user.email,
+        homeBranchId ?? user.branchIds[0],
+        user.role
+      );
+      throw new AppError(
+        `Tài khoản của bạn hiện đang tạm khóa. Nguyên nhân: ${lockDetails.reason}`,
+        403,
+        'ACCOUNT_LOCKED',
+        lockDetails
+      );
+    }
+
+    await clearPendingEmailActivation(emailNorm);
+
+    const tokens = this.issueTokens(user);
+    const refreshHash = sha256(tokens.refreshToken);
+    if (dbUp) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { refreshTokenHash: refreshHash },
+      });
+    } else {
+      user.refreshTokenHash = refreshHash;
+    }
+
+    await auditService.log({
+      actorId: user.id,
+      actorRole: user.role,
+      branchId: homeBranchId ?? user.branchIds[0] ?? null,
+      action: 'AUTH_EMAIL_ACTIVATED',
+      entityType: 'USER',
+      entityId: user.id,
+      outcome: AuditOutcome.SUCCESS,
+      ipAddress,
+    });
+
+    return {
+      user: toSafeUserDto(user),
+      tokens,
+      message: 'Kích hoạt tài khoản thành công! Đang đưa bạn vào hệ thống FitCore...',
+    };
+  }
+
+  async resendActivationEmail(email: string) {
+    const emailNorm = email.toLowerCase().trim();
+    const dbUp = await isDatabaseReachable();
+    let user: { id: string; fullName: string; isActive: boolean; deletedAt?: Date | null } | null = null;
+
+    if (dbUp) {
+      user = await prisma.user.findUnique({
+        where: { email: emailNorm },
+        select: { id: true, fullName: true, isActive: true, deletedAt: true },
+      });
+    } else {
+      const mem = inMemoryUsers.get(emailNorm);
+      if (mem) {
+        user = { id: mem.id, fullName: mem.fullName, isActive: mem.isActive, deletedAt: null };
+      }
+    }
+
+    if (!user || user.deletedAt) {
+      throw new AppError(
+        'Không tìm thấy tài khoản tương ứng với địa chỉ email này.',
+        404,
+        'USER_NOT_FOUND'
+      );
+    }
+
+    const pending = await isEmailPendingActivation(emailNorm);
+    if (!pending) {
+      throw new AppError(
+        'Tài khoản này đã được kích hoạt sẵn. Bạn có thể đăng nhập trực tiếp ngay bây giờ.',
+        409,
+        'ALREADY_ACTIVATED'
+      );
+    }
+
+    await dispatchActivationLinkEmail(emailNorm, user.fullName);
+    return {
+      message: `Đã gửi lại email chứa đường dẫn kích hoạt tới ${emailNorm} (hiệu lực 24 giờ).`,
+    };
   }
 
   async registerOwner(input: {
@@ -1158,7 +1483,7 @@ export class AuthService {
           'Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này.',
         ],
         'MỞ TRANG ĐẶT LẠI MẬT KHẨU',
-        `${env.CLIENT_URL}/login`
+        `${resolvePublicWebBaseUrl()}/login`
       ),
       textPreview: `Mã OTP khôi phục mật khẩu FitCore: ${otp} (hiệu lực 10 phút) — tài khoản ${emailNorm}`,
       eventKey: `forgot-pwd-${emailNorm}-${Date.now()}`,
@@ -1241,23 +1566,83 @@ export class AuthService {
     return { message: 'Đặt lại mật khẩu thành công!' };
   }
 
+  async sendChangePasswordOtp(userId: string, email: string) {
+    const emailNorm = email.toLowerCase().trim();
+    const dbUp = await isDatabaseReachable();
+    let fullName = emailNorm.split('@')[0];
+
+    if (dbUp) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, fullName: true, email: true, deletedAt: true },
+      });
+      if (!dbUser || dbUser.deletedAt) {
+        throw new AppError('Không tìm thấy tài khoản.', 404, 'USER_NOT_FOUND');
+      }
+      fullName = dbUser.fullName;
+    } else {
+      let mem = inMemoryUsers.get(emailNorm);
+      if (!mem) {
+        for (const candidate of inMemoryUsers.values()) {
+          if (candidate.id === userId) {
+            mem = candidate;
+            break;
+          }
+        }
+      }
+      if (!mem) {
+        throw new AppError('Không tìm thấy tài khoản.', 404, 'USER_NOT_FOUND');
+      }
+      fullName = mem.fullName;
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    await saveOtpRecord('change-password', emailNorm, otp);
+
+    await integrationsService.sendEmail({
+      to: emailNorm,
+      subject: '[FitCore] Mã OTP 6 chữ số xác nhận đổi mật khẩu',
+      html: buildFitCoreEmailHtml(
+        'XÁC NHẬN ĐỔI MẬT KHẨU TÀI KHOẢN FITCORE',
+        [
+          `Xin chào <strong>${fullName}</strong>,`,
+          `Bạn đang thực hiện yêu cầu đổi mật khẩu cho tài khoản <strong>${emailNorm}</strong>.`,
+          `Mã OTP xác thực đổi mật khẩu (hiệu lực 10 phút, dùng 1 lần):<br/><span style="display:inline-block;margin-top:10px;padding:12px 24px;background:#0A0A0A;color:#FF5500;font-size:26px;font-weight:800;letter-spacing:8px;font-family:monospace;">${otp}</span>`,
+          'Nếu bạn không thực hiện thao tác này, hãy bỏ qua email và kiểm tra bảo mật tài khoản ngay.',
+        ],
+        'ĐĂNG NHẬP FITCORE',
+        `${resolvePublicWebBaseUrl()}/login`
+      ),
+      textPreview: `Mã OTP đổi mật khẩu FitCore: ${otp} (hiệu lực 10 phút) — ${emailNorm}`,
+      eventKey: `chgpwd-otp-${emailNorm}-${Date.now()}`,
+    });
+
+    const cfg = await integrationsService.getPublicAuthConfig();
+    return {
+      message: `Đã gửi mã OTP 6 chữ số xác nhận đổi mật khẩu tới ${emailNorm} (hiệu lực 10 phút).`,
+      emailOtpLive: cfg.emailOtpLive,
+    };
+  }
+
   async changePassword(
     userId: string,
     email: string,
     currentPassword: string,
     newPassword: string,
+    otp?: string,
     ipAddress?: string
   ) {
     if (currentPassword === newPassword) {
-      throw new Error('Mật khẩu mới phải khác mật khẩu hiện tại.');
+      throw new AppError('Mật khẩu mới phải khác mật khẩu hiện tại.', 400, 'SAME_PASSWORD');
     }
 
     const emailNorm = email.toLowerCase().trim();
+    const dbUp = await isDatabaseReachable();
 
-    if (await isDatabaseReachable()) {
+    if (dbUp) {
       const dbUser = await prisma.user.findUnique({ where: { id: userId } });
       if (!dbUser || dbUser.deletedAt) {
-        throw new Error('Không tìm thấy tài khoản.');
+        throw new AppError('Không tìm thấy tài khoản.', 404, 'USER_NOT_FOUND');
       }
 
       const validCurrent = await comparePassword(currentPassword, dbUser.passwordHash);
@@ -1271,7 +1656,21 @@ export class AuthService {
           outcome: AuditOutcome.DENIED,
           ipAddress,
         });
-        throw new Error('Mật khẩu hiện tại không chính xác.');
+        throw new AppError('Mật khẩu hiện tại không chính xác.', 400, 'INVALID_CURRENT_PASSWORD');
+      }
+
+      const otpTrim = otp?.trim() || '';
+      if (otpTrim) {
+        await verifyAndConsumeOtpRecord('change-password', emailNorm, otpTrim);
+      } else {
+        const cfg = await integrationsService.getPublicAuthConfig();
+        if (cfg.emailOtpLive && !isSyntheticTestEmail(emailNorm)) {
+          throw new AppError(
+            'Vui lòng bấm Gửi mã OTP và nhập 6 chữ số đã gửi về email để xác nhận đổi mật khẩu.',
+            422,
+            'OTP_REQUIRED'
+          );
+        }
       }
 
       const passwordHash = await hashPassword(newPassword);
@@ -1290,6 +1689,27 @@ export class AuthService {
         ipAddress,
       });
 
+      if (!isSyntheticTestEmail(emailNorm)) {
+        void integrationsService
+          .sendEmail({
+            to: emailNorm,
+            subject: '[FitCore] Thông báo bảo mật — Mật khẩu tài khoản vừa được thay đổi',
+            html: buildFitCoreEmailHtml(
+              'MẬT KHẨU TÀI KHOẢN ĐÃ ĐƯỢC CẬP NHẬT',
+              [
+                `Xin chào <strong>${dbUser.fullName}</strong>,`,
+                `Mật khẩu đăng nhập cho tài khoản <strong>${emailNorm}</strong> vừa được thay đổi thành công vào lúc <strong>${new Date().toLocaleString('vi-VN')}</strong>.`,
+                'Nếu đây không phải là thao tác của bạn, hãy sử dụng tính năng Quên mật khẩu hoặc liên hệ ngay bộ phận hỗ trợ FitCore Studio.',
+              ],
+              'ĐĂNG NHẬP FITCORE',
+              `${resolvePublicWebBaseUrl()}/login`
+            ),
+            textPreview: `Thông báo bảo mật: mật khẩu tài khoản ${emailNorm} vừa được thay đổi.`,
+            eventKey: `pwd-changed-${emailNorm}-${Date.now()}`,
+          })
+          .catch(() => undefined);
+      }
+
       return { message: 'Đổi mật khẩu thành công!' };
     }
 
@@ -1303,12 +1723,26 @@ export class AuthService {
       }
     }
     if (!mem) {
-      throw new Error('Không tìm thấy tài khoản.');
+      throw new AppError('Không tìm thấy tài khoản.', 404, 'USER_NOT_FOUND');
     }
 
     const validCurrent = await comparePassword(currentPassword, mem.passwordHash);
     if (!validCurrent) {
-      throw new Error('Mật khẩu hiện tại không chính xác.');
+      throw new AppError('Mật khẩu hiện tại không chính xác.', 400, 'INVALID_CURRENT_PASSWORD');
+    }
+
+    const otpTrim = otp?.trim() || '';
+    if (otpTrim) {
+      await verifyAndConsumeOtpRecord('change-password', emailNorm, otpTrim);
+    } else {
+      const cfg = await integrationsService.getPublicAuthConfig();
+      if (cfg.emailOtpLive && !isSyntheticTestEmail(emailNorm)) {
+        throw new AppError(
+          'Vui lòng bấm Gửi mã OTP và nhập 6 chữ số đã gửi về email để xác nhận đổi mật khẩu.',
+          422,
+          'OTP_REQUIRED'
+        );
+      }
     }
 
     mem.passwordHash = await hashPassword(newPassword);
@@ -1324,6 +1758,27 @@ export class AuthService {
       outcome: AuditOutcome.SUCCESS,
       ipAddress,
     });
+
+    if (!isSyntheticTestEmail(emailNorm)) {
+      void integrationsService
+        .sendEmail({
+          to: emailNorm,
+          subject: '[FitCore] Thông báo bảo mật — Mật khẩu tài khoản vừa được thay đổi',
+          html: buildFitCoreEmailHtml(
+            'MẬT KHẨU TÀI KHOẢN ĐÃ ĐƯỢC CẬP NHẬT',
+            [
+              `Xin chào <strong>${mem.fullName}</strong>,`,
+              `Mật khẩu đăng nhập cho tài khoản <strong>${emailNorm}</strong> vừa được thay đổi thành công.`,
+              'Nếu đây không phải là thao tác của bạn, hãy liên hệ ngay bộ phận hỗ trợ FitCore Studio.',
+            ],
+            'ĐĂNG NHẬP FITCORE',
+            `${resolvePublicWebBaseUrl()}/login`
+          ),
+          textPreview: `Thông báo bảo mật: mật khẩu tài khoản ${emailNorm} vừa được thay đổi.`,
+          eventKey: `pwd-changed-${emailNorm}-${Date.now()}`,
+        })
+        .catch(() => undefined);
+    }
 
     return { message: 'Đổi mật khẩu thành công!' };
   }

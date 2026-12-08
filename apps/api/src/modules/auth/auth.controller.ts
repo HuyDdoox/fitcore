@@ -5,6 +5,8 @@ import {
   RegisterMemberSchema,
   RegisterOwnerSchema,
   SendRegisterOtpSchema,
+  VerifyEmailLinkSchema,
+  ResendActivationSchema,
   GoogleAuthSchema,
   ForgotPasswordSchema,
   ResetPasswordSchema,
@@ -97,6 +99,111 @@ export class AuthController {
     }
   }
 
+  async verifyEmail(req: Request, res: Response): Promise<void> {
+    try {
+      const parsed = VerifyEmailLinkSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          message: parsed.error.issues[0]?.message || 'Đường dẫn kích hoạt không hợp lệ.',
+          code: 'VALIDATION_ERROR',
+        });
+        return;
+      }
+      const result = await authService.verifyEmailActivation(parsed.data.token, req.ip);
+      setRefreshCookie(res, result.tokens.refreshToken);
+      res.status(200).json({
+        success: true,
+        data: result,
+        message: result.message,
+      });
+    } catch (error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+          code: error.code,
+          details: error.details,
+        });
+        return;
+      }
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Kích hoạt tài khoản thất bại.',
+        code: 'VERIFY_EMAIL_FAILED',
+      });
+    }
+  }
+
+  async resendActivation(req: Request, res: Response): Promise<void> {
+    try {
+      const parsed = ResendActivationSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          message: parsed.error.issues[0]?.message || 'Email không hợp lệ.',
+          code: 'VALIDATION_ERROR',
+        });
+        return;
+      }
+      const result = await authService.resendActivationEmail(parsed.data.email);
+      res.status(200).json({
+        success: true,
+        data: result,
+        message: result.message,
+      });
+    } catch (error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+          code: error.code,
+          details: error.details,
+        });
+        return;
+      }
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Không thể gửi lại email kích hoạt.',
+        code: 'RESEND_ACTIVATION_FAILED',
+      });
+    }
+  }
+
+  async sendChangePasswordOtp(req: Request, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({
+          success: false,
+          message: 'Yêu cầu xác thực tài khoản.',
+          code: 'UNAUTHORIZED',
+        });
+        return;
+      }
+      const result = await authService.sendChangePasswordOtp(req.user.id, req.user.email);
+      res.status(200).json({
+        success: true,
+        data: result,
+        message: result.message,
+      });
+    } catch (error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+          code: error.code,
+          details: error.details,
+        });
+        return;
+      }
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Không thể gửi mã OTP đổi mật khẩu.',
+        code: 'SEND_CHANGE_PASSWORD_OTP_FAILED',
+      });
+    }
+  }
+
   async changePassword(req: Request, res: Response): Promise<void> {
     try {
       if (!req.user) {
@@ -122,6 +229,7 @@ export class AuthController {
         req.user.email,
         parsed.data.currentPassword,
         parsed.data.newPassword,
+        parsed.data.otp || undefined,
         req.ip
       );
       res.status(200).json({
@@ -130,6 +238,15 @@ export class AuthController {
         message: result.message,
       });
     } catch (error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+          code: error.code,
+          details: error.details,
+        });
+        return;
+      }
       res.status(400).json({
         success: false,
         message: error instanceof Error ? error.message : 'Đổi mật khẩu thất bại.',
@@ -218,12 +335,15 @@ export class AuthController {
         phone: parsed.data.phone || undefined,
         otpCode: parsed.data.otpCode || undefined,
       });
-      setRefreshCookie(res, result.tokens.refreshToken);
+      if (result.tokens?.refreshToken) {
+        setRefreshCookie(res, result.tokens.refreshToken);
+      }
 
       res.status(201).json({
         success: true,
         data: result,
-        message: 'Đăng ký tài khoản hội viên thành công!',
+        message:
+          ('message' in result && result.message) || 'Đăng ký tài khoản hội viên thành công!',
       });
     } catch (error) {
       if (error instanceof AppError) {
