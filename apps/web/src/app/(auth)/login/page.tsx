@@ -30,6 +30,17 @@ declare global {
   }
 }
 
+const VN_MOBILE_REGEX = /^(0|\+?84)(3|5|7|8|9)\d{8}$/;
+
+function isSyntheticTestEmail(email: string): boolean {
+  const lower = email.trim().toLowerCase();
+  return (
+    lower.endsWith('@gym.vn') ||
+    lower.endsWith('@fitcore.local') ||
+    lower.endsWith('@example.com')
+  );
+}
+
 const loginSchema = z.object({
   email: z.string().email('Email không hợp lệ, vui lòng kiểm tra lại.'),
   password: z.string().min(8, 'Mật khẩu phải có ít nhất 8 ký tự.'),
@@ -42,9 +53,10 @@ const registerSchema = z
     phone: z
       .string()
       .trim()
-      .regex(/^[0-9+\-\s]{8,15}$/, 'Số điện thoại không hợp lệ.')
-      .optional()
-      .or(z.literal('')),
+      .min(1, 'Vui lòng nhập số điện thoại di động Việt Nam.')
+      .refine((v) => VN_MOBILE_REGEX.test(v.replace(/[\s.-]/g, '')), {
+        message: 'Số điện thoại không hợp lệ (VD: 0909123456 hoặc +84909123456).',
+      }),
     password: z.string().min(8, 'Mật khẩu phải có ít nhất 8 ký tự.'),
     confirmPassword: z.string().min(8, 'Vui lòng nhập lại mật khẩu.'),
   })
@@ -96,6 +108,11 @@ export default function LoginPage() {
   const [registerOtpBusy, setRegisterOtpBusy] = useState(false);
   const [registerOtpCooldown, setRegisterOtpCooldown] = useState(0);
 
+  // Pending post-signup email activation link state
+  const [pendingActivationEmail, setPendingActivationEmail] = useState<string | null>(null);
+  const [resendActivationBusy, setResendActivationBusy] = useState(false);
+  const [resendActivationCooldown, setResendActivationCooldown] = useState(0);
+
   const [lockedAccountInfo, setLockedAccountInfo] = useState<{
     reason: string;
     lockedAt?: string;
@@ -125,6 +142,8 @@ export default function LoginPage() {
   } = useForm<AuthForm>();
 
   const watchedEmail = watch('email') ?? '';
+  const isRealWatchedEmail =
+    watchedEmail.trim().includes('@') && !isSyntheticTestEmail(watchedEmail);
 
   const redirectAfterAuth = useCallback(
     (userRole: Role) => {
@@ -241,6 +260,15 @@ export default function LoginPage() {
   }, [registerOtpCooldown]);
 
   useEffect(() => {
+    if (resendActivationCooldown <= 0) return;
+    const t = window.setTimeout(
+      () => setResendActivationCooldown((c) => Math.max(0, c - 1)),
+      1000
+    );
+    return () => window.clearTimeout(t);
+  }, [resendActivationCooldown]);
+
+  useEffect(() => {
     if (!googleClientId || mode === 'FORGOT' || typeof window === 'undefined') return;
     const mountButton = () => {
       const host = googleBtnHostRef.current;
@@ -283,6 +311,7 @@ export default function LoginPage() {
   const switchMode = (next: 'LOGIN' | 'REGISTER' | 'FORGOT') => {
     setMode(next);
     setLockedAccountInfo(null);
+    setPendingActivationEmail(null);
     clearErrors();
     if (next !== 'FORGOT') {
       setForgotOtpSent(false);
@@ -296,10 +325,32 @@ export default function LoginPage() {
     }
   };
 
+  const handleResendActivation = async () => {
+    if (!pendingActivationEmail) return;
+    setResendActivationBusy(true);
+    try {
+      const res = await apiClient.post<ApiResponse<{ message: string }>>(
+        '/auth/resend-activation',
+        { email: pendingActivationEmail }
+      );
+      if (res.data.success) {
+        setResendActivationCooldown(60);
+        toast.success('Đã gửi lại email kích hoạt', res.data.data.message);
+      }
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể gửi lại email kích hoạt lúc này.';
+      toast.error('Gửi lại thất bại', msg);
+    } finally {
+      setResendActivationBusy(false);
+    }
+  };
+
   const handleSendRegisterOtp = async () => {
     const emailVal = (getValues('email') ?? '').trim();
     if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
-      toast.error('Email chưa hợp lệ', 'Vui lòng nhập đúng địa chỉ Gmail trước khi lấy mã OTP.');
+      toast.error('Email chưa hợp lệ', 'Vui lòng nhập đúng địa chỉ Email trước khi lấy mã OTP.');
       return;
     }
     setRegisterOtpBusy(true);
@@ -476,6 +527,17 @@ export default function LoginPage() {
           return;
         }
 
+        if (resData?.code === 'EMAIL_NOT_ACTIVATED') {
+          const targetEmail =
+            (resData.details as { email?: string } | undefined)?.email || parsed.data.email;
+          setPendingActivationEmail(targetEmail);
+          toast.error(
+            'Tài khoản chưa kích hoạt email',
+            'Vui lòng mở hộp thư và bấm vào đường dẫn kích hoạt tài khoản FitCore.'
+          );
+          return;
+        }
+
         const msg = resData?.message ?? 'Email hoặc mật khẩu không chính xác.';
         toast.error('Đăng nhập thất bại', msg);
       }
@@ -492,16 +554,45 @@ export default function LoginPage() {
       return;
     }
 
+    if (emailOtpLive && !isSyntheticTestEmail(parsed.data.email) && !/^\d{6}$/.test(registerOtp.trim())) {
+      toast.error(
+        'Thiếu mã xác thực OTP Email',
+        'Vui lòng bấm GỬI OTP và nhập đủ 6 chữ số được gửi về hộp thư của bạn.'
+      );
+      return;
+    }
+
     try {
-      const response = await apiClient.post<ApiResponse<AuthResponseDto>>('/auth/register', {
+      const response = await apiClient.post<
+        ApiResponse<{
+          requiresEmailActivation?: boolean;
+          email?: string;
+          message?: string;
+          user: AuthResponseDto['user'];
+          tokens: AuthResponseDto['tokens'] | null;
+        }>
+      >('/auth/register', {
         fullName: parsed.data.fullName,
         email: parsed.data.email,
-        phone: parsed.data.phone || undefined,
+        phone: parsed.data.phone.replace(/[\s.-]/g, ''),
         password: parsed.data.password,
         otpCode: registerOtp.trim() || undefined,
       });
       if (response.data.success) {
-        const { user, tokens } = response.data.data;
+        const { user, tokens, requiresEmailActivation, email: registeredEmail, message } =
+          response.data.data;
+        if (requiresEmailActivation || !tokens) {
+          setPendingActivationEmail(registeredEmail || parsed.data.email);
+          setResendActivationCooldown(60);
+          setRegisterOtp('');
+          setRegisterOtpSent(false);
+          toast.success(
+            'Đăng ký thành công — Kiểm tra email kích hoạt!',
+            message ||
+              `Đường dẫn kích hoạt đã được gửi về ${registeredEmail || parsed.data.email} (hiệu lực 24 giờ).`
+          );
+          return;
+        }
         setAuth(tokens.accessToken, user, tokens.refreshToken);
         toast.success('Đăng ký thành công', `Chào mừng ${user.fullName} gia nhập FitCore!`);
         const rawRedirect =
@@ -657,7 +748,66 @@ export default function LoginPage() {
             </div>
           )}
 
-          {mode === 'FORGOT' ? (
+          {pendingActivationEmail ? (
+            <div
+              data-testid="pending-activation-panel"
+              className="mt-6 space-y-5 border-2 border-[#FF5500] bg-[#161616] p-6"
+            >
+              <div className="flex items-start gap-3 border-b border-[#262626] pb-4">
+                <MailCheck className="mt-0.5 h-6 w-6 shrink-0 text-[#FF5500]" />
+                <div>
+                  <p className="font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#FF5500]">
+                    CHỜ KÍCH HOẠT TÀI KHOẢN QUA EMAIL
+                  </p>
+                  <h3 className="mt-1 text-base font-extrabold uppercase text-white">
+                    KIỂM TRA HỘP THƯ CỦA BẠN
+                  </h3>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 text-xs leading-relaxed text-zinc-300">
+                <p>
+                  Chúng tôi đã gửi email chứa{' '}
+                  <strong className="text-white">đường dẫn kích hoạt tài khoản (hiệu lực 24h)</strong>{' '}
+                  tới địa chỉ:
+                </p>
+                <p className="border-l-2 border-[#FF5500] bg-[#0A0A0A] px-3 py-2 font-mono text-sm font-bold text-white">
+                  {pendingActivationEmail}
+                </p>
+                <p className="text-zinc-400">
+                  Vui lòng mở hộp thư (kiểm tra cả mục Spam / Quảng cáo) và bấm vào nút{' '}
+                  <strong className="text-white">KÍCH HOẠT TÀI KHOẢN NGAY</strong> để hoàn tất và
+                  đăng nhập tự động.
+                </p>
+              </div>
+
+              <div className="space-y-2.5 pt-1">
+                <button
+                  type="button"
+                  data-testid="resend-activation-btn"
+                  disabled={resendActivationBusy || resendActivationCooldown > 0}
+                  onClick={() => void handleResendActivation()}
+                  className="inline-flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
+                >
+                  <MailCheck className="h-4 w-4" />
+                  <span>
+                    {resendActivationBusy
+                      ? 'ĐANG GỬI...'
+                      : resendActivationCooldown > 0
+                        ? `GỬI LẠI SAU ${resendActivationCooldown}s`
+                        : 'GỬI LẠI LINK KÍCH HOẠT'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchMode('LOGIN')}
+                  className="w-full border border-[#262626] py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-400 transition hover:border-white hover:text-white"
+                >
+                  ← QUAY LẠI ĐĂNG NHẬP
+                </button>
+              </div>
+            </div>
+          ) : mode === 'FORGOT' ? (
             <div className="mt-6 space-y-5">
               {!forgotOtpSent ? (
                 <form onSubmit={(e) => void handleRequestResetToken(e)} className="space-y-4">
@@ -868,14 +1018,14 @@ export default function LoginPage() {
             </div>
 
             {mode === 'REGISTER' &&
-              (registerOtpSent ||
-                (emailOtpLive && watchedEmail.trim().toLowerCase().endsWith('@gmail.com'))) && (
+              (registerOtpSent || (emailOtpLive && isRealWatchedEmail)) && (
                 <div>
                   <label
                     htmlFor="registerOtp"
                     className="mb-1.5 block text-xs font-semibold text-[#FF5500]"
                   >
-                    Mã xác thực OTP 6 chữ số gửi về Gmail {emailOtpLive ? '*' : '(Tùy chọn)'}
+                    Mã xác thực OTP 6 chữ số gửi về Email{' '}
+                    {emailOtpLive && isRealWatchedEmail ? '*' : '(Tùy chọn)'}
                   </label>
                   <input
                     id="registerOtp"
@@ -884,16 +1034,22 @@ export default function LoginPage() {
                     maxLength={6}
                     value={registerOtp}
                     onChange={(e) => setRegisterOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="Nhập 6 chữ số OTP trong hộp thư Gmail..."
+                    placeholder="Nhập 6 chữ số OTP trong hộp thư Email của bạn..."
                     className="w-full border border-[#FF5500] bg-[#161616] px-4 py-3 font-mono text-sm tracking-[0.3em] text-white outline-none"
                   />
+                  {emailOtpLive && isRealWatchedEmail && (
+                    <p className="mt-1.5 text-[11px] text-zinc-400">
+                      Sau khi tạo tài khoản, hệ thống sẽ gửi thêm email chứa đường dẫn kích hoạt
+                      (hiệu lực 24h) về hộp thư của bạn.
+                    </p>
+                  )}
                 </div>
               )}
 
             {mode === 'REGISTER' && (
               <div>
                 <label htmlFor="phone" className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                  Số điện thoại
+                  Số điện thoại di động *
                 </label>
                 <input
                   id="phone"

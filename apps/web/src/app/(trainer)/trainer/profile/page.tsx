@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Award, Camera, KeyRound, Star, UserCheck } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { ChangePasswordOtpField } from '@/components/profile/ChangePasswordOtpField';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -64,6 +65,7 @@ export default function TrainerProfilePage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [changePwOtp, setChangePwOtp] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
 
   const DAY_OPTIONS = [
@@ -190,10 +192,15 @@ export default function TrainerProfilePage() {
     }
     setSavingPassword(true);
     try {
-      await apiClient.post('/auth/change-password', { currentPassword, newPassword });
+      await apiClient.post('/auth/change-password', {
+        currentPassword,
+        newPassword,
+        otp: changePwOtp.trim() || undefined,
+      });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setChangePwOtp('');
       toast.success('Đổi mật khẩu thành công!');
     } catch (err) {
       const msg =
@@ -426,6 +433,12 @@ export default function TrainerProfilePage() {
                     value={confirmPassword}
                     onChange={setConfirmPassword}
                     minLength={8}
+                  />
+                  <ChangePasswordOtpField
+                    email={data?.user.email}
+                    otp={changePwOtp}
+                    onOtpChange={setChangePwOtp}
+                    disabled={savingPassword}
                   />
                 </div>
 

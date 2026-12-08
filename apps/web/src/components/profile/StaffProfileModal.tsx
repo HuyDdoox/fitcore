@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Camera, KeyRound, ShieldCheck, UserCheck, X } from 'lucide-react';
 import type { ApiResponse, UserDto } from '@gympilot/shared';
+import { ChangePasswordOtpField } from '@/components/profile/ChangePasswordOtpField';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -29,6 +30,7 @@ export function StaffProfileModal({
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [changePwOtp, setChangePwOtp] = useState('');
   const [savingPw, setSavingPw] = useState(false);
 
   useEffect(() => {
@@ -37,6 +39,7 @@ export function StaffProfileModal({
     setFullName(user.fullName);
     setPhone(user.phone ?? '');
     setAvatarUrl(user.avatarUrl ?? null);
+    setChangePwOtp('');
   }, [open, initialTab, user]);
 
   if (!open || !user) return null;
@@ -105,10 +108,15 @@ export function StaffProfileModal({
     }
     setSavingPw(true);
     try {
-      await apiClient.post('/auth/change-password', { currentPassword, newPassword });
+      await apiClient.post('/auth/change-password', {
+        currentPassword,
+        newPassword,
+        otp: changePwOtp.trim() || undefined,
+      });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setChangePwOtp('');
       toast.success('Đổi mật khẩu thành công!', 'Mật khẩu mới đã được áp dụng cho tài khoản.');
       onClose();
     } catch (err) {
@@ -264,6 +272,12 @@ export function StaffProfileModal({
               value={confirmPassword}
               onChange={setConfirmPassword}
               minLength={8}
+            />
+            <ChangePasswordOtpField
+              email={user.email}
+              otp={changePwOtp}
+              onOtpChange={setChangePwOtp}
+              disabled={savingPw}
             />
 
             <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">

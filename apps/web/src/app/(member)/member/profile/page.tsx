@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { ChangePasswordOtpField } from '@/components/profile/ChangePasswordOtpField';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -128,6 +129,7 @@ export default function MemberProfilePage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [changePwOtp, setChangePwOtp] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
   const [copiedQr, setCopiedQr] = useState(false);
 
@@ -398,11 +400,13 @@ export default function MemberProfilePage() {
       const res = await apiClient.post<ApiResponse<{ message: string }>>('/auth/change-password', {
         currentPassword,
         newPassword,
+        otp: changePwOtp.trim() || undefined,
       });
       if (res.data.success) {
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
+        setChangePwOtp('');
         toast.success('Đổi mật khẩu thành công', 'Mật khẩu mới đã được áp dụng cho tài khoản.');
       }
     } catch (err) {
@@ -1021,6 +1025,12 @@ export default function MemberProfilePage() {
                       value={confirmPassword}
                       onChange={setConfirmPassword}
                       minLength={8}
+                    />
+                    <ChangePasswordOtpField
+                      email={profile?.user.email}
+                      otp={changePwOtp}
+                      onOtpChange={setChangePwOtp}
+                      disabled={savingPassword}
                     />
                   </div>
 
