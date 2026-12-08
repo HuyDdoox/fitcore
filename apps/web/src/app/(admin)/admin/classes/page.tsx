@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Layers, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { CalendarDays, Layers, Lock, Pencil, Plus, X } from 'lucide-react';
 import { Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+import { ExpandableText } from '@/components/ui/ExpandableText';
 import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 interface GymClassCatalogItem {
@@ -73,6 +74,7 @@ export default function AdminClassesPage() {
   const [branches, setBranches] = useState<BranchDto[]>([]);
   const [trainers, setTrainers] = useState<TrainerOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewTab, setViewTab] = useState<'CATALOG' | 'SCHEDULE'>('CATALOG');
 
   const [showCatalogModal, setShowCatalogModal] = useState(false);
   const [catBranchId, setCatBranchId] = useState('branch_q1');
@@ -216,6 +218,7 @@ export default function AdminClassesPage() {
       if (res.data.success) {
         toast.success('Đã tạo môn học mới', res.data.data.name);
         setShowCatalogModal(false);
+        setViewTab('CATALOG');
         await loadData();
       }
     } catch (err) {
@@ -257,6 +260,7 @@ export default function AdminClassesPage() {
             `Phòng ${sessRoom.trim()} đã kiểm tra sạch trùng phòng và trùng HLV.`
           );
           setShowSessionModal(false);
+          setViewTab('SCHEDULE');
           await loadData();
         }
       } else {
@@ -272,6 +276,7 @@ export default function AdminClassesPage() {
         if (res.data.success) {
           toast.success('Đã xếp lịch ca dạy mới', `${res.data.data.name} • ${res.data.data.room}`);
           setShowSessionModal(false);
+          setViewTab('SCHEDULE');
           await loadData();
         }
       }
@@ -361,15 +366,15 @@ export default function AdminClassesPage() {
         { data: { reason } }
       );
       toast.success(
-        'Đã xóa môn học',
-        res.data.message ?? `${deleteClassTarget.name} đã được gỡ khỏi danh mục mở.`
+        'Đã khóa môn học',
+        res.data.message ?? `${deleteClassTarget.name} đã được tạm ngưng khỏi danh mục mở.`
       );
       setDeleteClassTarget(null);
       await loadData();
     } catch (err) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        'Không thể xóa môn học này.';
+        'Không thể khóa môn học này.';
       toast.error('Bị chặn theo quy tắc nghiệp vụ', msg);
     } finally {
       setActionBusy(false);
@@ -407,132 +412,180 @@ export default function AdminClassesPage() {
         </div>
       </header>
 
-      <main className="space-y-6 p-6">
-        {/* Class Catalog Strip */}
-        <div className="border border-[#E4E4E7] bg-white p-5">
-          <div className="mb-3 flex items-center gap-2 text-xs font-extrabold uppercase">
-            <Layers className="h-4 w-4 text-[#FF5500]" />
-            <span>DANH MỤC MÔN HỌC ĐANG MỞ ({catalog.length})</span>
-          </div>
-          {catalog.length === 0 ? (
-            <p className="text-xs text-zinc-500">Chưa có môn học nào.</p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {catalog.map((c) => (
-                <div key={c.id} className="overflow-hidden border border-[#E4E4E7] bg-[#F5F5F7] text-xs">
-                  {c.imageUrl && (
-                    <div className="relative h-28 w-full bg-[#0A0A0A]">
-                      <img
-                        src={c.imageUrl}
-                        alt={c.name}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover opacity-90"
-                      />
-                    </div>
-                  )}
-                  <div className="p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
-                        {c.categoryName}
-                      </span>
-                      <span className="font-mono text-[10px] font-bold text-zinc-500">
-                        {c.durationMin}P • {c.capacity} CHỖ
-                      </span>
-                    </div>
-                    <p className="mt-2 font-extrabold uppercase">{c.name}</p>
-                    {c.description && (
-                      <p className="mt-1 line-clamp-2 text-[11px] text-zinc-600">{c.description}</p>
-                    )}
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <p className="text-[10px] font-semibold text-zinc-500">{c.branchName}</p>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteClassTarget(c)}
-                        className="inline-flex items-center gap-1 border border-[#DC2626] bg-white px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
-                        title="Xóa môn học"
-                      >
-                        <Trash2 className="h-2.5 w-2.5" /> XÓA
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+      <main className="space-y-5 p-6">
+        {/* 2-Tab Switcher: View Classes Catalog vs View Schedule (Prevents long vertical stacking) */}
+        <div className="grid grid-cols-1 border-2 border-[#0A0A0A] bg-white sm:grid-cols-2">
+          <button
+            type="button"
+            data-testid="tab-classes-catalog"
+            onClick={() => setViewTab('CATALOG')}
+            className={`flex items-center justify-center gap-2.5 px-5 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
+              viewTab === 'CATALOG'
+                ? 'bg-[#0A0A0A] text-white'
+                : 'bg-white text-zinc-600 hover:bg-[#F5F5F7] hover:text-[#0A0A0A]'
+            }`}
+          >
+            <Layers
+              className={`h-4 w-4 shrink-0 ${viewTab === 'CATALOG' ? 'text-[#FF5500]' : 'text-zinc-500'}`}
+            />
+            <span>XEM LỚP • DANH MỤC MÔN HỌC ĐANG MỞ ({catalog.length})</span>
+          </button>
+          <button
+            type="button"
+            data-testid="tab-classes-schedule"
+            onClick={() => setViewTab('SCHEDULE')}
+            className={`flex items-center justify-center gap-2.5 border-t border-[#E4E4E7] px-5 py-3.5 text-xs font-extrabold uppercase tracking-wider transition sm:border-l sm:border-t-0 ${
+              viewTab === 'SCHEDULE'
+                ? 'bg-[#0A0A0A] text-white'
+                : 'bg-white text-zinc-600 hover:bg-[#F5F5F7] hover:text-[#0A0A0A]'
+            }`}
+          >
+            <CalendarDays
+              className={`h-4 w-4 shrink-0 ${viewTab === 'SCHEDULE' ? 'text-[#FF5500]' : 'text-zinc-500'}`}
+            />
+            <span>XEM LỊCH • CA DẠY SẮP DIỄN RA ({sessions.length})</span>
+          </button>
         </div>
 
-        {/* Scheduled Sessions Table */}
-        <div className="border border-[#E4E4E7] bg-white">
-          <div className="flex items-center gap-2 border-b border-[#E4E4E7] px-6 py-4 text-sm font-extrabold uppercase">
-            <CalendarDays className="h-4 w-4 text-[#FF5500]" />
-            <span>LỊCH CA DẠY SẮP DIỄN RA ({sessions.length})</span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
-                <tr>
-                  <th className="px-5 py-3">MÔN HỌC</th>
-                  <th className="px-5 py-3">PHÒNG TẬP</th>
-                  <th className="px-5 py-3">HLV PHỤ TRÁCH</th>
-                  <th className="px-5 py-3">THỜI GIAN</th>
-                  <th className="px-5 py-3">SĨ SỐ</th>
-                  <th className="px-5 py-3 text-right">THAO TÁC</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
-                {loading ? (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-8 text-center text-zinc-400">
-                      Đang tải lịch lớp học...
-                    </td>
-                  </tr>
-                ) : sessions.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-8 text-center text-zinc-400">
-                      Chưa có ca dạy nào được xếp lịch.
-                    </td>
-                  </tr>
-                ) : (
-                  sessions.map((s) => (
-                    <tr key={s.id} className="hover:bg-[#F5F5F7]/60">
-                      <td className="px-5 py-3.5">
-                        <p className="font-extrabold uppercase">{s.name}</p>
-                        <p className="font-mono text-[10px] font-bold text-[#FF5500]">{s.category}</p>
-                      </td>
-                      <td className="px-5 py-3.5 font-semibold">{s.room}</td>
-                      <td className="px-5 py-3.5 font-semibold">{s.trainerName}</td>
-                      <td className="px-5 py-3.5 font-mono text-[11px]">
-                        {new Date(s.startsAt).toLocaleString('vi-VN')}
-                      </td>
-                      <td className="px-5 py-3.5 font-mono font-bold">
-                        {s.bookedCount} / {s.capacity}
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditSessionModal(s)}
-                            className="inline-flex items-center gap-1 border border-[#0A0A0A] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
-                          >
-                            <Pencil className="h-3 w-3" /> SỬA CA DẠY
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleCancelSession(s)}
-                            className="inline-flex items-center gap-1 border border-[#DC2626] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
-                          >
-                            <Trash2 className="h-3 w-3" /> HỦY BUỔI HỌC
-                          </button>
+        {/* Tab 1: Class Catalog Grid */}
+        {viewTab === 'CATALOG' && (
+          <div className="border border-[#E4E4E7] bg-white p-5">
+            {catalog.length === 0 ? (
+              <p className="py-6 text-center text-xs text-zinc-500">Chưa có môn học nào.</p>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {catalog.map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex flex-col overflow-hidden border border-[#E4E4E7] bg-[#F5F5F7] text-xs"
+                  >
+                    {c.imageUrl && (
+                      <div className="relative h-28 w-full bg-[#0A0A0A]">
+                        <img
+                          src={c.imageUrl}
+                          alt={c.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover opacity-90"
+                        />
+                      </div>
+                    )}
+                    <div className="flex flex-1 flex-col justify-between p-3.5">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="whitespace-nowrap bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                            {c.categoryName}
+                          </span>
+                          <span className="whitespace-nowrap font-mono text-[10px] font-bold text-zinc-500">
+                            {c.durationMin}P • {c.capacity} CHỖ
+                          </span>
                         </div>
+                        <p className="mt-2 font-extrabold uppercase text-[#0A0A0A]">{c.name}</p>
+                        {c.description && (
+                          <ExpandableText
+                            text={c.description}
+                            threshold={78}
+                            maxWidthClass="w-full"
+                            className="mt-1 text-[11px] text-zinc-600"
+                          />
+                        )}
+                      </div>
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E4E4E7] pt-2.5">
+                        <p className="truncate text-[10px] font-semibold text-zinc-500">
+                          {c.branchName}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteClassTarget(c)}
+                          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border border-[#DC2626] bg-white px-2.5 py-1 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
+                          title="Khóa / Tạm ngưng môn học"
+                        >
+                          <Lock className="h-3 w-3" /> KHÓA MÔN
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 2: Scheduled Sessions Table */}
+        {viewTab === 'SCHEDULE' && (
+          <div className="border border-[#E4E4E7] bg-white">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
+                  <tr>
+                    <th className="whitespace-nowrap px-5 py-3">MÔN HỌC</th>
+                    <th className="whitespace-nowrap px-5 py-3">PHÒNG TẬP</th>
+                    <th className="whitespace-nowrap px-5 py-3">HLV PHỤ TRÁCH</th>
+                    <th className="whitespace-nowrap px-5 py-3">THỜI GIAN</th>
+                    <th className="whitespace-nowrap px-5 py-3">SĨ SỐ</th>
+                    <th className="sticky right-0 z-10 whitespace-nowrap bg-[#F5F5F7] px-5 py-3 text-right">
+                      THAO TÁC
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={6} className="px-5 py-8 text-center text-zinc-400">
+                        Đang tải lịch lớp học...
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : sessions.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-5 py-8 text-center text-zinc-400">
+                        Chưa có ca dạy nào được xếp lịch.
+                      </td>
+                    </tr>
+                  ) : (
+                    sessions.map((s) => (
+                      <tr key={s.id} className="group hover:bg-[#F5F5F7]/60">
+                        <td className="whitespace-nowrap px-5 py-3.5">
+                          <p className="font-extrabold uppercase text-[#0A0A0A]">{s.name}</p>
+                          <p className="font-mono text-[10px] font-bold text-[#FF5500]">
+                            {s.category}
+                          </p>
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 font-semibold">{s.room}</td>
+                        <td className="whitespace-nowrap px-5 py-3.5 font-semibold">
+                          {s.trainerName}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 font-mono text-[11px]">
+                          {new Date(s.startsAt).toLocaleString('vi-VN')}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 font-mono font-bold">
+                          {s.bookedCount} / {s.capacity}
+                        </td>
+                        <td className="sticky right-0 whitespace-nowrap bg-white px-5 py-3.5 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] group-hover:bg-[#F5F5F7]/60">
+                          <div className="inline-flex flex-nowrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditSessionModal(s)}
+                              className="inline-flex items-center gap-1 whitespace-nowrap border border-[#0A0A0A] bg-white px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                            >
+                              <Pencil className="h-3 w-3" /> SỬA CA DẠY
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleCancelSession(s)}
+                              className="inline-flex items-center gap-1 whitespace-nowrap border border-[#DC2626] bg-white px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
+                            >
+                              <Lock className="h-3 w-3" /> HỦY BUỔI HỌC
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        )}
       </main>
 
       {/* Modal 1: Create Gym Class Catalog */}
@@ -949,10 +1002,10 @@ export default function AdminClassesPage() {
 
       <SoftDeleteModal
         open={Boolean(deleteClassTarget)}
-        title="XÓA DANH MỤC MÔN HỌC"
+        title="KHÓA / TẠM NGƯNG MÔN HỌC"
         targetName={deleteClassTarget ? `${deleteClassTarget.name} (${deleteClassTarget.branchName})` : ''}
-        description="Chỉ được xóa môn học khi KHÔNG còn ca dạy sắp diễn ra trên lịch."
-        confirmLabel="XÁC NHẬN XÓA MÔN HỌC"
+        description="Hệ thống chỉ khóa mềm (lưu lịch sử kiểm toán) khi KHÔNG còn ca dạy sắp diễn ra trên lịch."
+        confirmLabel="XÁC NHẬN KHÓA MÔN"
         presetReasons={[
           'Tạm ngưng đào tạo bộ môn theo lịch mùa mới',
           'Chuyển đổi cơ cấu phòng Studio sang bộ môn khác',

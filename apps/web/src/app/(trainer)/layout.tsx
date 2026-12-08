@@ -11,6 +11,7 @@ import {
   CheckCheck,
   Home,
   LogOut,
+  Menu,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
+import { ROLE_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
 
 interface TrainerNotification {
@@ -51,6 +53,11 @@ export default function TrainerLayout({
   const { user, initialized, logout } = useAuthStore();
   const [notifications, setNotifications] = useState<TrainerNotification[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -123,7 +130,7 @@ export default function TrainerLayout({
           <div className="border border-[#262626] bg-[#161616] px-3 py-2.5 text-[11px]">
             <p className="truncate font-bold text-white">{user.fullName}</p>
             <p className="mt-0.5 font-mono font-bold uppercase tracking-wider text-[#FF5500]">
-              {user.role}
+              {ROLE_LABELS[user.role] ?? user.role}
             </p>
           </div>
           <button
@@ -180,24 +187,110 @@ export default function TrainerLayout({
 
       {/* Main Alabaster Canvas */}
       <div className="flex min-w-0 flex-1 flex-col pb-16 lg:pb-0">
-        {/* Mobile Topbar with Notifications & Logout (< 1024px) */}
+        {/* Mobile Topbar with Notifications & Slide-Over Drawer Trigger (< 1024px) */}
         <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#262626] bg-[#0A0A0A] px-4 py-3 text-white lg:hidden">
           <FitCoreLogo href="/" badge="COACH" />
           <div className="flex items-center gap-2">
             <NotificationBell variant="dark" viewport="mobile-only" />
             <button
               type="button"
-              onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1.5 border border-[#262626] bg-[#161616] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-zinc-200 hover:border-[#FF5500] hover:text-white"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Mở menu huấn luyện viên"
+              className="inline-flex items-center gap-1.5 border border-[#262626] bg-[#161616] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-white hover:border-[#FF5500]"
             >
-              <LogOut className="h-3.5 w-3.5 text-[#FF5500]" />
-              <span>ĐĂNG XUẤT</span>
+              <Menu className="h-4 w-4 text-[#FF5500]" />
+              <span>MENU</span>
             </button>
           </div>
         </div>
 
         {children}
       </div>
+
+      {/* Mobile Full Slide-Over Drawer for Trainer Portal (lg:hidden) */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex bg-black/75 backdrop-blur-sm lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            className="flex h-full w-72 max-w-[85vw] flex-col border-r border-[#262626] bg-[#0A0A0A] text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#262626] px-5 py-4">
+              <FitCoreLogo href="/" badge="COACH" />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Đóng menu huấn luyện viên"
+                className="flex h-8 w-8 items-center justify-center border border-[#262626] text-zinc-400 hover:border-white hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-2.5 border-b border-[#262626] px-4 py-4">
+              <div className="border border-[#262626] bg-[#161616] px-3 py-2.5 text-[11px]">
+                <p className="truncate font-bold text-white">{user.fullName}</p>
+                <p className="mt-0.5 font-mono font-bold uppercase tracking-wider text-[#FF5500]">
+                  {ROLE_LABELS[user.role] ?? user.role}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setNotifOpen(true);
+                  void loadNotifications();
+                }}
+                className="flex w-full items-center justify-between border border-[#262626] bg-[#161616] px-3 py-2 text-[11px] font-extrabold uppercase text-zinc-200 transition hover:border-[#FF5500] hover:text-white"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Bell className="h-3.5 w-3.5 text-[#FF5500]" />
+                  THÔNG BÁO CA DẠY
+                </span>
+                {unreadCount > 0 && (
+                  <span className="bg-[#FF5500] px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+            </div>
+            <nav className="flex-1 overflow-y-auto py-3">
+              {TRAINER_NAV.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex items-center gap-3 border-l-[3px] px-5 py-3 text-sm font-medium transition ${
+                      active
+                        ? 'border-[#FF5500] bg-[#161616] text-white'
+                        : 'border-transparent text-zinc-300 hover:bg-[#161616] hover:text-white'
+                    }`}
+                  >
+                    <item.icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#FF5500]' : ''}`} />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="border-t border-[#262626] p-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  void handleLogout();
+                }}
+                className="flex w-full items-center justify-center gap-2 border border-[#FF5500] bg-[#FF5500] py-2.5 text-xs font-extrabold uppercase tracking-wider text-white"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>ĐĂNG XUẤT</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Slide-over Trainer Notification Drawer */}
       {notifOpen && (

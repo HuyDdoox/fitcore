@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Package, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Lock, Package, Pencil, Plus } from 'lucide-react';
 import { Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
+import { PLAN_TYPE_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
+import { ExpandableText } from '@/components/ui/ExpandableText';
 import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 type PlanTypeValue =
@@ -150,14 +152,14 @@ export default function AdminPlansPage() {
       );
       toast.success(
         'Đã xử lý gói tập',
-        res.data.message ?? 'Gói tập đã được xóa khỏi danh mục mở bán.'
+        res.data.message ?? 'Gói tập đã được khóa & ngưng mở bán.'
       );
       setDeleteTarget(null);
       await loadPlans();
     } catch (err) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        'Không thể xóa gói tập này.';
+        'Không thể khóa gói tập này.';
       toast.error('Bị chặn theo quy tắc nghiệp vụ', msg);
     } finally {
       setDeleteBusy(false);
@@ -306,69 +308,79 @@ export default function AdminPlansPage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                 <tr>
-                  <th className="px-5 py-3">TÊN GÓI</th>
-                  <th className="px-5 py-3">LOẠI</th>
-                  <th className="px-5 py-3">PHẠM VI</th>
-                  <th className="px-5 py-3">GIÁ BÁN</th>
-                  <th className="px-5 py-3">THỜI HẠN / BUỔI</th>
-                  <th className="px-5 py-3">TRẠNG THÁI</th>
-                  <th className="px-5 py-3 text-right">THAO TÁC</th>
+                  <th className="whitespace-nowrap px-5 py-3">TÊN GÓI</th>
+                  <th className="whitespace-nowrap px-4 py-3">LOẠI</th>
+                  <th className="whitespace-nowrap px-4 py-3">PHẠM VI</th>
+                  <th className="whitespace-nowrap px-4 py-3">GIÁ BÁN</th>
+                  <th className="whitespace-nowrap px-4 py-3">THỜI HẠN / BUỔI</th>
+                  <th className="whitespace-nowrap px-4 py-3">TRẠNG THÁI</th>
+                  <th className="sticky right-0 z-10 whitespace-nowrap bg-[#F5F5F7] px-5 py-3 text-right">
+                    THAO TÁC
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
                 {plans.map((p) => (
-                  <tr key={p.id} className="hover:bg-[#F5F5F7]/60">
-                    <td className="px-5 py-3.5">
-                      <p className="font-bold">{p.name}</p>
-                      <p className="text-zinc-500">{p.description ?? '—'}</p>
+                  <tr key={p.id} className="group hover:bg-[#F5F5F7]/60">
+                    <td className="min-w-[240px] max-w-[340px] px-5 py-3.5 align-top">
+                      <p className="font-bold text-[#0A0A0A]">{p.name}</p>
+                      <ExpandableText text={p.description} className="mt-0.5 text-zinc-500" />
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-[11px] font-bold">{p.type}</td>
-                    <td className="px-5 py-3.5">
+                    <td className="whitespace-nowrap px-4 py-3.5 align-top">
+                      <span className="inline-block whitespace-nowrap border border-[#E4E4E7] bg-[#F5F5F7] px-2 py-0.5 text-[11px] font-bold text-[#0A0A0A]">
+                        {PLAN_TYPE_LABELS[p.type] ?? p.type}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5 align-top">
                       {!p.branchId ? (
-                        <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase text-[#FF5500]">
+                        <span className="inline-block whitespace-nowrap bg-[#0A0A0A] px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase text-[#FF5500]">
                           ALL-ACCESS
                         </span>
                       ) : (
-                        <span className="border border-[#E4E4E7] bg-[#F5F5F7] px-2 py-0.5 text-[10px] font-bold text-zinc-700">
+                        <span className="inline-block whitespace-nowrap border border-[#E4E4E7] bg-[#F5F5F7] px-2.5 py-1 text-[10px] font-bold text-zinc-700">
                           {branchNameMap.get(p.branchId) ?? p.branchId}
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-3.5 font-extrabold text-[#FF5500]">
+                    <td className="whitespace-nowrap px-4 py-3.5 align-top font-extrabold text-[#FF5500]">
                       {formatVnd(p.price)}
                     </td>
-                    <td className="px-5 py-3.5">
-                      {p.durationDays ? `${p.durationDays} ngày` : '—'}
-                      {p.totalSessions ? ` • ${p.totalSessions} buổi` : ' • Không giới hạn'}
+                    <td className="whitespace-nowrap px-4 py-3.5 align-top">
+                      <p className="font-bold text-[#0A0A0A]">
+                        {p.durationDays ? `${p.durationDays} ngày` : 'Linh hoạt'}
+                      </p>
+                      <p className="text-[11px] text-zinc-500">
+                        {p.totalSessions ? `${p.totalSessions} buổi tập` : 'Không giới hạn buổi'}
+                      </p>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="whitespace-nowrap px-4 py-3.5 align-top">
                       <button
                         type="button"
                         onClick={() => void toggleActive(p)}
-                        className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
+                        className={`inline-flex whitespace-nowrap px-2.5 py-1 text-[10px] font-extrabold uppercase text-white transition hover:opacity-90 ${
                           p.isActive ? 'bg-[#16A34A]' : 'bg-zinc-500'
                         }`}
                       >
                         {p.isActive ? 'ĐANG BÁN' : 'TẠM NGƯNG'}
                       </button>
                     </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-2">
+                    <td className="sticky right-0 whitespace-nowrap bg-white px-5 py-3.5 text-right align-top shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] group-hover:bg-[#F5F5F7]/60">
+                      <div className="inline-flex flex-nowrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => openEdit(p)}
-                          className="border border-[#0A0A0A] p-1.5 hover:bg-[#0A0A0A] hover:text-white"
-                          title="Chỉnh sửa"
+                          className="inline-flex h-8 w-8 items-center justify-center border border-[#0A0A0A] bg-white text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                          title="Chỉnh sửa gói tập"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(p)}
-                          className="border border-[#DC2626] p-1.5 text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
-                          title="Xóa / Ngưng kích hoạt"
+                          className="inline-flex h-8 w-8 items-center justify-center border border-[#DC2626] bg-white text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
+                          title="Khóa / Ngưng bán gói tập"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Lock className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </td>
@@ -382,10 +394,10 @@ export default function AdminPlansPage() {
 
       <SoftDeleteModal
         open={Boolean(deleteTarget)}
-        title="XÓA GÓI HỘI VIÊN"
+        title="KHÓA / NGƯNG BÁN GÓI HỘI VIÊN"
         targetName={deleteTarget ? `${deleteTarget.name} (${formatVnd(deleteTarget.price)})` : ''}
-        description="Chỉ được xóa gói tập khi KHÔNG còn hội viên đang sử dụng (ACTIVE/FROZEN) hoặc đơn chờ thanh toán."
-        confirmLabel="XÁC NHẬN XÓA GÓI"
+        description="Hệ thống chỉ khóa mềm (lưu lịch sử kiểm toán) khi KHÔNG còn hội viên đang sử dụng (ACTIVE/FROZEN) hoặc đơn chờ thanh toán."
+        confirmLabel="XÁC NHẬN KHÓA GÓI"
         presetReasons={[
           'Ngưng kinh doanh gói tập theo chính sách giá mới',
           'Gói khuyến mãi ngắn hạn đã kết thúc chương trình',

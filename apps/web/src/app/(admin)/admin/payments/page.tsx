@@ -8,6 +8,7 @@ import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
+import { formatPaymentStatusLabel, PAYMENT_METHOD_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
 
@@ -303,10 +304,10 @@ export default function AdminPaymentsCheckInPage() {
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                     <tr>
-                      <th className="px-4 py-2.5">HỘI VIÊN</th>
-                      <th className="px-4 py-2.5">GÓI TẬP</th>
-                      <th className="px-4 py-2.5">PHƯƠNG THỨC</th>
-                      <th className="px-4 py-2.5">THỜI GIAN</th>
+                      <th className="whitespace-nowrap px-4 py-2.5">HỘI VIÊN</th>
+                      <th className="whitespace-nowrap px-4 py-2.5">GÓI TẬP</th>
+                      <th className="whitespace-nowrap px-4 py-2.5">PHƯƠNG THỨC</th>
+                      <th className="whitespace-nowrap px-4 py-2.5">THỜI GIAN</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E4E4E7]">
@@ -319,16 +320,16 @@ export default function AdminPaymentsCheckInPage() {
                     ) : (
                       checkIns.slice(0, 8).map((c) => (
                         <tr key={c.id}>
-                          <td className="px-4 py-2.5 font-bold">
+                          <td className="whitespace-nowrap px-4 py-2.5 font-bold">
                             {c.memberName ?? `${c.id.slice(0, 10)}…`}
                           </td>
                           <td className="px-4 py-2.5 text-zinc-600">
                             {c.planName ?? 'Gói hội viên'}
                           </td>
-                          <td className="px-4 py-2.5 font-mono font-bold text-[#FF5500]">
+                          <td className="whitespace-nowrap px-4 py-2.5 font-mono font-bold text-[#FF5500]">
                             {c.method}
                           </td>
-                          <td className="px-4 py-2.5 font-mono text-zinc-600">
+                          <td className="whitespace-nowrap px-4 py-2.5 font-mono text-zinc-600">
                             {new Date(c.createdAt).toLocaleString('vi-VN')}
                           </td>
                         </tr>
@@ -366,10 +367,10 @@ export default function AdminPaymentsCheckInPage() {
                 className="border border-[#E4E4E7] bg-white px-3 py-2 font-bold uppercase"
               >
                 <option value="ALL">TẤT CẢ TRẠNG THÁI</option>
-                <option value="PENDING">PENDING</option>
-                <option value="PAID">PAID</option>
-                <option value="REFUNDED">REFUNDED</option>
-                <option value="FAILED">FAILED</option>
+                <option value="PENDING">CHỜ THU (PENDING)</option>
+                <option value="PAID">ĐÃ THU (PAID)</option>
+                <option value="REFUNDED">ĐÃ HOÀN (REFUNDED)</option>
+                <option value="FAILED">THẤT BẠI (FAILED)</option>
               </select>
               <select
                 aria-label="Lọc phương thức thanh toán"
@@ -378,10 +379,10 @@ export default function AdminPaymentsCheckInPage() {
                 className="border border-[#E4E4E7] bg-white px-3 py-2 font-bold uppercase"
               >
                 <option value="ALL">TẤT CẢ PHƯƠNG THỨC</option>
-                <option value="BANK_TRANSFER">BANK_TRANSFER</option>
-                <option value="CASH">CASH</option>
-                <option value="MOMO">MOMO</option>
-                <option value="VNPAY">VNPAY</option>
+                <option value="BANK_TRANSFER">Chuyển khoản QR</option>
+                <option value="CASH">Tiền mặt</option>
+                <option value="MOMO">Ví MoMo</option>
+                <option value="VNPAY">VNPay</option>
               </select>
             </div>
           </div>
@@ -390,13 +391,15 @@ export default function AdminPaymentsCheckInPage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                 <tr>
-                  <th className="px-5 py-3">MÃ HÓA ĐƠN</th>
-                  <th className="px-5 py-3">HỘI VIÊN</th>
-                  <th className="px-5 py-3">GÓI TẬP</th>
-                  <th className="px-5 py-3">THÀNH TIỀN</th>
-                  <th className="px-5 py-3">PHƯƠNG THỨC</th>
-                  <th className="px-5 py-3">TRẠNG THÁI</th>
-                  <th className="px-5 py-3 text-right">THAO TÁC</th>
+                  <th className="whitespace-nowrap px-5 py-3">MÃ HÓA ĐƠN</th>
+                  <th className="whitespace-nowrap px-5 py-3">HỘI VIÊN</th>
+                  <th className="whitespace-nowrap px-5 py-3">GÓI TẬP</th>
+                  <th className="whitespace-nowrap px-5 py-3">THÀNH TIỀN</th>
+                  <th className="whitespace-nowrap px-5 py-3">PHƯƠNG THỨC</th>
+                  <th className="whitespace-nowrap px-5 py-3">TRẠNG THÁI</th>
+                  <th className="sticky right-0 z-10 whitespace-nowrap bg-[#F5F5F7] px-5 py-3 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+                    THAO TÁC
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
@@ -416,8 +419,8 @@ export default function AdminPaymentsCheckInPage() {
                         : 'bottom-full right-0 mb-1.5';
                     const tooltipCls = `pointer-events-none invisible absolute ${tooltipPos} z-30 whitespace-nowrap bg-[#0A0A0A] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white opacity-0 shadow-md transition-opacity duration-100 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100`;
                     return (
-                    <tr key={p.id} className="hover:bg-[#F5F5F7]/60">
-                      <td className="px-5 py-3.5 font-mono font-bold">
+                    <tr key={p.id} className="group/row hover:bg-[#F5F5F7]/60">
+                      <td className="whitespace-nowrap px-5 py-3.5 font-mono font-bold">
                         <button
                           type="button"
                           onClick={() => {
@@ -429,24 +432,26 @@ export default function AdminPaymentsCheckInPage() {
                           {p.invoiceCode}
                         </button>
                         {qrReported && (
-                          <span className="mt-1 block w-fit border border-[#FF5500] bg-orange-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#FF5500]">
+                          <span className="mt-1 block w-fit whitespace-nowrap border border-[#FF5500] bg-orange-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#FF5500]">
                             KHÁCH BÁO ĐÃ QUÉT QR
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 font-bold">
+                      <td className="whitespace-nowrap px-5 py-3.5 font-bold">
                         {p.member?.user?.fullName ?? 'Hội viên'}
                       </td>
-                      <td className="px-5 py-3.5 font-semibold">
+                      <td className="min-w-[180px] max-w-[260px] px-5 py-3.5 font-semibold">
                         {p.membership?.plan?.name ?? 'Gói hội viên'}
                       </td>
-                      <td className="px-5 py-3.5 font-extrabold text-[#FF5500]">
+                      <td className="whitespace-nowrap px-5 py-3.5 font-extrabold text-[#FF5500]">
                         {formatVnd(p.finalAmount)}
                       </td>
-                      <td className="px-5 py-3.5 font-mono text-[11px]">{p.method}</td>
-                      <td className="px-5 py-3.5">
+                      <td className="whitespace-nowrap px-5 py-3.5 text-[11px] font-semibold text-zinc-700">
+                        {PAYMENT_METHOD_LABELS[p.method] ?? p.method}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5">
                         <span
-                          className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
+                          className={`inline-block whitespace-nowrap px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
                             p.status === 'PAID'
                               ? 'bg-[#16A34A]'
                               : p.status === 'PENDING'
@@ -456,10 +461,10 @@ export default function AdminPaymentsCheckInPage() {
                                   : 'bg-zinc-500'
                           }`}
                         >
-                          {p.status}
+                          {formatPaymentStatusLabel(p.status)}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                      <td className="sticky right-0 whitespace-nowrap bg-white px-5 py-3.5 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] group-hover/row:bg-[#F5F5F7]">
                         <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                           <button
                             type="button"

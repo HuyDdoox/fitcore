@@ -7,6 +7,7 @@ import { Role, type ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+import { ExpandableText } from '@/components/ui/ExpandableText';
 import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 interface AdminVoucherApi {
@@ -291,13 +292,17 @@ export default function AdminVouchersPage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] uppercase text-zinc-600">
                 <tr>
-                  <th className="px-6 py-3">MÃ VOUCHER</th>
-                  <th className="px-6 py-3">CHƯƠNG TRÌNH</th>
-                  <th className="px-6 py-3">MỨC GIẢM</th>
-                  <th className="px-6 py-3">ĐÃ DÙNG / GIỚI HẠN</th>
-                  <th className="px-6 py-3">HẠN SỬ DỤNG</th>
-                  <th className="px-6 py-3">TRẠNG THÁI</th>
-                  {canManage && <th className="px-6 py-3 text-right">PHÁT HÀNH</th>}
+                  <th className="whitespace-nowrap px-6 py-3">MÃ VOUCHER</th>
+                  <th className="whitespace-nowrap px-6 py-3">CHƯƠNG TRÌNH</th>
+                  <th className="whitespace-nowrap px-6 py-3">MỨC GIẢM</th>
+                  <th className="whitespace-nowrap px-6 py-3">ĐÃ DÙNG / GIỚI HẠN</th>
+                  <th className="whitespace-nowrap px-6 py-3">HẠN SỬ DỤNG</th>
+                  <th className="whitespace-nowrap px-6 py-3">TRẠNG THÁI</th>
+                  {canManage && (
+                    <th className="sticky right-0 z-10 whitespace-nowrap bg-[#F5F5F7] px-6 py-3 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+                      PHÁT HÀNH
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
@@ -318,11 +323,11 @@ export default function AdminVouchersPage() {
                     const pct = Math.min(100, Math.round((v.usedCount / Math.max(v.maxUses, 1)) * 100));
                     const low = v.isActive && pct >= 80;
                     return (
-                      <tr key={v.id} className="hover:bg-[#F5F5F7]/60">
-                        <td className="px-6 py-4 font-mono font-extrabold">
+                      <tr key={v.id} className="group hover:bg-[#F5F5F7]/60">
+                        <td className="whitespace-nowrap px-6 py-4 align-top font-mono font-extrabold">
                           <p>{v.code}</p>
                           <span
-                            className={`mt-1 inline-block px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${
+                            className={`mt-1 inline-block whitespace-nowrap px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${
                               v.audience === 'MEMBER_ONLY'
                                 ? 'bg-[#0A0A0A] text-[#FF5500]'
                                 : 'bg-[#F5F5F7] text-zinc-700'
@@ -331,18 +336,23 @@ export default function AdminVouchersPage() {
                             {v.audience === 'MEMBER_ONLY' ? 'HỘI VIÊN ONLY' : 'ƯU ĐÃI CHUNG'}
                           </span>
                         </td>
-                        <td className="px-6 py-4 font-medium">
-                          <p>{v.campaignName}</p>
+                        <td className="min-w-[220px] max-w-[320px] px-6 py-4 align-top font-medium">
+                          <p className="font-bold text-[#0A0A0A]">{v.campaignName}</p>
                           {v.description && (
-                            <p className="mt-0.5 text-[11px] text-zinc-500">{v.description}</p>
+                            <ExpandableText
+                              text={v.description}
+                              threshold={70}
+                              maxWidthClass="max-w-[300px]"
+                              className="mt-0.5 text-[11px] text-zinc-500"
+                            />
                           )}
                         </td>
-                        <td className="px-6 py-4 font-bold">
+                        <td className="whitespace-nowrap px-6 py-4 align-top font-bold">
                           {v.discountType === 'PERCENT'
                             ? `Giảm ${v.discountValue}%`
                             : `Giảm ${v.discountValue.toLocaleString('vi-VN')}₫`}
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="whitespace-nowrap px-6 py-4 align-top">
                           <div className="w-28">
                             <p className="font-mono font-bold">
                               {v.usedCount} / {v.maxUses}
@@ -352,10 +362,10 @@ export default function AdminVouchersPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-4 font-mono">
+                        <td className="whitespace-nowrap px-6 py-4 align-top font-mono">
                           {new Date(v.validTo).toLocaleDateString('vi-VN')}
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="whitespace-nowrap px-6 py-4 align-top">
                           <span
                             className={`inline-block whitespace-nowrap px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
                               !v.isActive
@@ -369,13 +379,13 @@ export default function AdminVouchersPage() {
                           </span>
                         </td>
                         {canManage && (
-                          <td className="px-6 py-4 text-right">
-                            <div className="inline-flex items-center gap-1.5">
+                          <td className="sticky right-0 whitespace-nowrap bg-white px-6 py-4 align-top text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] group-hover:bg-[#F5F5F7]">
+                            <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                               {v.isActive && (
                                 <button
                                   type="button"
                                   onClick={() => setIssueVoucher(v)}
-                                  className="inline-flex items-center gap-1 border border-[#0A0A0A] px-2.5 py-1.5 text-[10px] font-extrabold uppercase hover:bg-[#0A0A0A] hover:text-white"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap border border-[#0A0A0A] px-2.5 py-1.5 text-[10px] font-extrabold uppercase hover:bg-[#0A0A0A] hover:text-white"
                                 >
                                   <Gift className="h-3 w-3" /> CẤP CHO KHÁCH
                                 </button>
@@ -384,7 +394,7 @@ export default function AdminVouchersPage() {
                                 <button
                                   type="button"
                                   onClick={() => setRevokeTarget(v)}
-                                  className="inline-flex items-center gap-1 border border-[#DC2626] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap border border-[#DC2626] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
                                   title="Thu hồi mã ưu đãi"
                                 >
                                   <Ban className="h-3 w-3" /> THU HỒI

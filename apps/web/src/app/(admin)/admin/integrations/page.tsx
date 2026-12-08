@@ -19,6 +19,7 @@ import { Role, type ApiResponse } from '@gympilot/shared';
 import { API_BASE_URL, apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+import { ExpandableText } from '@/components/ui/ExpandableText';
 
 interface IntegrationSettingsDto {
   activeGateway: 'SANDBOX' | 'SEPAY' | 'PAYOS';
@@ -844,12 +845,14 @@ export default function AdminIntegrationsPage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                 <tr>
-                  <th className="px-5 py-3">THỜI GIAN</th>
-                  <th className="px-5 py-3">KÊNH</th>
-                  <th className="px-5 py-3">NGƯỜI NHẬN</th>
-                  <th className="px-5 py-3">TIÊU ĐỀ / TEMPLATE</th>
-                  <th className="px-5 py-3">NỘI DUNG TÓM TẮT</th>
-                  <th className="px-5 py-3">TRẠNG THÁI</th>
+                  <th className="whitespace-nowrap px-4 py-3">THỜI GIAN</th>
+                  <th className="whitespace-nowrap px-4 py-3">KÊNH</th>
+                  <th className="whitespace-nowrap px-4 py-3">NGƯỜI NHẬN</th>
+                  <th className="whitespace-nowrap px-4 py-3">TIÊU ĐỀ / TEMPLATE</th>
+                  <th className="whitespace-nowrap px-4 py-3">NỘI DUNG TÓM TẮT</th>
+                  <th className="sticky right-0 z-10 whitespace-nowrap bg-[#F5F5F7] px-5 py-3 text-right">
+                    TRẠNG THÁI
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7]">
@@ -861,29 +864,43 @@ export default function AdminIntegrationsPage() {
                   </tr>
                 ) : (
                   deliveries.map((d) => (
-                    <tr key={d.id} className="hover:bg-[#F5F5F7]/60">
-                      <td className="whitespace-nowrap px-5 py-3 font-mono text-[11px] text-zinc-500">
+                    <tr key={d.id} className="group hover:bg-[#F5F5F7]/60">
+                      <td className="whitespace-nowrap px-4 py-3 align-top font-mono text-[11px] text-zinc-500">
                         {new Date(d.createdAt).toLocaleString('vi-VN')}
                       </td>
-                      <td className="px-5 py-3">
-                        <span className="inline-flex items-center gap-1 bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                      <td className="whitespace-nowrap px-4 py-3 align-top">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                           <Building2 className="h-3 w-3 text-[#FF5500]" />
                           {d.channel}
                         </span>
                       </td>
-                      <td className="px-5 py-3 font-mono font-bold">{d.recipient}</td>
-                      <td className="px-5 py-3 font-semibold">{d.subjectOrTemplate}</td>
-                      <td className="max-w-xs truncate px-5 py-3 text-zinc-600" title={d.payloadPreview}>
-                        {d.payloadPreview}
+                      <td className="whitespace-nowrap px-4 py-3 align-top font-mono font-bold">
+                        {d.recipient}
+                      </td>
+                      <td className="min-w-[180px] max-w-[240px] px-4 py-3 align-top font-semibold">
+                        <ExpandableText
+                          text={d.subjectOrTemplate}
+                          threshold={60}
+                          maxWidthClass="max-w-[240px]"
+                          className="font-semibold text-[#0A0A0A]"
+                        />
+                      </td>
+                      <td className="min-w-[200px] max-w-[280px] px-4 py-3 align-top">
+                        <ExpandableText
+                          text={d.payloadPreview}
+                          threshold={70}
+                          maxWidthClass="max-w-[280px]"
+                          className="text-zinc-600"
+                        />
                         {d.errorMessage && (
-                          <span className="block text-[10px] font-bold text-[#DC2626]">
+                          <span className="mt-1 block text-[10px] font-bold text-[#DC2626]">
                             {d.errorMessage}
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-3">
+                      <td className="sticky right-0 whitespace-nowrap bg-white px-5 py-3 text-right align-top shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] group-hover:bg-[#F5F5F7]/60">
                         <span
-                          className={`px-2 py-1 text-[10px] font-extrabold uppercase text-white ${
+                          className={`inline-block whitespace-nowrap px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
                             d.status === 'SENT'
                               ? 'bg-[#16A34A]'
                               : d.status === 'FAILED'

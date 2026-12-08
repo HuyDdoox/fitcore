@@ -31,6 +31,7 @@ import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
+import { ROLE_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
 
 const StaffProfileModal = dynamic(
@@ -185,7 +186,7 @@ export default function AdminLayout({
               <p className="truncate font-bold text-white">{user.fullName}</p>
               <div className="flex items-center justify-between gap-1">
                 <span className="truncate font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF5500]">
-                  {user.role}
+                  {ROLE_LABELS[user.role] ?? user.role}
                 </span>
                 <span className="shrink-0 text-[10px] font-bold uppercase text-zinc-400">
                   Hồ sơ →

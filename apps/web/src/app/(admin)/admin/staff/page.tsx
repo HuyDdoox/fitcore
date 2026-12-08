@@ -6,7 +6,9 @@ import { Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
+import { ROLE_LABELS as DISPLAY_ROLE_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
+import { ExpandableText } from '@/components/ui/ExpandableText';
 import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 interface StaffItem {
@@ -309,12 +311,14 @@ export default function AdminStaffPage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                 <tr>
-                  <th className="px-5 py-3">NHÂN SỰ</th>
-                  <th className="px-5 py-3">VAI TRÒ</th>
-                  <th className="px-5 py-3">CHI NHÁNH PHỤ TRÁCH</th>
-                  <th className="px-5 py-3">CHUYÊN MÔN HLV</th>
-                  <th className="px-5 py-3">TRẠNG THÁI</th>
-                  <th className="px-5 py-3 text-right">THAO TÁC</th>
+                  <th className="whitespace-nowrap px-5 py-3">NHÂN SỰ</th>
+                  <th className="whitespace-nowrap px-5 py-3">VAI TRÒ</th>
+                  <th className="whitespace-nowrap px-5 py-3">CHI NHÁNH PHỤ TRÁCH</th>
+                  <th className="whitespace-nowrap px-5 py-3">CHUYÊN MÔN HLV</th>
+                  <th className="whitespace-nowrap px-5 py-3">TRẠNG THÁI</th>
+                  <th className="sticky right-0 z-10 whitespace-nowrap bg-[#F5F5F7] px-5 py-3 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+                    THAO TÁC
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7]">
@@ -332,49 +336,54 @@ export default function AdminStaffPage() {
                   </tr>
                 ) : (
                   filtered.map((s) => (
-                    <tr key={s.id} className="hover:bg-[#F5F5F7]/60">
-                      <td className="px-5 py-3.5">
+                    <tr key={s.id} className="group hover:bg-[#F5F5F7]/60">
+                      <td className="whitespace-nowrap px-5 py-3.5 align-top">
                         <p className="font-bold">{s.fullName}</p>
                         <p className="font-mono text-[11px] text-zinc-500">
                           {s.email} {s.phone ? `• ${s.phone}` : ''}
                         </p>
                       </td>
-                      <td className="px-5 py-3.5">
-                        <span className="bg-[#0A0A0A] px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-white">
-                          {s.role}
+                      <td className="whitespace-nowrap px-5 py-3.5 align-top">
+                        <span className="inline-block whitespace-nowrap bg-[#0A0A0A] px-2.5 py-1 text-[10px] font-bold uppercase text-white">
+                          {DISPLAY_ROLE_LABELS[s.role] ?? s.role}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="whitespace-nowrap px-5 py-3.5 align-top">
                         <div className="flex flex-wrap gap-1">
                           {s.branches.map((b) => (
                             <span
                               key={b.id}
-                              className="border border-[#E4E4E7] bg-[#F5F5F7] px-2 py-0.5 font-mono text-[10px] font-bold"
+                              className="inline-block whitespace-nowrap border border-[#E4E4E7] bg-[#F5F5F7] px-2 py-0.5 font-mono text-[10px] font-bold"
                             >
                               {b.code}
                             </span>
                           ))}
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 text-zinc-600">
-                        {s.trainerProfile?.specialty ?? '—'}
+                      <td className="min-w-[180px] max-w-[260px] px-5 py-3.5 align-top text-zinc-600">
+                        <ExpandableText
+                          text={s.trainerProfile?.specialty}
+                          threshold={60}
+                          maxWidthClass="max-w-[240px]"
+                          className="text-zinc-600"
+                        />
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="whitespace-nowrap px-5 py-3.5 align-top">
                         <span
-                          className={`px-2 py-1 text-[10px] font-extrabold uppercase text-white ${
+                          className={`inline-block whitespace-nowrap px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
                             s.isActive ? 'bg-[#16A34A]' : 'bg-zinc-500'
                           }`}
                         >
-                          {s.isActive ? 'ACTIVE' : 'LOCKED'}
+                          {s.isActive ? 'HOẠT ĐỘNG' : 'ĐANG KHÓA'}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-right">
+                      <td className="sticky right-0 whitespace-nowrap bg-white px-5 py-3.5 align-top text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] group-hover:bg-[#F5F5F7]">
                         {canModifyRow(s) ? (
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                             <button
                               type="button"
                               onClick={() => openEditModal(s)}
-                              className="inline-flex items-center gap-1 border border-[#E4E4E7] px-2.5 py-1.5 text-[10px] font-bold uppercase hover:border-[#0A0A0A]"
+                              className="inline-flex items-center gap-1 whitespace-nowrap border border-[#E4E4E7] px-2.5 py-1.5 text-[10px] font-bold uppercase hover:border-[#0A0A0A]"
                             >
                               <Pencil className="h-3 w-3" /> SỬA
                             </button>
@@ -382,7 +391,7 @@ export default function AdminStaffPage() {
                               <button
                                 type="button"
                                 onClick={() => void handleToggleActive(s)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold uppercase text-white ${
+                                className={`inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-[10px] font-bold uppercase text-white ${
                                   s.isActive
                                     ? 'bg-zinc-700 hover:bg-[#DC2626]'
                                     : 'bg-[#16A34A] hover:bg-[#15803D]'
@@ -401,7 +410,7 @@ export default function AdminStaffPage() {
                             )}
                           </div>
                         ) : (
-                          <span className="text-[10px] font-bold uppercase text-zinc-400">
+                          <span className="whitespace-nowrap text-[10px] font-bold uppercase text-zinc-400">
                             CẤP CAO HƠN
                           </span>
                         )}
@@ -490,7 +499,7 @@ export default function AdminStaffPage() {
                   >
                     {selectableRoles.map((r) => (
                       <option key={r} value={r}>
-                        {r}
+                        {DISPLAY_ROLE_LABELS[r] ?? r}
                       </option>
                     ))}
                   </select>

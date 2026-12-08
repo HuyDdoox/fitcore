@@ -77,6 +77,36 @@ export default function MemberLayout({
           <FitCoreLogo href="/" />
         </div>
 
+        <div className="border-b border-[#262626] px-4 py-3.5">
+          <Link
+            href="/member/profile"
+            className="flex w-full items-center gap-2.5 border border-[#262626] bg-[#161616] px-3 py-2 text-left text-[11px] transition hover:border-[#FF5500]"
+          >
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden border border-[#262626] bg-[#0A0A0A] text-xs font-extrabold text-[#FF5500]">
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.fullName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                user.fullName.charAt(0).toUpperCase()
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-bold text-white">{user.fullName}</p>
+              <div className="flex items-center justify-between gap-1">
+                <span className="truncate font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF5500]">
+                  Hội viên FitCore
+                </span>
+                <span className="shrink-0 text-[10px] font-bold uppercase text-zinc-400">
+                  Hồ sơ →
+                </span>
+              </div>
+            </div>
+          </Link>
+        </div>
+
         <nav className="flex-1 py-4">
           {MEMBER_NAV.map((item) => {
             const active = pathname === item.href;

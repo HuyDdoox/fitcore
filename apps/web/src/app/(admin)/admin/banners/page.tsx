@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { Lock, Pencil, Plus, Upload } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 import { useRealtimeListener } from '@/lib/realtime-sync';
@@ -356,58 +356,60 @@ export default function AdminBannersPage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                 <tr>
-                  <th className="px-5 py-3">STT</th>
-                  <th className="px-5 py-3">TAB BÊN PHẢI</th>
-                  <th className="px-5 py-3">TIÊU ĐỀ HERO</th>
-                  <th className="px-5 py-3">NGUỒN DỮ LIỆU</th>
-                  <th className="px-5 py-3">TIÊU CHÍ LOAD</th>
-                  <th className="px-5 py-3">TRẠNG THÁI</th>
-                  <th className="px-5 py-3 text-right">THAO TÁC</th>
+                  <th className="whitespace-nowrap px-5 py-3">STT</th>
+                  <th className="whitespace-nowrap px-5 py-3">TAB BÊN PHẢI</th>
+                  <th className="whitespace-nowrap px-5 py-3">TIÊU ĐỀ HERO</th>
+                  <th className="whitespace-nowrap px-5 py-3">NGUỒN DỮ LIỆU</th>
+                  <th className="whitespace-nowrap px-5 py-3">TIÊU CHÍ LOAD</th>
+                  <th className="whitespace-nowrap px-5 py-3">TRẠNG THÁI</th>
+                  <th className="sticky right-0 z-10 whitespace-nowrap bg-[#F5F5F7] px-5 py-3 text-right">
+                    THAO TÁC
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7]">
                 {banners.map((b) => (
-                  <tr key={b.id} className="hover:bg-[#F5F5F7]/60">
-                    <td className="px-5 py-3.5 font-mono font-bold text-[#FF5500]">
+                  <tr key={b.id} className="group hover:bg-[#F5F5F7]/60">
+                    <td className="whitespace-nowrap px-5 py-3.5 font-mono font-bold text-[#FF5500]">
                       {String(b.sortOrder).padStart(2, '0')}
                     </td>
-                    <td className="px-5 py-3.5 font-bold uppercase">{b.tabLabel}</td>
-                    <td className="px-5 py-3.5">
+                    <td className="whitespace-nowrap px-5 py-3.5 font-bold uppercase">{b.tabLabel}</td>
+                    <td className="min-w-[200px] max-w-[300px] px-5 py-3.5">
                       <span className="font-bold">{b.headlineWhite}</span>{' '}
                       <span className="font-bold text-[#FF5500]">{b.headlineOrange}</span>
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-[11px]">{b.dataSource}</td>
-                    <td className="px-5 py-3.5 text-[11px] font-bold">
+                    <td className="whitespace-nowrap px-5 py-3.5 font-mono text-[11px]">{b.dataSource}</td>
+                    <td className="whitespace-nowrap px-5 py-3.5 text-[11px] font-bold">
                       {b.sortMode === 'TOP_POPULAR' ? 'Tỷ lệ đăng ký cao nhất' : 'Do Admin setup'}
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="whitespace-nowrap px-5 py-3.5">
                       <button
                         type="button"
                         onClick={() => void toggleActive(b)}
-                        className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
+                        className={`inline-flex whitespace-nowrap px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
                           b.isActive ? 'bg-[#16A34A]' : 'bg-zinc-500'
                         }`}
                       >
                         {b.isActive ? 'ĐANG HIỆN' : 'ĐANG ẨN'}
                       </button>
                     </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-2">
+                    <td className="sticky right-0 whitespace-nowrap bg-white px-5 py-3.5 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] group-hover:bg-[#F5F5F7]/60">
+                      <div className="inline-flex flex-nowrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => openEdit(b)}
-                          className="border border-[#0A0A0A] p-1.5 hover:bg-[#0A0A0A] hover:text-white"
-                          title="Chỉnh sửa"
+                          className="inline-flex h-8 w-8 items-center justify-center border border-[#0A0A0A] bg-white text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                          title="Chỉnh sửa banner"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(b)}
-                          className="border border-[#DC2626] p-1.5 text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
-                          title="Xóa banner"
+                          className="inline-flex h-8 w-8 items-center justify-center border border-[#DC2626] bg-white text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
+                          title="Khóa / Ẩn slide banner"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Lock className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </td>
@@ -421,10 +423,10 @@ export default function AdminBannersPage() {
 
       <SoftDeleteModal
         open={Boolean(deleteTarget)}
-        title="XÓA SLIDE BANNER TRANG CHỦ"
+        title="KHÓA / ẨN SLIDE BANNER TRANG CHỦ"
         targetName={deleteTarget ? `${deleteTarget.tabLabel} — ${deleteTarget.headlineWhite}` : ''}
-        description="Hệ thống giữ lại tối thiểu 1 Banner đang hiển thị để đảm bảo giao diện Trang chủ luôn đầy đủ nội dung."
-        confirmLabel="XÁC NHẬN XÓA BANNER"
+        description="Hệ thống chỉ khóa mềm và giữ lại tối thiểu 1 Banner đang hiển thị để đảm bảo giao diện Trang chủ luôn đầy đủ nội dung."
+        confirmLabel="XÁC NHẬN KHÓA BANNER"
         presetReasons={[
           'Chiến dịch truyền thông / ưu đãi trên banner đã kết thúc',
           'Thay thế bằng bộ hình ảnh Studio mới',

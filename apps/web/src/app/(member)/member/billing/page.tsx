@@ -7,6 +7,7 @@ import type { ApiResponse } from '@gympilot/shared';
 import { InvoiceDetailModal } from '@/components/invoices/InvoiceDetailModal';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { apiClient } from '@/lib/api';
+import { formatPaymentStatusLabel } from '@/lib/display-labels';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
@@ -225,14 +226,16 @@ export default function MemberBillingPage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                 <tr>
-                  <th className="px-5 py-3">MÃ HÓA ĐƠN</th>
-                  <th className="px-5 py-3">GÓI TẬP</th>
-                  <th className="px-5 py-3">PHƯƠNG THỨC / MÃ GD</th>
-                  <th className="px-5 py-3">TẠM TÍNH</th>
-                  <th className="px-5 py-3">GIẢM VOUCHER</th>
-                  <th className="px-5 py-3">THÀNH TIỀN</th>
-                  <th className="px-5 py-3">TRẠNG THÁI</th>
-                  <th className="px-5 py-3 text-right">THAO TÁC</th>
+                  <th className="whitespace-nowrap px-5 py-3">MÃ HÓA ĐƠN</th>
+                  <th className="whitespace-nowrap px-5 py-3">GÓI TẬP</th>
+                  <th className="whitespace-nowrap px-5 py-3">PHƯƠNG THỨC / MÃ GD</th>
+                  <th className="whitespace-nowrap px-5 py-3">TẠM TÍNH</th>
+                  <th className="whitespace-nowrap px-5 py-3">GIẢM VOUCHER</th>
+                  <th className="whitespace-nowrap px-5 py-3">THÀNH TIỀN</th>
+                  <th className="whitespace-nowrap px-5 py-3">TRẠNG THÁI</th>
+                  <th className="sticky right-0 z-10 whitespace-nowrap bg-[#F5F5F7] px-5 py-3 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+                    THAO TÁC
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
@@ -253,17 +256,17 @@ export default function MemberBillingPage() {
                   </tr>
                 ) : (
                   payments.map((p) => (
-                    <tr key={p.id} className="hover:bg-[#F5F5F7]/60">
-                      <td className="px-5 py-3.5 font-mono font-bold">
+                    <tr key={p.id} className="group hover:bg-[#F5F5F7]/60">
+                      <td className="whitespace-nowrap px-5 py-3.5 font-mono font-bold">
                         <p>{p.invoiceCode}</p>
                         <p className="text-[10px] font-normal text-zinc-400">
                           Tạo: {new Date(p.createdAt).toLocaleString('vi-VN')}
                         </p>
                       </td>
-                      <td className="px-5 py-3.5 font-semibold">
+                      <td className="min-w-[180px] max-w-[260px] px-5 py-3.5 font-semibold">
                         {p.membership?.plan?.name ?? 'Gói hội viên'}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="whitespace-nowrap px-5 py-3.5">
                         <p className="font-bold text-[#0A0A0A]">
                           {p.method === 'CASH' ? 'Tiền mặt tại quầy' : 'QR Ngân hàng 24/7'}
                         </p>
@@ -279,16 +282,16 @@ export default function MemberBillingPage() {
                           <p className="text-[10px] text-zinc-400">Chưa đối soát</p>
                         )}
                       </td>
-                      <td className="px-5 py-3.5">{formatVnd(p.subtotalAmount)}</td>
-                      <td className="px-5 py-3.5 font-bold text-[#16A34A]">
+                      <td className="whitespace-nowrap px-5 py-3.5">{formatVnd(p.subtotalAmount)}</td>
+                      <td className="whitespace-nowrap px-5 py-3.5 font-bold text-[#16A34A]">
                         {p.discountAmount > 0 ? `- ${formatVnd(p.discountAmount)}` : '—'}
                       </td>
-                      <td className="px-5 py-3.5 font-extrabold text-[#FF5500]">
+                      <td className="whitespace-nowrap px-5 py-3.5 font-extrabold text-[#FF5500]">
                         {formatVnd(p.finalAmount)}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="whitespace-nowrap px-5 py-3.5">
                         <span
-                          className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
+                          className={`inline-block whitespace-nowrap px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
                             p.status === 'PAID'
                               ? 'bg-[#16A34A]'
                               : p.status === 'PENDING'
@@ -296,20 +299,20 @@ export default function MemberBillingPage() {
                                 : 'bg-zinc-500'
                           }`}
                         >
-                          {p.status}
+                          {formatPaymentStatusLabel(p.status)}
                         </span>
                         {p.status === 'PENDING' && (
-                          <p className="mt-1 flex items-center gap-1 font-mono text-[10px] font-bold text-[#FF5500]">
+                          <p className="mt-1 flex items-center gap-1 whitespace-nowrap font-mono text-[10px] font-bold text-[#FF5500]">
                             <Clock className="h-3 w-3" /> {formatRemainingTtl(p)}
                           </p>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                      <td className="sticky right-0 whitespace-nowrap bg-white px-5 py-3.5 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] group-hover:bg-[#F5F5F7]">
+                        <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => setDetailInvoiceId(p.id)}
-                            className="inline-flex items-center gap-1.5 border border-[#0A0A0A] bg-white px-3 py-1.5 text-[10px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap border border-[#0A0A0A] bg-white px-3 py-1.5 text-[10px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
                           >
                             <FileText className="h-3.5 w-3.5" /> CHI TIẾT / IN
                           </button>
@@ -318,7 +321,7 @@ export default function MemberBillingPage() {
                               <button
                                 type="button"
                                 onClick={() => setQrInvoice(p)}
-                                className="inline-flex items-center gap-1.5 bg-[#FF5500] px-3 py-1.5 text-[10px] font-extrabold uppercase text-white hover:bg-[#E04B00]"
+                                className="inline-flex items-center gap-1.5 whitespace-nowrap bg-[#FF5500] px-3 py-1.5 text-[10px] font-extrabold uppercase text-white hover:bg-[#E04B00]"
                               >
                                 <QrCode className="h-3.5 w-3.5" /> VIETQR
                               </button>
@@ -327,7 +330,7 @@ export default function MemberBillingPage() {
                                 data-testid="cancel-pending-payment"
                                 disabled={cancellingId === p.id}
                                 onClick={() => void handleCancelPending(p)}
-                                className="inline-flex items-center gap-1 border border-[#DC2626] bg-white px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white disabled:opacity-50"
+                                className="inline-flex items-center gap-1 whitespace-nowrap border border-[#DC2626] bg-white px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white disabled:opacity-50"
                               >
                                 <XCircle className="h-3.5 w-3.5" />
                                 {cancellingId === p.id ? '...' : 'HỦY ĐƠN CHỜ'}

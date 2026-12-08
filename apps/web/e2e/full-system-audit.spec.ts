@@ -204,7 +204,7 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     await expect(page.getByText('Đã tạo gói tập mới')).toBeVisible();
     const createdPlanRow = page.locator('tr', { hasText: planName });
     await expect(createdPlanRow).toBeVisible();
-    await createdPlanRow.locator('button[title="Xóa / Ngưng kích hoạt"]').click();
+    await createdPlanRow.locator('button[title="Khóa / Ngưng bán gói tập"]').click();
     await page.getByTestId('soft-delete-reason').fill('Dọn gói kiểm thử E2E tự động');
     await page.getByTestId('soft-delete-confirm').click();
     await expect(page.getByText('Đã xử lý gói tập')).toBeVisible();

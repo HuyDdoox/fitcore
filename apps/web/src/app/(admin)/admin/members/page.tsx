@@ -8,6 +8,7 @@ import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
+import { MEMBER_STATUS_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
 
@@ -481,9 +482,9 @@ export default function AdminMembersPage() {
                 className="border border-[#E4E4E7] bg-white px-3 py-2 font-bold uppercase"
               >
                 <option value="ALL">TẤT CẢ TRẠNG THÁI</option>
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="PAUSED">PAUSED</option>
-                <option value="EXPIRED">EXPIRED</option>
+                <option value="ACTIVE">Đang tập (ACTIVE)</option>
+                <option value="PAUSED">Bảo lưu (PAUSED)</option>
+                <option value="EXPIRED">Hết hạn (EXPIRED)</option>
               </select>
             </div>
           </div>
@@ -492,11 +493,13 @@ export default function AdminMembersPage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                 <tr>
-                  <th className="px-5 py-3">HỌ TÊN</th>
-                  <th className="px-5 py-3">EMAIL / SĐT</th>
-                  <th className="px-5 py-3">MÃ QR CHECK-IN</th>
-                  <th className="px-5 py-3">TRẠNG THÁI</th>
-                  <th className="px-5 py-3 text-right">THAO TÁC</th>
+                  <th className="whitespace-nowrap px-5 py-3">HỌ TÊN</th>
+                  <th className="whitespace-nowrap px-5 py-3">EMAIL / SĐT</th>
+                  <th className="whitespace-nowrap px-5 py-3">MÃ QR CHECK-IN</th>
+                  <th className="whitespace-nowrap px-5 py-3">TRẠNG THÁI</th>
+                  <th className="sticky right-0 z-10 whitespace-nowrap bg-[#F5F5F7] px-5 py-3 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+                    THAO TÁC
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7]">
@@ -512,30 +515,30 @@ export default function AdminMembersPage() {
                     const mail = m.user?.email ?? m.email ?? '—';
                     const tel = m.user?.phone ?? m.phone ?? '—';
                     return (
-                      <tr key={m.id} className="hover:bg-[#F5F5F7]/60">
-                        <td className="px-5 py-3.5 font-bold">{name}</td>
-                        <td className="px-5 py-3.5">
+                      <tr key={m.id} className="group hover:bg-[#F5F5F7]/60">
+                        <td className="whitespace-nowrap px-5 py-3.5 font-bold">{name}</td>
+                        <td className="whitespace-nowrap px-5 py-3.5">
                           <p className="font-mono">{mail}</p>
                           <p className="text-zinc-500">{tel}</p>
                         </td>
-                        <td className="px-5 py-3.5 font-mono text-[11px] font-bold text-[#FF5500]">
+                        <td className="whitespace-nowrap px-5 py-3.5 font-mono text-[11px] font-bold text-[#FF5500]">
                           {m.qrToken ?? '—'}
                         </td>
-                        <td className="px-5 py-3.5">
+                        <td className="whitespace-nowrap px-5 py-3.5">
                           <span
-                            className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
+                            className={`inline-block whitespace-nowrap px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
                               m.status === 'ACTIVE' ? 'bg-[#16A34A]' : 'bg-zinc-500'
                             }`}
                           >
-                            {m.status}
+                            {MEMBER_STATUS_LABELS[m.status] ?? m.status}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="sticky right-0 whitespace-nowrap bg-white px-5 py-3.5 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] group-hover:bg-[#F5F5F7]">
+                          <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                             <button
                               type="button"
                               onClick={() => void openSummary(m.id)}
-                              className="inline-flex items-center gap-1 border border-[#0A0A0A] px-2.5 py-1.5 text-[10px] font-bold uppercase hover:bg-[#0A0A0A] hover:text-white"
+                              className="inline-flex items-center gap-1 whitespace-nowrap border border-[#0A0A0A] px-2.5 py-1.5 text-[10px] font-bold uppercase hover:bg-[#0A0A0A] hover:text-white"
                               title="Xem chi tiết 360°"
                             >
                               <Eye className="h-3 w-3" /> CHI TIẾT
@@ -543,7 +546,7 @@ export default function AdminMembersPage() {
                             <button
                               type="button"
                               onClick={() => openEditModal(m)}
-                              className="inline-flex items-center gap-1 border border-[#E4E4E7] px-2.5 py-1.5 text-[10px] font-bold uppercase hover:border-[#0A0A0A]"
+                              className="inline-flex items-center gap-1 whitespace-nowrap border border-[#E4E4E7] px-2.5 py-1.5 text-[10px] font-bold uppercase hover:border-[#0A0A0A]"
                               title="Chỉnh sửa hồ sơ"
                             >
                               <Pencil className="h-3 w-3" /> SỬA
@@ -553,7 +556,7 @@ export default function AdminMembersPage() {
                                 <button
                                   type="button"
                                   onClick={() => void handleRestoreMember(m)}
-                                  className="inline-flex items-center gap-1 border border-emerald-600 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-emerald-700 hover:bg-emerald-600 hover:text-white"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap border border-emerald-600 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-emerald-700 hover:bg-emerald-600 hover:text-white"
                                   title="Mở khóa tài khoản hội viên"
                                 >
                                   <Unlock className="h-3 w-3" /> MỞ KHÓA
@@ -562,7 +565,7 @@ export default function AdminMembersPage() {
                                 <button
                                   type="button"
                                   onClick={() => setDeleteTarget(m)}
-                                  className="inline-flex items-center gap-1 border border-[#DC2626] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap border border-[#DC2626] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
                                   title="Khóa tài khoản hội viên"
                                 >
                                   <Lock className="h-3 w-3" /> KHÓA
@@ -645,9 +648,9 @@ export default function AdminMembersPage() {
                     onChange={(e) => setEditStatus(e.target.value)}
                     className="w-full border border-[#E4E4E7] bg-white px-3 py-2 text-sm outline-none"
                   >
-                    <option value="ACTIVE">ACTIVE</option>
-                    <option value="PAUSED">PAUSED</option>
-                    <option value="EXPIRED">EXPIRED</option>
+                    <option value="ACTIVE">Đang tập (ACTIVE)</option>
+                    <option value="PAUSED">Bảo lưu (PAUSED)</option>
+                    <option value="EXPIRED">Hết hạn (EXPIRED)</option>
                   </select>
                 </div>
               </div>

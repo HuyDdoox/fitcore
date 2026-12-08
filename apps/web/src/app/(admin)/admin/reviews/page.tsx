@@ -6,10 +6,10 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Lock,
   MessageSquareQuote,
   Plus,
   Star,
-  Trash2,
   X,
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
@@ -17,6 +17,7 @@ import { apiClient } from '@/lib/api';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
 import { useLazySlice } from '@/lib/use-lazy-slice';
+import { ExpandableText } from '@/components/ui/ExpandableText';
 import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 type PostCategory = 'WORKOUT_GUIDE' | 'NUTRITION' | 'BEGINNER' | 'MOTIVATION';
@@ -446,7 +447,12 @@ export default function AdminCommunityPage() {
                       </div>
 
                       <h2 className="text-sm font-extrabold uppercase">{r.title}</h2>
-                      <p className="text-xs leading-relaxed text-zinc-600">{r.content}</p>
+                      <ExpandableText
+                        text={r.content}
+                        threshold={160}
+                        maxWidthClass="max-w-2xl"
+                        className="text-xs text-zinc-600"
+                      />
                       <p className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
                         <MessageSquareQuote className="h-3.5 w-3.5 text-[#FF5500]" />
                         <span>
@@ -572,7 +578,12 @@ export default function AdminCommunityPage() {
                       <span className="font-mono text-zinc-500">{p.readTimeMin} phút đọc</span>
                     </div>
                     <h2 className="text-sm font-extrabold uppercase">{p.title}</h2>
-                    <p className="line-clamp-2 text-xs text-zinc-600">{p.summary}</p>
+                    <ExpandableText
+                      text={p.summary}
+                      threshold={120}
+                      maxWidthClass="max-w-2xl"
+                      className="text-xs text-zinc-600"
+                    />
                     <p className="text-[11px] font-semibold text-zinc-500">
                       Tác giả: <strong>{p.authorName}</strong> ({p.authorRole}) •{' '}
                       {new Date(p.createdAt).toLocaleDateString('vi-VN')}
@@ -612,10 +623,10 @@ export default function AdminCommunityPage() {
                   <button
                     type="button"
                     onClick={() => void softDeletePost(p)}
-                    className="inline-flex items-center gap-1 border border-[#DC2626] px-2.5 py-2 text-[10px] font-extrabold uppercase text-[#DC2626] hover:bg-[#DC2626] hover:text-white"
-                    title="Gỡ bài viết"
+                    className="inline-flex items-center gap-1 whitespace-nowrap border border-[#DC2626] px-3 py-2 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
+                    title="Khóa / Lưu trữ bài viết"
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <Lock className="h-3 w-3" /> KHÓA BÀI
                   </button>
                 </div>
               </div>

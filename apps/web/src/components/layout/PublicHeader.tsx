@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { LogOut, Menu, User, X } from 'lucide-react';
+import { ArrowLeft, LogOut, Menu, User, X } from 'lucide-react';
 import { Role } from '@gympilot/shared';
 import { FitCoreLogo } from './FitCoreLogo';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAuth } from '@/contexts/AuthContext';
 import { prefetchApiUrl } from '@/lib/api';
+import { ROLE_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
 
 const PUBLIC_LINKS = [
@@ -152,6 +153,27 @@ export function PublicHeader() {
           </button>
         </div>
       </div>
+
+      {user && pathname !== '/' && (
+        <div className="border-t border-[#262626] bg-[#141414]">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-6 py-2 text-[11px]">
+            <p className="truncate text-zinc-400">
+              Đang đăng nhập:{' '}
+              <span className="font-bold text-white">{user.fullName}</span>{' '}
+              <span className="font-mono text-[#FF5500]">
+                ({ROLE_LABELS[user.role] ?? user.role})
+              </span>
+            </p>
+            <Link
+              href={portalHref}
+              className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#FF5500] transition hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>QUAY LẠI {portalLabel}</span>
+            </Link>
+          </div>
+        </div>
+      )}
 
       {mobileOpen && (
         <nav
