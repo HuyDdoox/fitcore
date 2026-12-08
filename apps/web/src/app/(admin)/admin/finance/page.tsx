@@ -218,7 +218,7 @@ export default function AdminFinancePage() {
           </h1>
         </div>
         <div className="flex items-center gap-2.5">
-          <NotificationBell variant="light" />
+          <NotificationBell variant="light" viewport="desktop-only" />
           <button
             type="button"
             disabled={exporting}

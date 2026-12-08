@@ -119,7 +119,7 @@ export default function MemberProgressPage() {
           >
             <Plus className="h-3.5 w-3.5" /> CẬP NHẬT CHỈ SỐ
           </button>
-          <NotificationBell variant="light" />
+          <NotificationBell variant="light" viewport="desktop-only" />
           <div className="flex h-9 w-9 items-center justify-center bg-[#0A0A0A] text-white">
             <User className="h-4 w-4" />
           </div>

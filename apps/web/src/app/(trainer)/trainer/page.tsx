@@ -117,7 +117,7 @@ export default function TrainerOverviewPage() {
           <span className="border border-slate-300 bg-[#E8ECF2] px-3 py-2 font-extrabold uppercase text-slate-800">
             {data?.trainer?.branchName ?? 'FITCORE STUDIO'}
           </span>
-          <NotificationBell variant="light" />
+          <NotificationBell variant="light" viewport="desktop-only" />
         </div>
       </header>
 

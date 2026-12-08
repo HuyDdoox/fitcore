@@ -493,7 +493,7 @@ export default function MemberProfilePage() {
           <span className="border-2 border-[#0A0A0A] bg-[#059669] px-3 py-1.5 font-mono font-extrabold uppercase text-white">
             {profile?.member?.status ?? 'ACTIVE'}
           </span>
-          <NotificationBell variant="light" />
+          <NotificationBell variant="light" viewport="desktop-only" />
         </div>
       </header>
 

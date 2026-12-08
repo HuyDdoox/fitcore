@@ -216,7 +216,7 @@ export default function MemberClassesPage() {
               className="w-52 border border-slate-300 bg-[#F8FAFC] py-2 pl-9 pr-3 outline-none focus:border-[#FF5500]"
             />
           </div>
-          <NotificationBell variant="light" />
+          <NotificationBell variant="light" viewport="desktop-only" />
           <Link
             href="/member/profile"
             aria-label="Hồ sơ cá nhân"

@@ -44,6 +44,7 @@ interface IntegrationSettingsDto {
   zaloTemplateReceipt: string;
   zaloTemplateSchedule: string;
   zaloTemplateReminder: string;
+  googleClientId?: string;
   hasSepayKey: boolean;
   hasPayosKeys: boolean;
   hasSmtpCredentials: boolean;
@@ -157,6 +158,7 @@ export default function AdminIntegrationsPage() {
         zaloTemplateReceipt: form.zaloTemplateReceipt,
         zaloTemplateSchedule: form.zaloTemplateSchedule,
         zaloTemplateReminder: form.zaloTemplateReminder,
+        googleClientId: form.googleClientId ?? '',
       });
       if (res.data.success) {
         const d = res.data.data;
@@ -741,6 +743,49 @@ export default function AdminIntegrationsPage() {
                 </div>
               </section>
             </div>
+
+            {/* Card D: Google OAuth 2.0 (1-Click Gmail Sign-In / Sign-Up) */}
+            <section className="border border-[#E4E4E7] bg-white p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] pb-4">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-[#FF5500]" />
+                  <h2 className="text-sm font-extrabold uppercase">
+                    D. ĐĂNG KÝ &amp; ĐĂNG NHẬP GOOGLE (GMAIL OAUTH 2.0)
+                  </h2>
+                </div>
+                <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                  {form.googleClientId?.trim() ? 'GOOGLE READY' : 'CHƯA CẤU HÌNH'}
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-4 text-xs md:grid-cols-12">
+                <div className="md:col-span-7">
+                  <label
+                    htmlFor="googleClientIdInput"
+                    className="mb-1 block font-bold uppercase text-zinc-600"
+                  >
+                    Google OAuth Client ID (Web Application)
+                  </label>
+                  <input
+                    id="googleClientIdInput"
+                    aria-label="Google OAuth Client ID"
+                    value={form.googleClientId ?? ''}
+                    onChange={(e) => setForm({ ...form, googleClientId: e.target.value })}
+                    placeholder="VD: 1234567890-abcdefg.apps.googleusercontent.com"
+                    className="w-full border border-[#E4E4E7] px-3 py-2.5 font-mono text-sm outline-none focus:border-[#0A0A0A]"
+                  />
+                </div>
+                <div className="border border-[#E4E4E7] bg-[#F5F5F7] p-3 leading-relaxed text-zinc-600 md:col-span-5">
+                  <p className="font-extrabold uppercase text-[#0A0A0A]">
+                    Authorized JavaScript Origins cần điền trên Google Cloud:
+                  </p>
+                  <p className="mt-1 font-mono text-[11px] text-[#0A0A0A]">
+                    https://fitcore-huydo2.vercel.app
+                  </p>
+                  <p className="font-mono text-[11px] text-zinc-500">http://localhost:3000</p>
+                </div>
+              </div>
+            </section>
 
             <div className="flex justify-end">
               <button

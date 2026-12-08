@@ -203,7 +203,7 @@ export default function MemberVouchersPage() {
           >
             ĐI THANH TOÁN →
           </Link>
-          <NotificationBell variant="light" />
+          <NotificationBell variant="light" viewport="desktop-only" />
           <Link
             href="/member/profile"
             aria-label="Hồ sơ cá nhân"

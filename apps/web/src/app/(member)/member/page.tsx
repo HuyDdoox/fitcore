@@ -165,7 +165,7 @@ export default function MemberOverviewPage() {
           </h1>
         </div>
         <div className="flex items-center gap-2.5">
-          <NotificationBell variant="light" />
+          <NotificationBell variant="light" viewport="desktop-only" />
           <Link
             href="/member/profile"
             aria-label="Hồ sơ cá nhân"

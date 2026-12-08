@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowRight,
   Check,
+  Clock,
   Copy,
   ExternalLink,
   FileText,
@@ -12,6 +13,7 @@ import {
   Radio,
   ShieldCheck,
   Smartphone,
+  X,
   XCircle,
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
@@ -79,6 +81,11 @@ export default function CheckoutPage() {
   const [payosLoading, setPayosLoading] = useState(false);
   const [result, setResult] = useState<CheckoutResult | null>(null);
   const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null);
+  const [acceptedContract, setAcceptedContract] = useState(false);
+  const [showContractModal, setShowContractModal] = useState(false);
+  const [cancellingOrder, setCancellingOrder] = useState(false);
+  const [qrExpiresAtMs, setQrExpiresAtMs] = useState<number | null>(null);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [bankCfg, setBankCfg] = useState<{
     activeGateway: 'SANDBOX' | 'SEPAY' | 'PAYOS';
     bankCode: string;
@@ -123,16 +130,16 @@ export default function CheckoutPage() {
               },
             };
           });
-        } else if (st.status === 'FAILED') {
+        } else if (st.status === 'FAILED' || st.status === 'CANCELLED') {
           setResult((prev) => {
-            if (!prev || prev.payment.status === 'FAILED') return prev;
+            if (!prev || prev.payment.status === st.status) return prev;
             toast.error(
               'Giao dịch đã bị hủy',
-              'Thanh toán không thành công nên gói tập chưa được kích hoạt.'
+              'Đơn chờ thanh toán đã được hủy hoặc hết hạn 15 phút — gói tập chưa kích hoạt.'
             );
             return {
               ...prev,
-              payment: { ...prev.payment, status: 'FAILED' },
+              payment: { ...prev.payment, status: st.status },
             };
           });
         }
@@ -315,6 +322,52 @@ export default function CheckoutPage() {
         : `https://qr.sepay.vn/img?acc=${encodeURIComponent(bankCfg.accountNo)}&bank=${encodeURIComponent(bankCfg.bankShortName)}&amount=${result.payment.finalAmount}&des=${encodeURIComponent(transferContent)}&template=compact`
     : '';
 
+  useEffect(() => {
+    if (!result || result.payment.status !== 'PENDING') {
+      setQrExpiresAtMs(null);
+      return;
+    }
+    setQrExpiresAtMs((prev) => prev ?? Date.now() + 15 * 60 * 1000);
+    const id = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [result]);
+
+  const handleCancelPending = async () => {
+    if (!result || result.payment.status !== 'PENDING') return;
+    setCancellingOrder(true);
+    try {
+      const res = await apiClient.post<ApiResponse<{ status: string }>>(
+        `/payments/${result.payment.id}/cancel`,
+        { reason: 'Hội viên chủ động hủy đơn chờ trên trang thanh toán.' }
+      );
+      if (res.data.success) {
+        setResult((prev) =>
+          prev ? { ...prev, payment: { ...prev.payment, status: 'CANCELLED' } } : null
+        );
+        toast.info(
+          'Đã hủy đơn chờ thanh toán',
+          'Voucher (nếu có) vẫn được giữ nguyên trạng thái khả dụng trong ví của bạn.'
+        );
+      }
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể hủy đơn chờ thanh toán.';
+      toast.error('Hủy đơn thất bại', msg);
+    } finally {
+      setCancellingOrder(false);
+    }
+  };
+
+  const qrRemainingSec =
+    qrExpiresAtMs && result?.payment.status === 'PENDING'
+      ? Math.max(0, Math.floor((qrExpiresAtMs - nowTick) / 1000))
+      : null;
+  const qrCountdownText =
+    qrRemainingSec !== null
+      ? `${String(Math.floor(qrRemainingSec / 60)).padStart(2, '0')}:${String(qrRemainingSec % 60).padStart(2, '0')}`
+      : '15:00';
+
   return (
     <div className="min-h-[calc(100vh-65px)] bg-[#F5F5F7] text-[#0A0A0A]">
       {/* Dark Stepper Bar */}
@@ -391,7 +444,7 @@ export default function CheckoutPage() {
                   </Link>
                 </div>
               </div>
-            ) : result.payment.status === 'FAILED' ? (
+            ) : result.payment.status === 'FAILED' || result.payment.status === 'CANCELLED' ? (
               <div className="border-2 border-[#DC2626] bg-white p-8">
                 <div className="inline-flex items-center gap-2 bg-[#DC2626] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
                   <XCircle className="h-4 w-4" /> GIAO DỊCH ĐÃ BỊ HỦY
@@ -433,13 +486,21 @@ export default function CheckoutPage() {
                     QUÉT MÃ VIETQR ĐỂ THANH TOÁN
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => copyInvoiceCode(result.payment.invoiceCode)}
-                  className="inline-flex items-center gap-1.5 border border-[#0A0A0A] px-3 py-1.5 font-mono text-xs font-bold hover:bg-[#0A0A0A] hover:text-white"
-                >
-                  <Copy className="h-3.5 w-3.5" /> {result.payment.invoiceCode}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    data-testid="qr-countdown-badge"
+                    className="inline-flex items-center gap-1.5 border border-[#FF5500] bg-[#FF5500]/10 px-3 py-1.5 font-mono text-xs font-extrabold text-[#FF5500]"
+                  >
+                    <Clock className="h-3.5 w-3.5" /> HẾT HẠN SAU {qrCountdownText}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copyInvoiceCode(result.payment.invoiceCode)}
+                    className="inline-flex items-center gap-1.5 border border-[#0A0A0A] px-3 py-1.5 font-mono text-xs font-bold hover:bg-[#0A0A0A] hover:text-white"
+                  >
+                    <Copy className="h-3.5 w-3.5" /> {result.payment.invoiceCode}
+                  </button>
+                </div>
               </div>
 
               <div className="mt-6 grid items-center gap-6 sm:grid-cols-2">
@@ -539,6 +600,16 @@ export default function CheckoutPage() {
                 >
                   LỊCH SỬ HÓA ĐƠN <ArrowRight className="h-4 w-4" />
                 </Link>
+                <button
+                  type="button"
+                  data-testid="cancel-pending-payment"
+                  disabled={cancellingOrder}
+                  onClick={() => void handleCancelPending()}
+                  className="inline-flex items-center gap-1.5 border border-[#DC2626] bg-white px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white disabled:opacity-50"
+                >
+                  <XCircle className="h-4 w-4" />
+                  {cancellingOrder ? 'ĐANG HỦY...' : 'HỦY ĐƠN CHỜ'}
+                </button>
                 <button
                   type="button"
                   onClick={() => setResult(null)}
@@ -683,23 +754,110 @@ export default function CheckoutPage() {
             )}
 
             {!result && (
-              <button
-                type="button"
-                disabled={submitting || walletLoading || !currentPlan || !user}
-                onClick={handleCheckout}
-                className="mt-6 flex w-full items-center justify-center gap-2 bg-[#FF5500] py-4 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
-              >
-                {submitting
-                  ? 'ĐANG XỬ LÝ...'
-                  : total === 0
-                    ? 'KÍCH HOẠT MIỄN PHÍ NGAY'
-                    : 'XÁC NHẬN THANH TOÁN'}{' '}
-                <ArrowRight className="h-4 w-4" />
-              </button>
+              <>
+                <div className="mt-5 border border-[#E4E4E7] bg-[#F5F5F7] p-3.5 text-xs">
+                  <label className="flex cursor-pointer items-start gap-2.5 leading-relaxed text-zinc-700">
+                    <input
+                      id="acceptEContract"
+                      type="checkbox"
+                      data-testid="checkout-econtract-checkbox"
+                      checked={acceptedContract}
+                      onChange={(e) => setAcceptedContract(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#FF5500]"
+                    />
+                    <span>
+                      Tôi xác nhận đủ điều kiện sức khỏe tập luyện và đồng ý với{' '}
+                      <button
+                        type="button"
+                        onClick={() => setShowContractModal(true)}
+                        className="font-extrabold text-[#FF5500] underline underline-offset-2 hover:text-[#0A0A0A]"
+                      >
+                        Hợp đồng Hội viên Điện tử &amp; Cam kết Sức khỏe
+                      </button>{' '}
+                      của FitCore.
+                    </span>
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={submitting || walletLoading || !currentPlan || !user || !acceptedContract}
+                  onClick={handleCheckout}
+                  className="mt-4 flex w-full items-center justify-center gap-2 bg-[#FF5500] py-4 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
+                >
+                  {submitting
+                    ? 'ĐANG XỬ LÝ...'
+                    : total === 0
+                      ? 'KÍCH HOẠT MIỄN PHÍ NGAY'
+                      : 'XÁC NHẬN THANH TOÁN'}{' '}
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </>
             )}
           </div>
         </div>
       </main>
+
+      {showContractModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setShowContractModal(false)}
+        >
+          <div
+            className="w-full max-w-lg border-2 border-[#0A0A0A] bg-white text-[#0A0A0A]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between bg-[#0A0A0A] px-5 py-4 text-white">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
+                  FITCORE E-CONTRACT &amp; HEALTH WAIVER
+                </p>
+                <h3 className="text-sm font-extrabold uppercase">
+                  HỢP ĐỒNG HỘI VIÊN &amp; CAM KẾT SỨC KHỎE
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowContractModal(false)}
+                aria-label="Đóng điều khoản"
+                className="flex h-8 w-8 items-center justify-center border border-[#262626] text-zinc-400 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-5 text-xs leading-relaxed text-zinc-700">
+              <p>
+                <strong>1. Cam kết sức khỏe:</strong> Hội viên xác nhận đủ thể lực để tham gia tập
+                luyện thể hình, Yoga, Pilates, Boxing và chủ động thông báo tiền sử chấn thương/bệnh
+                lý cho Huấn luyện viên trước buổi tập.
+              </p>
+              <p>
+                <strong>2. Thẻ QR định danh cá nhân:</strong> Mã QR check-in động thay đổi mỗi 60
+                giây chỉ áp dụng cho chính chủ tài khoản, không chia sẻ hoặc chuyển nhượng trái phép.
+              </p>
+              <p>
+                <strong>3. Quy định đặt &amp; hủy lớp nhóm:</strong> Mỗi hội viên giữ tối đa 3 lớp
+                sắp tới cùng lúc; hủy lớp miễn phí trước giờ tập ít nhất 4 giờ.
+              </p>
+              <p>
+                <strong>4. Thanh toán QR &amp; Bảo lưu gói:</strong> Mã QR chờ thanh toán có hiệu
+                lực trong 15 phút; bảo lưu hoặc hoàn phí được đối soát minh bạch kèm chứng từ tại
+                Quầy Lễ tân / Kế toán chi nhánh.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setAcceptedContract(true);
+                  setShowContractModal(false);
+                }}
+                className="mt-2 w-full bg-[#FF5500] py-3 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00]"
+              >
+                TÔI ĐÃ ĐỌC &amp; ĐỒNG Ý ĐIỀU KHOẢN
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <InvoiceDetailModal
         paymentId={detailInvoiceId}

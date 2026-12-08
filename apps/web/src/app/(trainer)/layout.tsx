@@ -184,7 +184,7 @@ export default function TrainerLayout({
         <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#262626] bg-[#0A0A0A] px-4 py-3 text-white lg:hidden">
           <FitCoreLogo href="/" badge="COACH" />
           <div className="flex items-center gap-2">
-            <NotificationBell variant="dark" />
+            <NotificationBell variant="dark" viewport="mobile-only" />
             <button
               type="button"
               onClick={() => void handleLogout()}

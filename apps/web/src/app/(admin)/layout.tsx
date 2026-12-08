@@ -374,7 +374,7 @@ export default function AdminLayout({
         <div className="flex items-center justify-between border-b border-[#262626] bg-[#0A0A0A] px-4 py-3 text-white lg:hidden">
           <FitCoreLogo href="/" badge="ADMIN" />
           <div className="flex items-center gap-2">
-            <NotificationBell variant="dark" />
+            <NotificationBell variant="dark" viewport="mobile-only" />
             <button
               type="button"
               aria-label="Mở menu quản trị"

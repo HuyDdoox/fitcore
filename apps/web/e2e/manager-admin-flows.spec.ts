@@ -51,12 +51,25 @@ test.describe('2-Tier Governance (BRANCH_MANAGER vs SUPER_ADMIN)', () => {
     await page.getByTestId('soft-delete-confirm').click();
     await expect(page.getByText('Đã khóa tài khoản')).toBeVisible();
 
-    // 4. Navigate to /admin/classes -> schedule a session & cancel it cleanly
+    // 4. Navigate to /admin/classes -> schedule a unique future session & verify immediate appearance (no stale cache)
     await page.goto('/admin/classes');
     await expect(page.getByRole('heading', { name: 'QUẢN LÝ MÔN HỌC & LỊCH CA DẠY' })).toBeVisible();
     await expect(page.getByText('DANH MỤC MÔN HỌC ĐANG MỞ')).toBeVisible();
     await page.getByRole('button', { name: 'XẾP LỊCH CA DẠY' }).click();
     await expect(page.getByLabel('Chọn môn học')).not.toHaveValue('');
+
+    // Pick a unique future date 12..50 days ahead so retries never collide with previous sessions
+    const daysAhead = 12 + (stamp % 35);
+    const startDt = new Date(Date.now() + daysAhead * 86_400_000);
+    startDt.setHours(10 + (stamp % 6), 0, 0, 0);
+    const endDt = new Date(startDt.getTime() + 3_600_000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const toLocal = (d: Date) =>
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+    const dtInputs = page.locator('input[type="datetime-local"]');
+    await dtInputs.nth(0).fill(toLocal(startDt));
+    await dtInputs.nth(1).fill(toLocal(endDt));
+
     await page.getByPlaceholder('Studio 01').fill(`Studio E2E ${stamp.toString().slice(-3)}`);
     await page.getByRole('button', { name: 'XÁC NHẬN XẾP LỊCH' }).click();
     await expect(page.getByText('Đã xếp lịch ca dạy mới')).toBeVisible();
@@ -85,16 +98,21 @@ test.describe('2-Tier Governance (BRANCH_MANAGER vs SUPER_ADMIN)', () => {
     await expect(page.getByText('Q1-MAIN')).toBeVisible();
     await expect(page.getByText('Q7-PMH')).toBeVisible();
 
-    // 3. /admin/reviews -> toggle hide and restore cleanly
+    // 3. /admin/reviews -> unified Community & Reviews moderation (hide with reason modal -> restore cleanly)
     await page.goto('/admin/reviews');
-    await expect(page.getByRole('heading', { name: 'DUYỆT ĐÁNH GIÁ HỘI VIÊN' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'KIỂM DUYỆT ĐÁNH GIÁ & BÀI VIẾT PHÒNG GYM' })
+    ).toBeVisible();
     const hideBtn = page.getByRole('button', { name: 'ẨN ĐÁNH GIÁ' }).first();
     await expect(hideBtn).toBeVisible();
     await hideBtn.click();
-    await expect(page.getByText('Đã ẩn bài đánh giá')).toBeVisible();
+    await page.getByTestId('soft-delete-reason').fill('Kiểm thử ẩn đánh giá E2E tự động');
+    await page.getByTestId('soft-delete-confirm').click();
+    await expect(page.getByText('Đã từ chối / ẩn đánh giá')).toBeVisible();
 
     const showBtn = page.getByRole('button', { name: 'HIỆN LẠI' }).first();
+    await expect(showBtn).toBeVisible();
     await showBtn.click();
-    await expect(page.getByText('Đã hiển thị lại đánh giá')).toBeVisible();
+    await expect(page.getByText('Đã duyệt hiển thị công khai!')).toBeVisible();
   });
 });

@@ -56,12 +56,17 @@ test.describe('Commercial Polish — Mobile Drawers, CSV Bulk Import & Password 
 
   test('Throwaway member registers, recovers password via Forgot/Reset flow, and signs in with new password', async ({
     page,
+    request,
   }) => {
+    const apiBase = (
+      process.env.NEXT_PUBLIC_API_URL ?? 'https://fitcore-api-oylw.onrender.com/api'
+    ).replace(/\/+$/, '');
     const stamp = Date.now();
     const email = `reset.e2e.${stamp}@gym.vn`;
 
-    // 1. Register throwaway account via /login?mode=register
+    // 1. Register throwaway account via /login?mode=register & verify Google 1-click Gmail button
     await page.goto('/login?mode=register');
+    await expect(page.getByTestId('google-auth-btn')).toBeVisible();
     await page.locator('#fullName').fill(`Reset E2E ${stamp.toString().slice(-4)}`);
     await page.locator('#email').fill(email);
     await page.locator('#phone').fill('0909887766');
@@ -74,12 +79,44 @@ test.describe('Commercial Polish — Mobile Drawers, CSV Bulk Import & Password 
     await page.getByRole('button', { name: 'ĐĂNG XUẤT' }).click();
     await expect(page).toHaveURL(/\/login$/);
 
-    // 3. Forgot Password -> receive reset token -> set NewPass@123456
+    // 3. Forgot Password -> verify NO resetToken leaked in public JSON -> fetch 6-digit OTP via SUPER_ADMIN Outbox
     await page.getByRole('button', { name: 'Quên mật khẩu?' }).click();
     await page.locator('#forgotEmail').fill(email);
-    await page.getByRole('button', { name: 'NHẬN MÃ KHÔI PHỤC' }).click();
+    const [forgotRes] = await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes('/auth/forgot-password') && res.request().method() === 'POST'
+      ),
+      page.getByRole('button', { name: 'NHẬN MÃ KHÔI PHỤC' }).click(),
+    ]);
+    expect(forgotRes.status()).toBe(200);
+    const forgotJson = (await forgotRes.json()) as { data?: Record<string, unknown> };
+    expect(forgotJson.data?.resetToken).toBeUndefined();
+    expect(forgotJson.data?.otp).toBeUndefined();
     await expect(page.getByText('Đã cấp mã khôi phục')).toBeVisible();
 
+    const adminLogin = await request.post(`${apiBase}/auth/login`, {
+      data: { email: 'admin@gmail.com', password: '12345678' },
+    });
+    expect(adminLogin.status()).toBe(200);
+    const adminToken = (
+      (await adminLogin.json()) as { data: { tokens: { accessToken: string } } }
+    ).data.tokens.accessToken;
+
+    const delivRes = await request.get(`${apiBase}/integrations/deliveries?limit=30`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(delivRes.status()).toBe(200);
+    const delivList = (
+      (await delivRes.json()) as {
+        data: Array<{ recipient: string; payloadPreview: string }>;
+      }
+    ).data;
+    const match = delivList.find((d) => d.recipient.toLowerCase() === email.toLowerCase());
+    expect(match).toBeTruthy();
+    const otpCode = match?.payloadPreview.match(/\b(\d{6})\b/)?.[1] ?? '';
+    expect(otpCode).toMatch(/^\d{6}$/);
+
+    await page.locator('#resetToken').fill(otpCode);
     await page.locator('#newPassword').fill('NewPass@123456');
     await page.locator('#confirmNewPassword').fill('NewPass@123456');
     await page.getByRole('button', { name: 'ĐẶT LẠI MẬT KHẨU' }).click();
@@ -159,8 +196,8 @@ test.describe('Commercial Polish — Mobile Drawers, CSV Bulk Import & Password 
     await expect(page).toHaveURL(/\/trainers$/);
     await expect(header).toHaveCount(1);
     await expect(header.getByRole('link', { name: 'HLV' })).toHaveClass(/border-\[#FF5500\]/);
-    await expect(page.locator('h1 > span').nth(0)).toContainText('ĐỘI NGŨ HLV PT');
-    await expect(page.locator('h1 > span').nth(1)).toContainText('CHỨNG CHỈ QUỐC TẾ');
+    await expect(page.locator('h1')).toContainText('ĐỘI NGŨ HUẤN LUYỆN VIÊN');
+    await expect(page.locator('h1 > span').first()).toContainText(/\(\d+ PT\)/);
 
     await expect(page.getByText('© 2026 FITCORE STUDIO VIETNAM')).toBeVisible();
     await expect(page.getByTestId('scroll-top-footer')).toBeVisible();

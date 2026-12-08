@@ -1,15 +1,34 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { AlertTriangle, ArrowRight, Eye, EyeOff, PhoneCall, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Eye, EyeOff, MailCheck, PhoneCall, ShieldAlert } from 'lucide-react';
 import { Role, type ApiResponse, type AuthResponseDto } from '@gympilot/shared';
 import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (cfg: {
+            client_id: string;
+            callback: (resp: { credential?: string }) => void;
+          }) => void;
+          renderButton: (
+            el: HTMLElement,
+            options: Record<string, string | number | boolean>
+          ) => void;
+        };
+      };
+    };
+  }
+}
 
 const loginSchema = z.object({
   email: z.string().email('Email không hợp lệ, vui lòng kiểm tra lại.'),
@@ -59,12 +78,24 @@ export default function LoginPage() {
   const [mode, setMode] = useState<'LOGIN' | 'REGISTER' | 'FORGOT'>('LOGIN');
   const [showPass, setShowPass] = useState(false);
 
-  // Forgot & Reset Password state
+  // Forgot & Reset Password (6-digit Email OTP) state
   const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtpSent, setForgotOtpSent] = useState(false);
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [forgotBusy, setForgotBusy] = useState(false);
+
+  // Google OAuth 2.0 + Gmail Register OTP state
+  const [googleClientId, setGoogleClientId] = useState('');
+  const [emailOtpLive, setEmailOtpLive] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const googleBtnHostRef = useRef<HTMLDivElement | null>(null);
+  const [registerOtp, setRegisterOtp] = useState('');
+  const [registerOtpSent, setRegisterOtpSent] = useState(false);
+  const [registerOtpBusy, setRegisterOtpBusy] = useState(false);
+  const [registerOtpCooldown, setRegisterOtpCooldown] = useState(0);
+
   const [lockedAccountInfo, setLockedAccountInfo] = useState<{
     reason: string;
     lockedAt?: string;
@@ -86,19 +117,209 @@ export default function LoginPage() {
     register,
     handleSubmit,
     setValue,
+    getValues,
+    watch,
     setError,
     clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<AuthForm>();
+
+  const watchedEmail = watch('email') ?? '';
+
+  const redirectAfterAuth = useCallback(
+    (userRole: Role) => {
+      const rawRedirect =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('redirect')
+          : null;
+      const safeMemberRedirect =
+        rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+          ? rawRedirect
+          : '/member';
+      const target =
+        userRole === Role.MEMBER
+          ? safeMemberRedirect
+          : userRole === Role.TRAINER
+            ? '/trainer'
+            : userRole === Role.RECEPTIONIST
+              ? '/admin/reception'
+              : userRole === Role.ACCOUNTANT
+                ? '/admin/finance'
+                : '/admin';
+      router.push(target);
+    },
+    [router]
+  );
+
+  const handleGoogleCredential = useCallback(
+    async (credential: string) => {
+      setGoogleBusy(true);
+      setLockedAccountInfo(null);
+      try {
+        const res = await apiClient.post<
+          ApiResponse<AuthResponseDto & { isNewUser?: boolean }>
+        >('/auth/google', { credential });
+        if (res.data.success) {
+          const { user, tokens, isNewUser } = res.data.data;
+          setAuth(tokens.accessToken, user, tokens.refreshToken);
+          toast.success(
+            isNewUser ? 'Đăng ký Gmail thành công!' : 'Đăng nhập Google thành công!',
+            `Chào mừng ${user.fullName} đến với FitCore.`
+          );
+          redirectAfterAuth(user.role);
+        }
+      } catch (err) {
+        const resData = (
+          err as {
+            response?: {
+              data?: {
+                code?: string;
+                message?: string;
+                details?: {
+                  reason?: string;
+                  lockedAt?: string;
+                  branchName?: string;
+                  contactPerson?: string;
+                  contactPhone?: string;
+                  contactEmail?: string;
+                  resolution?: string;
+                };
+              };
+            };
+          }
+        )?.response?.data;
+
+        if (resData?.code === 'ACCOUNT_LOCKED' && resData.details?.reason) {
+          setLockedAccountInfo({
+            reason: resData.details.reason,
+            lockedAt: resData.details.lockedAt,
+            branchName: resData.details.branchName,
+            contactPerson:
+              resData.details.contactPerson ?? 'Ban Quản lý & Quầy Lễ tân FitCore',
+            contactPhone: resData.details.contactPhone ?? '028 3822 8899 / 1900 636 888',
+            contactEmail: resData.details.contactEmail ?? 'support@fitcore.vn',
+            resolution:
+              resData.details.resolution ??
+              'Liên hệ trực tiếp Quầy Lễ tân hoặc Hotline chi nhánh để đối chiếu và mở khóa lại tài khoản.',
+          });
+          toast.error('Tài khoản đang tạm khóa', resData.details.reason);
+          return;
+        }
+        toast.error(
+          'Đăng nhập Google thất bại',
+          resData?.message ?? 'Không thể xác thực tài khoản Google.'
+        );
+      } finally {
+        setGoogleBusy(false);
+      }
+    },
+    [redirectAfterAuth, setAuth]
+  );
+
+  useEffect(() => {
+    void apiClient
+      .get<ApiResponse<{ googleClientId: string; emailOtpLive: boolean }>>('/auth/public-config')
+      .then((res) => {
+        if (res.data.success) {
+          setGoogleClientId(
+            res.data.data.googleClientId || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ''
+          );
+          setEmailOtpLive(Boolean(res.data.data.emailOtpLive));
+        }
+      })
+      .catch(() => {
+        if (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) {
+          setGoogleClientId(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
+        }
+      });
+  }, []);
+
+  useEffect(() => {
+    if (registerOtpCooldown <= 0) return;
+    const t = window.setTimeout(() => setRegisterOtpCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [registerOtpCooldown]);
+
+  useEffect(() => {
+    if (!googleClientId || mode === 'FORGOT' || typeof window === 'undefined') return;
+    const mountButton = () => {
+      const host = googleBtnHostRef.current;
+      const gId = window.google?.accounts?.id;
+      if (!host || !gId) return;
+      host.innerHTML = '';
+      gId.initialize({
+        client_id: googleClientId,
+        callback: (resp) => {
+          if (resp.credential) void handleGoogleCredential(resp.credential);
+        },
+      });
+      gId.renderButton(host, {
+        theme: 'filled_black',
+        size: 'large',
+        shape: 'rectangular',
+        text: mode === 'REGISTER' ? 'signup_with' : 'continue_with',
+        width: Math.min(host.clientWidth || 380, 420),
+        locale: 'vi',
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      mountButton();
+      return;
+    }
+    const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    if (existingScript) {
+      existingScript.addEventListener('load', mountButton);
+      return () => existingScript.removeEventListener('load', mountButton);
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = mountButton;
+    document.head.appendChild(script);
+  }, [googleClientId, mode, handleGoogleCredential]);
 
   const switchMode = (next: 'LOGIN' | 'REGISTER' | 'FORGOT') => {
     setMode(next);
     setLockedAccountInfo(null);
     clearErrors();
     if (next !== 'FORGOT') {
+      setForgotOtpSent(false);
       setResetToken('');
       setNewPassword('');
       setConfirmNewPassword('');
+    }
+    if (next !== 'REGISTER') {
+      setRegisterOtp('');
+      setRegisterOtpSent(false);
+    }
+  };
+
+  const handleSendRegisterOtp = async () => {
+    const emailVal = (getValues('email') ?? '').trim();
+    if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+      toast.error('Email chưa hợp lệ', 'Vui lòng nhập đúng địa chỉ Gmail trước khi lấy mã OTP.');
+      return;
+    }
+    setRegisterOtpBusy(true);
+    try {
+      const res = await apiClient.post<ApiResponse<{ message: string; emailOtpLive: boolean }>>(
+        '/auth/send-register-otp',
+        { email: emailVal }
+      );
+      if (res.data.success) {
+        setRegisterOtpSent(true);
+        setRegisterOtpCooldown(60);
+        toast.success('Đã gửi mã OTP 6 chữ số', res.data.data.message);
+      }
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể gửi mã OTP xác thực.';
+      toast.error('Gửi OTP thất bại', msg);
+    } finally {
+      setRegisterOtpBusy(false);
     }
   };
 
@@ -110,14 +331,17 @@ export default function LoginPage() {
     }
     setForgotBusy(true);
     try {
-      const res = await apiClient.post<ApiResponse<{ message: string; resetToken?: string }>>(
+      const res = await apiClient.post<ApiResponse<{ message: string }>>(
         '/auth/forgot-password',
         { email: forgotEmail.trim() }
       );
       if (res.data.success) {
-        const token = res.data.data.resetToken ?? '';
-        setResetToken(token);
-        toast.success('Đã cấp mã khôi phục', 'Nhập mật khẩu mới bên dưới để hoàn tất đặt lại.');
+        setForgotOtpSent(true);
+        setResetToken('');
+        toast.success(
+          'Đã cấp mã khôi phục',
+          'Mã OTP 6 chữ số đã được gửi về hộp thư Email của bạn (hiệu lực 10 phút).'
+        );
       }
     } catch (err) {
       const msg =
@@ -131,8 +355,8 @@ export default function LoginPage() {
 
   const handleConfirmResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resetToken.trim()) {
-      toast.error('Thiếu mã xác thực', 'Vui lòng nhập mã khôi phục đã nhận.');
+    if (!/^\d{6}$/.test(resetToken.trim())) {
+      toast.error('Mã OTP chưa đúng định dạng', 'Vui lòng nhập đủ 6 chữ số OTP gửi về Email.');
       return;
     }
     if (newPassword.length < 8) {
@@ -146,7 +370,8 @@ export default function LoginPage() {
     setForgotBusy(true);
     try {
       const res = await apiClient.post<ApiResponse<{ message: string }>>('/auth/reset-password', {
-        resetToken: resetToken.trim(),
+        email: forgotEmail.trim(),
+        otp: resetToken.trim(),
         newPassword,
       });
       if (res.data.success) {
@@ -154,6 +379,7 @@ export default function LoginPage() {
         setValue('email', forgotEmail.trim());
         setValue('password', '');
         setForgotEmail('');
+        setForgotOtpSent(false);
         setResetToken('');
         setNewPassword('');
         setConfirmNewPassword('');
@@ -162,7 +388,7 @@ export default function LoginPage() {
     } catch (err) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        'Mã khôi phục không hợp lệ hoặc đã hết hạn.';
+        'Mã OTP không hợp lệ hoặc đã hết hạn.';
       toast.error('Đặt lại mật khẩu thất bại', msg);
     } finally {
       setForgotBusy(false);
@@ -272,6 +498,7 @@ export default function LoginPage() {
         email: parsed.data.email,
         phone: parsed.data.phone || undefined,
         password: parsed.data.password,
+        otpCode: registerOtp.trim() || undefined,
       });
       if (response.data.success) {
         const { user, tokens } = response.data.data;
@@ -432,7 +659,7 @@ export default function LoginPage() {
 
           {mode === 'FORGOT' ? (
             <div className="mt-6 space-y-5">
-              {!resetToken ? (
+              {!forgotOtpSent ? (
                 <form onSubmit={(e) => void handleRequestResetToken(e)} className="space-y-4">
                   <div>
                     <label htmlFor="forgotEmail" className="mb-1.5 block text-xs font-semibold text-zinc-300">
@@ -444,7 +671,7 @@ export default function LoginPage() {
                       required
                       value={forgotEmail}
                       onChange={(e) => setForgotEmail(e.target.value)}
-                      placeholder="nguyenvanan@email.com"
+                      placeholder="nguyenvanan@gmail.com"
                       className="w-full border border-[#262626] bg-[#161616] px-4 py-3 text-sm text-white outline-none focus:border-[#FF5500]"
                     />
                   </div>
@@ -460,20 +687,23 @@ export default function LoginPage() {
               ) : (
                 <form onSubmit={(e) => void handleConfirmResetPassword(e)} className="space-y-4">
                   <div className="border border-[#16A34A] bg-[#16A34A]/10 p-3 text-xs text-zinc-200">
-                    Mã xác thực khôi phục đã được cấp cho <strong>{forgotEmail}</strong>. Nhập mật
-                    khẩu mới bên dưới để hoàn tất.
+                    Mã OTP 6 chữ số đã được gửi về <strong>{forgotEmail}</strong> (hiệu lực 10 phút).
+                    Nhập mã OTP từ hộp thư và đặt mật khẩu mới bên dưới.
                   </div>
                   <div>
                     <label htmlFor="resetToken" className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                      Mã xác thực *
+                      Mã OTP 6 chữ số từ Email *
                     </label>
                     <input
                       id="resetToken"
                       type="text"
+                      inputMode="numeric"
+                      maxLength={6}
                       required
                       value={resetToken}
-                      onChange={(e) => setResetToken(e.target.value)}
-                      className="w-full border border-[#262626] bg-[#161616] px-4 py-2.5 font-mono text-xs text-zinc-300 outline-none focus:border-[#FF5500]"
+                      onChange={(e) => setResetToken(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Nhập 6 chữ số OTP..."
+                      className="w-full border border-[#262626] bg-[#161616] px-4 py-3 font-mono text-sm tracking-[0.35em] text-white outline-none focus:border-[#FF5500]"
                     />
                   </div>
                   <div>
@@ -526,7 +756,63 @@ export default function LoginPage() {
               </button>
             </div>
           ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
+          <div className="mt-6 space-y-5">
+            {/* 1-Click Google OAuth (Gmail) */}
+            <div>
+              {googleClientId ? (
+                <div
+                  data-testid="google-auth-btn"
+                  className="flex min-h-[44px] w-full items-center justify-center border border-[#262626] bg-[#161616] p-1"
+                >
+                  <div ref={googleBtnHostRef} className="flex w-full justify-center" />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="google-auth-btn"
+                  disabled={googleBusy}
+                  onClick={() =>
+                    toast.info(
+                      'Chưa gắn Google Client ID',
+                      'Quản trị viên vui lòng dán Google OAuth Client ID tại /admin/integrations để kích hoạt nút đăng nhập Gmail 1 chạm.'
+                    )
+                  }
+                  className="flex w-full items-center justify-center gap-3 border border-[#262626] bg-[#161616] px-4 py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:border-[#FF5500] hover:bg-[#1F1F1F] disabled:opacity-50"
+                >
+                  <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                    />
+                  </svg>
+                  <span>
+                    {mode === 'REGISTER'
+                      ? 'ĐĂNG KÝ NHANH BẰNG GOOGLE (GMAIL)'
+                      : 'TIẾP TỤC VỚI GOOGLE (GMAIL)'}
+                  </span>
+                </button>
+              )}
+
+              <div className="mt-4 flex items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                <span className="h-px flex-1 bg-[#262626]" />
+                <span>HOẶC DÙNG EMAIL &amp; MẬT KHẨU</span>
+                <span className="h-px flex-1 bg-[#262626]" />
+              </div>
+            </div>
+
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
             {mode === 'REGISTER' && (
               <div>
                 <label htmlFor="fullName" className="mb-1.5 block text-xs font-semibold text-zinc-300">
@@ -547,19 +833,62 @@ export default function LoginPage() {
 
             <div>
               <label htmlFor="email" className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                Email *
+                Email / Gmail *
               </label>
-              <input
-                id="email"
-                type="email"
-                placeholder="nguyenvanan@email.com"
-                {...register('email')}
-                className="w-full border border-[#262626] bg-[#161616] px-4 py-3 text-sm text-white outline-none focus:border-[#FF5500]"
-              />
+              <div className="flex gap-2">
+                <input
+                  id="email"
+                  type="email"
+                  placeholder="nguyenvanan@gmail.com"
+                  {...register('email')}
+                  className="w-full border border-[#262626] bg-[#161616] px-4 py-3 text-sm text-white outline-none focus:border-[#FF5500]"
+                />
+                {mode === 'REGISTER' && (
+                  <button
+                    type="button"
+                    data-testid="send-register-otp-btn"
+                    disabled={registerOtpBusy || registerOtpCooldown > 0}
+                    onClick={() => void handleSendRegisterOtp()}
+                    className="inline-flex shrink-0 items-center gap-1.5 border border-[#FF5500] bg-[#161616] px-3 py-2 text-[11px] font-extrabold uppercase text-[#FF5500] transition hover:bg-[#FF5500] hover:text-white disabled:opacity-50"
+                  >
+                    <MailCheck className="h-3.5 w-3.5" />
+                    <span>
+                      {registerOtpBusy
+                        ? '...'
+                        : registerOtpCooldown > 0
+                          ? `${registerOtpCooldown}s`
+                          : 'GỬI OTP'}
+                    </span>
+                  </button>
+                )}
+              </div>
               {errors.email && (
                 <p className="mt-1 text-xs text-[#DC2626]">{errors.email.message}</p>
               )}
             </div>
+
+            {mode === 'REGISTER' &&
+              (registerOtpSent ||
+                (emailOtpLive && watchedEmail.trim().toLowerCase().endsWith('@gmail.com'))) && (
+                <div>
+                  <label
+                    htmlFor="registerOtp"
+                    className="mb-1.5 block text-xs font-semibold text-[#FF5500]"
+                  >
+                    Mã xác thực OTP 6 chữ số gửi về Gmail {emailOtpLive ? '*' : '(Tùy chọn)'}
+                  </label>
+                  <input
+                    id="registerOtp"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={registerOtp}
+                    onChange={(e) => setRegisterOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Nhập 6 chữ số OTP trong hộp thư Gmail..."
+                    className="w-full border border-[#FF5500] bg-[#161616] px-4 py-3 font-mono text-sm tracking-[0.3em] text-white outline-none"
+                  />
+                </div>
+              )}
 
             {mode === 'REGISTER' && (
               <div>
@@ -647,6 +976,7 @@ export default function LoginPage() {
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
+          </div>
           )}
         </div>
       </div>

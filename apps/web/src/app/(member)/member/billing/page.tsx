@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { Copy, CreditCard, ExternalLink, FileText, Plus, QrCode, X } from 'lucide-react';
+import { Clock, Copy, CreditCard, ExternalLink, FileText, Plus, QrCode, X, XCircle } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { InvoiceDetailModal } from '@/components/invoices/InvoiceDetailModal';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
@@ -21,6 +21,7 @@ interface MemberPaymentItem {
   status: string;
   providerRef?: string | null;
   sandboxToken?: string | null;
+  expiresAt?: string | null;
   paidAt: string | null;
   createdAt: string;
   membership?: { plan?: { name: string } };
@@ -55,6 +56,8 @@ export default function MemberBillingPage() {
   const [loading, setLoading] = useState(true);
   const [qrInvoice, setQrInvoice] = useState<MemberPaymentItem | null>(null);
   const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
   const loadPayments = useCallback(async (silent = false) => {
     try {
@@ -74,8 +77,8 @@ export default function MemberBillingPage() {
             );
             return null;
           }
-          if (updated && updated.status === 'FAILED') {
-            toast.error('Giao dịch đã bị hủy', `Hóa đơn ${updated.invoiceCode} chưa thanh toán.`);
+          if (updated && (updated.status === 'FAILED' || updated.status === 'CANCELLED')) {
+            toast.error('Giao dịch đã bị hủy', `Hóa đơn ${updated.invoiceCode} đã được hủy hoặc hết hạn.`);
             return null;
           }
           return updated ?? curr;
@@ -120,6 +123,43 @@ export default function MemberBillingPage() {
     .filter((p) => p.status === 'PAID')
     .reduce((sum, p) => sum + p.discountAmount, 0);
 
+  useEffect(() => {
+    const hasPending = payments.some((p) => p.status === 'PENDING');
+    if (!hasPending && !qrInvoice) return;
+    const t = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [payments, qrInvoice]);
+
+  const handleCancelPending = async (p: MemberPaymentItem) => {
+    setCancellingId(p.id);
+    try {
+      const res = await apiClient.post<ApiResponse<{ status: string }>>(`/payments/${p.id}/cancel`, {
+        reason: 'Hội viên tự hủy đơn chờ thanh toán tại trang Hóa đơn.',
+      });
+      if (res.data.success) {
+        toast.info('Đã hủy đơn chờ thanh toán', `Hóa đơn ${p.invoiceCode} đã được hủy.`);
+        if (qrInvoice?.id === p.id) setQrInvoice(null);
+        await loadPayments(true);
+      }
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Không thể hủy đơn chờ thanh toán.';
+      toast.error('Hủy đơn thất bại', msg);
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const formatRemainingTtl = (p: MemberPaymentItem): string | null => {
+    if (p.status !== 'PENDING') return null;
+    const expMs = p.expiresAt
+      ? new Date(p.expiresAt).getTime()
+      : new Date(p.createdAt).getTime() + 15 * 60 * 1000;
+    const sec = Math.max(0, Math.floor((expMs - nowTick) / 1000));
+    return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  };
+
   const copyMemo = (memo: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       void navigator.clipboard.writeText(memo);
@@ -137,7 +177,7 @@ export default function MemberBillingPage() {
           <h1 className="text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">HÓA ĐƠN CỦA TÔI</h1>
         </div>
         <div className="flex items-center gap-2.5">
-          <NotificationBell variant="light" />
+          <NotificationBell variant="light" viewport="desktop-only" />
           <Link
             href="/checkout"
             className="inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00]"
@@ -258,6 +298,11 @@ export default function MemberBillingPage() {
                         >
                           {p.status}
                         </span>
+                        {p.status === 'PENDING' && (
+                          <p className="mt-1 flex items-center gap-1 font-mono text-[10px] font-bold text-[#FF5500]">
+                            <Clock className="h-3 w-3" /> {formatRemainingTtl(p)}
+                          </p>
+                        )}
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
@@ -269,13 +314,25 @@ export default function MemberBillingPage() {
                             <FileText className="h-3.5 w-3.5" /> CHI TIẾT / IN
                           </button>
                           {p.status === 'PENDING' && p.method === 'BANK_TRANSFER' && (
-                            <button
-                              type="button"
-                              onClick={() => setQrInvoice(p)}
-                              className="inline-flex items-center gap-1.5 bg-[#FF5500] px-3 py-1.5 text-[10px] font-extrabold uppercase text-white hover:bg-[#E04B00]"
-                            >
-                              <QrCode className="h-3.5 w-3.5" /> VIETQR
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setQrInvoice(p)}
+                                className="inline-flex items-center gap-1.5 bg-[#FF5500] px-3 py-1.5 text-[10px] font-extrabold uppercase text-white hover:bg-[#E04B00]"
+                              >
+                                <QrCode className="h-3.5 w-3.5" /> VIETQR
+                              </button>
+                              <button
+                                type="button"
+                                data-testid="cancel-pending-payment"
+                                disabled={cancellingId === p.id}
+                                onClick={() => void handleCancelPending(p)}
+                                className="inline-flex items-center gap-1 border border-[#DC2626] bg-white px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white disabled:opacity-50"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                {cancellingId === p.id ? '...' : 'HỦY ĐƠN CHỜ'}
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>

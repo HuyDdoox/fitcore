@@ -223,7 +223,7 @@ export default function TrainerProfilePage() {
               ? `${data.stats.avgRating} (${data.stats.reviewCount} đánh giá)`
               : 'Chưa có đánh giá'}
           </span>
-          <NotificationBell variant="light" />
+          <NotificationBell variant="light" viewport="desktop-only" />
         </div>
       </header>
 

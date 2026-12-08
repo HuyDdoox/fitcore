@@ -22,6 +22,26 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     const fullName = `Audit Member ${shortId}`;
     const email = `audit.e2e.${stamp}@gym.vn`;
 
+    // 0. Ensure SePay gateway & webhook key are active for this SePay E2E test, and always restore SANDBOX afterward
+    const adminLoginRes = await request.post(`${API_BASE}/auth/login`, {
+      data: { email: 'admin@gmail.com', password: '12345678' },
+    });
+    expect(adminLoginRes.status()).toBe(200);
+    const adminToken = (
+      (await adminLoginRes.json()) as { data: { tokens: { accessToken: string } } }
+    ).data.tokens.accessToken;
+    const sepayTestKey = 'fitcore-e2e-sepay-key';
+
+    const enableSepayRes = await request.put(`${API_BASE}/integrations/settings`, {
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+      },
+      data: { activeGateway: 'SEPAY', sepayWebhookApiKey: sepayTestKey },
+    });
+    expect(enableSepayRes.status()).toBe(200);
+
+    try {
     // 1. Register fresh member
     await page.goto('/login?mode=register');
     await page.locator('#fullName').fill(fullName);
@@ -44,7 +64,8 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     await useNowLink.click();
     await expect(page).toHaveURL(/\/checkout\?voucherId=/);
 
-    // 3. Create BANK_TRANSFER VietQR invoice on /checkout & capture exact invoiceCode + finalAmount
+    // 3. Accept E-Contract & Create BANK_TRANSFER VietQR invoice on /checkout
+    await page.getByTestId('checkout-econtract-checkbox').check();
     const submitBtn = page.getByRole('button', { name: 'XÁC NHẬN THANH TOÁN' });
     await expect(submitBtn).toBeEnabled();
     const [checkoutRes] = await Promise.all([
@@ -72,32 +93,13 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     await expect(invoiceRow).toBeVisible();
     await expect(invoiceRow.getByText('PENDING')).toBeVisible();
 
-    await invoiceRow.getByRole('button', { name: 'XEM VIETQR' }).click();
+    await invoiceRow.getByRole('button', { name: 'VIETQR' }).click();
     const billingQr = page.locator('img[alt^="VietQR"]');
     await expect(billingQr).toBeVisible();
     await expect(billingQr).toHaveAttribute('src', /qr\.sepay\.vn\/img/);
     await expect(page.getByRole('button', { name: transferContent })).toBeVisible();
 
-    // 5. Ensure SePay webhook API key is configured on live API & fire real SePay Webhook POST
-    const adminLoginRes = await request.post(`${API_BASE}/auth/login`, {
-      data: { email: 'admin@gmail.com', password: '12345678' },
-    });
-    expect(adminLoginRes.status()).toBe(200);
-    const adminLoginJson = (await adminLoginRes.json()) as {
-      data: { tokens: { accessToken: string } };
-    };
-    const adminToken = adminLoginJson.data.tokens.accessToken;
-    const sepayTestKey = 'fitcore-e2e-sepay-key';
-
-    const updateCfgRes = await request.put(`${API_BASE}/integrations/settings`, {
-      headers: {
-        Authorization: `Bearer ${adminToken}`,
-        'Content-Type': 'application/json',
-      },
-      data: { sepayWebhookApiKey: sepayTestKey },
-    });
-    expect(updateCfgRes.status()).toBe(200);
-
+    // 5. Fire real SePay Webhook POST using the configured SePay API key
     const webhookRes = await request.post(`${API_BASE}/payments/webhook/sepay`, {
       headers: {
         Authorization: `Apikey ${sepayTestKey}`,
@@ -148,6 +150,15 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
 
     expect(pageErrors).toEqual([]);
     expect(serverErrors).toEqual([]);
+    } finally {
+      await request.put(`${API_BASE}/integrations/settings`, {
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          'Content-Type': 'application/json',
+        },
+        data: { activeGateway: 'SANDBOX' },
+      });
+    }
   });
 
   test('Workflow 5+8: Trainer Profile + Super Admin Plans, Vouchers, Banners CMS & Member 360° Freeze/Unfreeze (0 JS/500 errors)', async ({

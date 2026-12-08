@@ -115,7 +115,7 @@ export default function MemberLayout({
         <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#262626] bg-[#0A0A0A] px-4 py-3 text-white lg:hidden print:hidden">
           <FitCoreLogo href="/" />
           <div className="flex items-center gap-2">
-            <NotificationBell variant="dark" />
+            <NotificationBell variant="dark" viewport="mobile-only" />
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}

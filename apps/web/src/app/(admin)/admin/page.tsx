@@ -130,7 +130,7 @@ export default function AdminOverviewPage() {
           >
             <Download className="h-3.5 w-3.5" /> XUẤT BÁO CÁO
           </button>
-          <NotificationBell variant="light" />
+          <NotificationBell variant="light" viewport="desktop-only" />
           <button
             type="button"
             aria-label="Hồ sơ cá nhân quản trị"

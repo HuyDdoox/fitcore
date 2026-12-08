@@ -243,7 +243,7 @@ export default function AdminPaymentsCheckInPage() {
             {canCheckIn ? 'THANH TOÁN & CHECK-IN QR' : 'ĐỐI SOÁT HÓA ĐƠN & HOÀN TIỀN'}
           </h1>
         </div>
-        <NotificationBell variant="light" />
+        <NotificationBell variant="light" viewport="desktop-only" />
       </header>
 
       <main className="space-y-6 p-6">
@@ -504,7 +504,7 @@ export default function AdminPaymentsCheckInPage() {
                               </button>
                             </>
                           )}
-                          {p.status === 'PAID' && canRefund && (
+                          {p.status === 'PAID' && canRefund && p.finalAmount > 0 && (
                             <button
                               type="button"
                               aria-label="HOÀN TIỀN"

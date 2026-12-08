@@ -25,9 +25,11 @@ test.describe('Role ACCOUNTANT End-to-End Finance, Refund & AuditLog Flows', () 
     const plansRes = await request.get(`${API_BASE}/plans`);
     expect(plansRes.status()).toBe(200);
     const plansJson = (await plansRes.json()) as {
-      data: Array<{ id: string; isActive?: boolean }>;
+      data: Array<{ id: string; price?: number; isActive?: boolean }>;
     };
-    const planId = plansJson.data.find((p) => p.isActive !== false)?.id ?? plansJson.data[0].id;
+    const planId =
+      plansJson.data.find((p) => p.isActive !== false && (p.price ?? 0) > 0)?.id ??
+      plansJson.data[0].id;
 
     const memberRes = await request.post(`${API_BASE}/members`, {
       headers: { Authorization: `Bearer ${recToken}` },

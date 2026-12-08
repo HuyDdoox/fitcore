@@ -53,15 +53,36 @@ function NotificationKindIcon({ kind }: { kind: NotificationVisualKind }) {
   }
 }
 
-export function NotificationBell({ variant = 'light' }: { variant?: 'light' | 'dark' }) {
+export function NotificationBell({
+  variant = 'light',
+  viewport = 'all',
+}: {
+  variant?: 'light' | 'dark';
+  viewport?: 'all' | 'mobile-only' | 'desktop-only';
+}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
+  const [isDesktop, setIsDesktop] = useState(true);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<'ALL' | 'UNREAD'>('ALL');
   const [busyAll, setBusyAll] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (viewport === 'all' || typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, [viewport]);
+
+  const shouldRender =
+    viewport === 'all' ||
+    (viewport === 'desktop-only' && isDesktop) ||
+    (viewport === 'mobile-only' && !isDesktop);
 
   const queryKey = ['user-notifications', user?.id ?? 'anon'] as const;
 
@@ -81,7 +102,7 @@ export function NotificationBell({ variant = 'light' }: { variant?: 'light' | 'd
         total: res.data.meta?.total ?? items.length,
       };
     },
-    enabled: Boolean(user),
+    enabled: Boolean(user) && shouldRender,
     staleTime: 20_000,
     retry: false,
   });
@@ -108,7 +129,7 @@ export function NotificationBell({ variant = 'light' }: { variant?: 'light' | 'd
     };
   }, [open]);
 
-  if (!user) return null;
+  if (!user || !shouldRender) return null;
 
   const markSingleRead = async (id: string, showToast = true) => {
     type BellCache = {
