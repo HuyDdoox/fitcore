@@ -25,10 +25,13 @@ import { integrationRoutes } from './modules/integrations/integrations.routes.js
 import { uploadRoutes, UPLOADS_ROOT_DIR } from './modules/uploads/upload.routes.js';
 import { realtimeRoutes } from './modules/realtime/realtime.routes.js';
 import { performanceMiddleware } from './middlewares/performance.middleware.js';
+import { apiRateLimiter, helmetMiddleware } from './middlewares/security.middleware.js';
 import { authMiddleware } from './middlewares/auth.middleware.js';
 
 export const app: Express = express();
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use(helmetMiddleware);
 
 const allowedOrigins = [
   ...env.CLIENT_URL.split(',')
@@ -56,6 +59,7 @@ app.use(
 );
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+app.use(API_PREFIX, apiRateLimiter);
 app.use(performanceMiddleware);
 app.use(
   '/uploads',

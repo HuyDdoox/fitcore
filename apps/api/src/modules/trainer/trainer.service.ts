@@ -490,29 +490,29 @@ export class TrainerService {
         COMPLETED: `Hoàn thành buổi tập PT 1:1 cùng ${booking.trainer.user.fullName}`,
         CANCELLED: `Lịch hẹn PT 1:1 ngày ${formattedTime} đã bị hủy`,
       };
-      const cancelSupportContact =
-        input.status === 'CANCELLED'
-          ? await resolveSupportContact(booking.branchId, 'MEMBER')
-          : null;
-      const contentMap: Record<typeof input.status, string> = {
-        CONFIRMED: `Buổi tập PT của bạn vào lúc ${formattedTime} (${booking.durationMin} phút) đã được xác nhận.`,
-        COMPLETED: input.note
+      let notificationContent: string;
+      if (input.status === 'CONFIRMED') {
+        notificationContent = `Buổi tập PT của bạn vào lúc ${formattedTime} (${booking.durationMin} phút) đã được xác nhận.`;
+      } else if (input.status === 'COMPLETED') {
+        notificationContent = input.note
           ? `Ghi chú sau buổi tập từ HLV: ${input.note}`
-          : `Cảm ơn bạn đã hoàn thành buổi tập lúc ${formattedTime}.`,
-        CANCELLED: formatThreePartNotice({
+          : `Cảm ơn bạn đã hoàn thành buổi tập lúc ${formattedTime}.`;
+      } else {
+        const cancelSupportContact = await resolveSupportContact(booking.branchId, 'MEMBER');
+        notificationContent = formatThreePartNotice({
           summary: `Lịch tập PT 1:1 cùng HLV ${booking.trainer.user.fullName} lúc ${formattedTime} đã bị hủy.`,
           reason: input.note?.trim() || 'HLV có lịch công tác hoặc thay đổi ca dạy đột xuất',
-          contact: cancelSupportContact!,
+          contact: cancelSupportContact,
           resolution:
             'Buổi tập PT của bạn KHÔNG bị trừ lượt. Vui lòng đặt lại khung giờ khác tại mục HLV cá nhân (/member/trainers) hoặc liên hệ Quầy Lễ tân để được xếp lịch ưu tiên.',
-        }),
-      };
+        });
+      }
 
       notificationService.createWithDedupe({
         userId: booking.member.userId,
         type: NotificationType.BOOKING_CONFIRMATION,
         title: titleMap[input.status],
-        content: contentMap[input.status],
+        content: notificationContent,
         dedupeKey: `pt_${updated.id}_${input.status}`,
       });
 
@@ -522,7 +522,7 @@ export class TrainerService {
           phone: booking.member.user.phone,
           fullName: booking.member.user.fullName,
           title: titleMap[input.status],
-          message: contentMap[input.status],
+          message: notificationContent,
           eventKey: `pt_${updated.id}_${input.status}`,
         });
       }

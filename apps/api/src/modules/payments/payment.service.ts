@@ -1222,6 +1222,26 @@ export class PaymentService {
         }
       }
 
+      // Auto-expire PENDING QR payments past 15-minute TTL
+      const expiresAtDate = new Date(payment.createdAt.getTime() + PENDING_PAYMENT_TTL_MS);
+      if (payment.status === 'PENDING' && Date.now() > expiresAtDate.getTime()) {
+        await prisma.$transaction([
+          prisma.payment.update({
+            where: { id: payment.id },
+            data: { status: 'CANCELLED', note: 'QR_TTL_EXPIRED_15M: Tự động hủy sau 15 phút chưa thanh toán.' },
+          }),
+          prisma.membership.updateMany({
+            where: { id: payment.membershipId, status: 'PENDING_PAYMENT' },
+            data: { status: 'CANCELLED' },
+          }),
+        ]);
+        const expiredRefreshed = await prisma.payment.findUnique({
+          where: { id: paymentId },
+          include: { member: { select: { userId: true } } },
+        });
+        if (expiredRefreshed) payment = expiredRefreshed;
+      }
+
       return {
         id: payment.id,
         invoiceCode: payment.invoiceCode,
@@ -1229,6 +1249,8 @@ export class PaymentService {
         finalAmount: payment.finalAmount,
         paidAt: payment.paidAt,
         providerRef: payment.providerRef,
+        createdAt: payment.createdAt,
+        expiresAt: payment.status === 'PENDING' ? expiresAtDate.toISOString() : null,
         sandboxToken: payment.status === 'PENDING' ? this.createSandboxToken(payment.id) : null,
       };
     }
@@ -1240,6 +1262,15 @@ export class PaymentService {
     if (actor.role === Role.MEMBER && payment.memberId !== actor.id) {
       throw new PaymentError('Bạn không có quyền xem giao dịch của người khác.', 403, 'FORBIDDEN');
     }
+    const memExpiresAt = new Date(payment.createdAt.getTime() + PENDING_PAYMENT_TTL_MS);
+    if (payment.status === PaymentStatus.PENDING && Date.now() > memExpiresAt.getTime()) {
+      payment.status = PaymentStatus.CANCELLED;
+      payment.note = 'QR_TTL_EXPIRED_15M: Tự động hủy sau 15 phút chưa thanh toán.';
+      const sub = membershipStore.get(payment.membershipId);
+      if (sub && sub.status === MembershipStatus.PENDING_PAYMENT) {
+        sub.status = MembershipStatus.CANCELLED;
+      }
+    }
     return {
       id: payment.id,
       invoiceCode: payment.invoiceCode,
@@ -1247,7 +1278,123 @@ export class PaymentService {
       finalAmount: payment.finalAmount,
       paidAt: payment.paidAt,
       providerRef: payment.providerRef ?? null,
+      createdAt: payment.createdAt,
+      expiresAt: payment.status === PaymentStatus.PENDING ? memExpiresAt.toISOString() : null,
       sandboxToken: payment.status === PaymentStatus.PENDING ? this.createSandboxToken(payment.id) : null,
+    };
+  }
+
+  async cancelPendingPayment(paymentId: string, actor: AuthenticatedUser, reason?: string) {
+    const cancelNote =
+      reason?.trim() ||
+      (actor.role === Role.MEMBER
+        ? 'Hội viên chủ động hủy đơn chờ thanh toán.'
+        : 'Nhân viên hủy đơn chờ thanh toán.');
+
+    if (await isDatabaseReachable()) {
+      const payment = await prisma.payment.findUnique({
+        where: { id: paymentId },
+        include: { member: { select: { userId: true } } },
+      });
+      if (!payment) {
+        throw new PaymentError('Không tìm thấy hóa đơn thanh toán.', 404, 'NOT_FOUND');
+      }
+      if (actor.role === Role.MEMBER && payment.member.userId !== actor.id) {
+        throw new PaymentError('Bạn không có quyền hủy hóa đơn của hội viên khác.', 403, 'FORBIDDEN');
+      }
+      if (
+        actor.role !== Role.MEMBER &&
+        actor.role !== Role.SUPER_ADMIN &&
+        actor.role !== Role.ACCOUNTANT &&
+        !actor.branchIds.includes(payment.branchId)
+      ) {
+        throw new PaymentError('Không có quyền hủy hóa đơn thuộc chi nhánh khác.', 403, 'FORBIDDEN_BRANCH_SCOPE');
+      }
+      if (payment.status !== 'PENDING') {
+        throw new PaymentError(
+          'Chỉ có thể hủy hóa đơn đang ở trạng thái chờ thanh toán (PENDING).',
+          409,
+          'CONFLICT'
+        );
+      }
+
+      const [updatedPayment] = await prisma.$transaction([
+        prisma.payment.update({
+          where: { id: payment.id },
+          data: { status: 'CANCELLED', note: cancelNote },
+        }),
+        prisma.membership.updateMany({
+          where: { id: payment.membershipId, status: 'PENDING_PAYMENT' },
+          data: { status: 'CANCELLED' },
+        }),
+        prisma.subscriptionEvent.create({
+          data: {
+            membershipId: payment.membershipId,
+            type: 'CANCELLED',
+            reason: cancelNote,
+            actorId: actor.id,
+          },
+        }),
+      ]);
+
+      await auditService.log({
+        actorId: actor.id,
+        actorRole: actor.role,
+        branchId: payment.branchId,
+        action: 'PAYMENT_CANCELLED',
+        entityType: 'PAYMENT',
+        entityId: payment.id,
+        outcome: AuditOutcome.SUCCESS,
+        afterJson: { invoiceCode: payment.invoiceCode, reason: cancelNote },
+      });
+
+      return {
+        id: updatedPayment.id,
+        invoiceCode: updatedPayment.invoiceCode,
+        status: updatedPayment.status,
+        note: updatedPayment.note,
+      };
+    }
+
+    const payment = paymentStore.get(paymentId);
+    if (!payment) {
+      throw new PaymentError('Không tìm thấy hóa đơn thanh toán.', 404, 'NOT_FOUND');
+    }
+    if (actor.role === Role.MEMBER && payment.memberId !== actor.id) {
+      throw new PaymentError('Bạn không có quyền hủy hóa đơn của hội viên khác.', 403, 'FORBIDDEN');
+    }
+    if (payment.status !== PaymentStatus.PENDING) {
+      throw new PaymentError(
+        'Chỉ có thể hủy hóa đơn đang ở trạng thái chờ thanh toán (PENDING).',
+        409,
+        'CONFLICT'
+      );
+    }
+
+    payment.status = PaymentStatus.CANCELLED;
+    payment.note = cancelNote;
+    const sub = membershipStore.get(payment.membershipId);
+    if (sub && sub.status === MembershipStatus.PENDING_PAYMENT) {
+      sub.status = MembershipStatus.CANCELLED;
+      sub.events.push({ type: SubscriptionEventType.CANCELLED, reason: cancelNote, at: new Date() });
+    }
+
+    await auditService.log({
+      actorId: actor.id,
+      actorRole: actor.role,
+      branchId: payment.branchId,
+      action: 'PAYMENT_CANCELLED',
+      entityType: 'PAYMENT',
+      entityId: payment.id,
+      outcome: AuditOutcome.SUCCESS,
+      afterJson: { invoiceCode: payment.invoiceCode, reason: cancelNote },
+    });
+
+    return {
+      id: payment.id,
+      invoiceCode: payment.invoiceCode,
+      status: payment.status,
+      note: payment.note,
     };
   }
 
@@ -1275,16 +1422,32 @@ export class PaymentService {
       if (!payment) {
         throw new PaymentError('Không tìm thấy giao dịch thanh toán.', 404, 'NOT_FOUND');
       }
+      const expiresAt = new Date(payment.createdAt.getTime() + PENDING_PAYMENT_TTL_MS);
+      let currentStatus = payment.status;
+      if (currentStatus === 'PENDING' && Date.now() > expiresAt.getTime()) {
+        await prisma.$transaction([
+          prisma.payment.update({
+            where: { id: payment.id },
+            data: { status: 'CANCELLED', note: 'QR_TTL_EXPIRED_15M: Hết hạn sau 15 phút.' },
+          }),
+          prisma.membership.updateMany({
+            where: { id: payment.membershipId, status: 'PENDING_PAYMENT' },
+            data: { status: 'CANCELLED' },
+          }),
+        ]);
+        currentStatus = 'CANCELLED';
+      }
       return {
         paymentId: payment.id,
         invoiceCode: payment.invoiceCode,
-        status: payment.status,
+        status: currentStatus,
         subtotalAmount: payment.subtotalAmount,
         discountAmount: payment.discountAmount,
         finalAmount: payment.finalAmount,
         paidAt: payment.paidAt,
         providerRef: payment.providerRef,
         createdAt: payment.createdAt,
+        expiresAt: currentStatus === 'PENDING' ? expiresAt.toISOString() : null,
         planName: payment.membership.plan.name,
         branchName: payment.branch.name,
         sandboxEnabled: process.env.NODE_ENV === 'test' || settings.activeGateway === 'SANDBOX',
@@ -1360,6 +1523,8 @@ export class PaymentService {
     let branchId = 'branch_q1';
     let createdById = 'usr_sa_01';
     let existingProviderRef: string | null = null;
+    let createdAt = new Date();
+    let membershipId = '';
 
     if (await isDatabaseReachable()) {
       const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
@@ -1372,6 +1537,8 @@ export class PaymentService {
       branchId = payment.branchId;
       createdById = payment.createdById;
       existingProviderRef = payment.providerRef;
+      createdAt = payment.createdAt;
+      membershipId = payment.membershipId;
     } else {
       const payment = paymentStore.get(paymentId);
       if (!payment) {
@@ -1383,6 +1550,41 @@ export class PaymentService {
       branchId = payment.branchId;
       createdById = payment.createdById;
       existingProviderRef = payment.providerRef ?? null;
+      createdAt = payment.createdAt;
+      membershipId = payment.membershipId;
+    }
+
+    if (
+      (status === 'PENDING' || status === PaymentStatus.PENDING) &&
+      Date.now() > createdAt.getTime() + PENDING_PAYMENT_TTL_MS
+    ) {
+      if (await isDatabaseReachable()) {
+        await prisma.$transaction([
+          prisma.payment.update({
+            where: { id: paymentId },
+            data: { status: 'CANCELLED', note: 'QR_TTL_EXPIRED_15M: Mã QR đã hết hạn sau 15 phút.' },
+          }),
+          prisma.membership.updateMany({
+            where: { id: membershipId, status: 'PENDING_PAYMENT' },
+            data: { status: 'CANCELLED' },
+          }),
+        ]);
+      } else {
+        const p = paymentStore.get(paymentId);
+        if (p) {
+          p.status = PaymentStatus.CANCELLED;
+          p.note = 'QR_TTL_EXPIRED_15M: Mã QR đã hết hạn sau 15 phút.';
+        }
+        const sub = membershipStore.get(membershipId);
+        if (sub && sub.status === MembershipStatus.PENDING_PAYMENT) {
+          sub.status = MembershipStatus.CANCELLED;
+        }
+      }
+      throw new PaymentError(
+        'Mã QR thanh toán đã hết hiệu lực sau 15 phút. Vui lòng tạo đơn thanh toán mới.',
+        410,
+        'QR_EXPIRED'
+      );
     }
 
     if (status === 'PAID' || status === PaymentStatus.PAID) {
@@ -2052,9 +2254,13 @@ export class PaymentService {
         member: { include: { user: { select: { fullName: true, email: true, phone: true } } } },
         refunds: { select: { id: true, amount: true, reason: true } },
       };
-      const withTokens = <T extends { id: string; status: string }>(rows: T[]) =>
+      const withTokens = <T extends { id: string; status: string; createdAt: Date }>(rows: T[]) =>
         rows.map((row) => ({
           ...row,
+          expiresAt:
+            row.status === 'PENDING'
+              ? new Date(row.createdAt.getTime() + PENDING_PAYMENT_TTL_MS).toISOString()
+              : null,
           sandboxToken: row.status === 'PENDING' ? this.createSandboxToken(row.id) : null,
         }));
 
@@ -2098,10 +2304,15 @@ export class PaymentService {
       })
       .map((p) => ({
         ...p,
+        expiresAt:
+          p.status === PaymentStatus.PENDING
+            ? new Date(p.createdAt.getTime() + PENDING_PAYMENT_TTL_MS).toISOString()
+            : null,
         sandboxToken: p.status === PaymentStatus.PENDING ? this.createSandboxToken(p.id) : null,
       }));
   }
 }
 
+export const PENDING_PAYMENT_TTL_MS = 15 * 60 * 1000;
 export const paymentService = new PaymentService();
 export { VoucherError };

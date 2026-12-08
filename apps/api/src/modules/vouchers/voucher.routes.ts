@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { Role } from '@gympilot/shared';
 import { authMiddleware } from '../../middlewares/auth.middleware.js';
 import { roleMiddleware } from '../../middlewares/role.middleware.js';
+import { commerceLimiter } from '../../middlewares/security.middleware.js';
 import { voucherController } from './voucher.controller.js';
 
 export const voucherRoutes: Router = Router();
@@ -13,7 +14,7 @@ voucherRoutes.use(authMiddleware);
 
 // Member Wallet, Claim by Code & Read-Only Preview (never marks USED directly)
 voucherRoutes.get('/wallet', (req, res) => voucherController.wallet(req, res));
-voucherRoutes.post('/claim', (req, res) => voucherController.claim(req, res));
+voucherRoutes.post('/claim', commerceLimiter, (req, res) => voucherController.claim(req, res));
 voucherRoutes.post('/preview', (req, res) => voucherController.preview(req, res));
 
 // Admin & Counter Voucher Management

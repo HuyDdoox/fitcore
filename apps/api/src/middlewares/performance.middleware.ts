@@ -25,6 +25,7 @@ const MAX_CACHE_ENTRIES = 120;
 function getPublicCacheTtlMs(req: Request): number | null {
   if (req.method !== 'GET') return null;
   if (req.headers['x-bypass-cache'] === '1') return null;
+  if (Boolean(req.headers.authorization)) return null;
   if (process.env.NODE_ENV === 'test' && req.headers['x-test-cache'] !== '1') {
     return null;
   }
@@ -90,6 +91,10 @@ export function performanceMiddleware(req: Request, res: Response, next: NextFun
     return;
   }
 
+  if (req.method === 'GET' && Boolean(req.headers.authorization)) {
+    res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
+  }
+
   const cacheTtlMs = getPublicCacheTtlMs(req);
   const cacheKey = req.originalUrl;
   const wantGzip = acceptsGzip(req);
@@ -99,7 +104,7 @@ export function performanceMiddleware(req: Request, res: Response, next: NextFun
     if (hit) {
       res.setHeader('Vary', 'Accept-Encoding');
       res.setHeader('ETag', hit.etag);
-      res.setHeader('Cache-Control', 'public, max-age=5, stale-while-revalidate=25');
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       res.setHeader('X-FitCore-Cache', 'HIT');
 
       if (req.headers['if-none-match'] === hit.etag) {
@@ -173,7 +178,7 @@ export function performanceMiddleware(req: Request, res: Response, next: NextFun
       });
 
       res.setHeader('ETag', etag);
-      res.setHeader('Cache-Control', 'public, max-age=5, stale-while-revalidate=25');
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       res.setHeader('X-FitCore-Cache', 'MISS');
 
       if (req.headers['if-none-match'] === etag) {

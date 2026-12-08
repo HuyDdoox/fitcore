@@ -30,6 +30,7 @@ export const UpdateIntegrationSettingsSchema = z.object({
   zaloTemplateReceipt: z.string().trim().max(80).optional(),
   zaloTemplateSchedule: z.string().trim().max(80).optional(),
   zaloTemplateReminder: z.string().trim().max(80).optional(),
+  googleClientId: z.string().trim().max(240).optional(),
 });
 
 export const TestEmailSchema = z.object({

@@ -33,6 +33,7 @@ export interface IntegrationSettings {
   zaloTemplateReceipt: string;
   zaloTemplateSchedule: string;
   zaloTemplateReminder: string;
+  googleClientId: string;
 }
 
 export interface MaskedIntegrationSettings extends IntegrationSettings {
@@ -103,6 +104,8 @@ function buildDefaultSettings(): IntegrationSettings {
     zaloTemplateReceipt: process.env.ZALO_TEMPLATE_RECEIPT || '',
     zaloTemplateSchedule: process.env.ZALO_TEMPLATE_SCHEDULE || '',
     zaloTemplateReminder: process.env.ZALO_TEMPLATE_REMINDER || '',
+    googleClientId:
+      process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '',
   };
 }
 
@@ -195,6 +198,18 @@ export class IntegrationsService {
     };
   }
 
+  async getPublicAuthConfig(): Promise<{ googleClientId: string; emailOtpLive: boolean }> {
+    const s = await this.getRawSettings();
+    const emailOtpLive = Boolean(
+      (s.emailProvider === 'SMTP' && s.smtpUser && s.smtpPass) ||
+        (s.emailProvider === 'RESEND' && s.resendApiKey)
+    );
+    return {
+      googleClientId: (s.googleClientId || '').trim(),
+      emailOtpLive,
+    };
+  }
+
   async getMaskedSettings(): Promise<MaskedIntegrationSettings> {
     const s = await this.getRawSettings();
     return {
@@ -248,6 +263,8 @@ export class IntegrationsService {
       zaloTemplateReceipt: input.zaloTemplateReceipt ?? current.zaloTemplateReceipt,
       zaloTemplateSchedule: input.zaloTemplateSchedule ?? current.zaloTemplateSchedule,
       zaloTemplateReminder: input.zaloTemplateReminder ?? current.zaloTemplateReminder,
+      googleClientId:
+        input.googleClientId !== undefined ? input.googleClientId.trim() : current.googleClientId,
     };
 
     inMemorySettings = next;

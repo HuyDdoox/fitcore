@@ -72,6 +72,7 @@ export class ClassError extends Error {
 
 const now = Date.now();
 const hour = 3_600_000;
+export const MAX_UPCOMING_CLASS_BOOKINGS = 3;
 
 export const classSessionStore = new Map<string, ClassSessionRecord>([
   [
@@ -280,6 +281,41 @@ export class ClassService {
         throw new ClassError('Bạn đã đặt chỗ cho buổi học này rồi.', 409, 'ALREADY_BOOKED');
       }
 
+      // Guardrails: block overlapping class time slots & cap simultaneous upcoming bookings (anti-hoarding)
+      const activeUpcoming = await prisma.booking.findMany({
+        where: {
+          memberId,
+          status: { in: ['BOOKED', 'WAITLISTED'] },
+          classSession: {
+            status: 'SCHEDULED',
+            endsAt: { gt: new Date() },
+          },
+        },
+        include: {
+          classSession: { select: { id: true, startsAt: true, endsAt: true } },
+        },
+      });
+      const overlapping = activeUpcoming.find(
+        (b) =>
+          b.sessionId !== sessionId &&
+          b.classSession.startsAt < session.endsAt &&
+          b.classSession.endsAt > session.startsAt
+      );
+      if (overlapping) {
+        throw new ClassError(
+          'Bạn đã có lịch đặt một lớp học khác trùng khung giờ này.',
+          409,
+          'TIME_CONFLICT'
+        );
+      }
+      if (activeUpcoming.length >= MAX_UPCOMING_CLASS_BOOKINGS) {
+        throw new ClassError(
+          `Mỗi hội viên chỉ được giữ chỗ tối đa ${MAX_UPCOMING_CLASS_BOOKINGS} lớp sắp diễn ra cùng lúc để đảm bảo công bằng.`,
+          422,
+          'MAX_ACTIVE_BOOKINGS_REACHED'
+        );
+      }
+
       const result = await prisma.$transaction(async (tx) => {
         const incremented = await tx.classSession.updateMany({
           where: { id: sessionId, bookedCount: { lt: session.capacity } },
@@ -334,14 +370,33 @@ export class ClassService {
     const targetMemberId =
       actor.role !== Role.MEMBER && onBehalfMemberId ? onBehalfMemberId : actor.id;
 
+    const nowTime = Date.now();
+    let activeUpcomingCount = 0;
     for (const b of bookingStore.values()) {
-      if (
-        b.sessionId === sessionId &&
-        b.memberId === targetMemberId &&
-        b.status !== BookingStatus.CANCELLED
-      ) {
+      if (b.memberId !== targetMemberId || b.status === BookingStatus.CANCELLED) continue;
+      if (b.sessionId === sessionId) {
         throw new ClassError('Bạn đã đặt chỗ cho buổi học này rồi.', 409, 'ALREADY_BOOKED');
       }
+      if (b.status === BookingStatus.BOOKED || b.status === BookingStatus.WAITLISTED) {
+        const otherSession = classSessionStore.get(b.sessionId);
+        if (otherSession && otherSession.status !== 'CANCELLED' && otherSession.endsAt.getTime() > nowTime) {
+          if (otherSession.startsAt < session.endsAt && otherSession.endsAt > session.startsAt) {
+            throw new ClassError(
+              'Bạn đã có lịch đặt một lớp học khác trùng khung giờ này.',
+              409,
+              'TIME_CONFLICT'
+            );
+          }
+          activeUpcomingCount += 1;
+        }
+      }
+    }
+    if (activeUpcomingCount >= MAX_UPCOMING_CLASS_BOOKINGS) {
+      throw new ClassError(
+        `Mỗi hội viên chỉ được giữ chỗ tối đa ${MAX_UPCOMING_CLASS_BOOKINGS} lớp sắp diễn ra cùng lúc để đảm bảo công bằng.`,
+        422,
+        'MAX_ACTIVE_BOOKINGS_REACHED'
+      );
     }
 
     const id = `bk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;

@@ -1,0 +1,354 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import request from 'supertest';
+import { app } from '../src/app.js';
+import {
+  setGoogleTokenVerifierForTest,
+  setOfflineUserActive,
+} from '../src/modules/auth/auth.service.js';
+import { inMemoryDeliveries } from '../src/modules/integrations/integrations.service.js';
+import { classSessionStore } from '../src/modules/classes/class.service.js';
+import { microCache } from '../src/middlewares/performance.middleware.js';
+
+function extractOtpFromDeliveries(email: string): string {
+  const rec = inMemoryDeliveries.find(
+    (d) => d.channel === 'EMAIL' && d.recipient.toLowerCase() === email.toLowerCase()
+  );
+  if (!rec) throw new Error(`No email delivery found for ${email}`);
+  const m = rec.payloadPreview.match(/\b(\d{6})\b/);
+  if (!m) throw new Error(`No 6-digit OTP in preview: ${rec.payloadPreview}`);
+  return m[1];
+}
+
+describe('QA/QC Remediation, Security Hardening, Google OAuth & Gmail OTP', () => {
+  beforeEach(() => {
+    microCache.clear();
+  });
+
+  afterEach(() => {
+    setGoogleTokenVerifierForTest(null);
+  });
+
+  it('CRIT-01: forgot-password never exposes resetToken/otp, resets once via 6-digit OTP, and locks after 5 wrong attempts', async () => {
+    const email = `otp.reset.${Date.now()}@gmail.com`;
+    const reg = await request(app).post('/api/auth/register').send({
+      fullName: 'OTP Test Member',
+      email,
+      password: 'OldPassword@123',
+    });
+    expect(reg.status).toBe(201);
+
+    const forgot = await request(app).post('/api/auth/forgot-password').send({ email });
+    expect(forgot.status).toBe(200);
+    expect(forgot.body.data).not.toHaveProperty('resetToken');
+    expect(forgot.body.data).not.toHaveProperty('otp');
+    expect(JSON.stringify(forgot.body)).not.toMatch(/\beyJ[A-Za-z0-9_-]+\./);
+
+    const otp = extractOtpFromDeliveries(email);
+    expect(otp).toMatch(/^\d{6}$/);
+
+    // 5 wrong attempts invalidate the OTP
+    const wrongOtp = otp === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 4; i++) {
+      const bad = await request(app).post('/api/auth/reset-password').send({
+        email,
+        otp: wrongOtp,
+        newPassword: 'NewPassword@123',
+      });
+      expect(bad.status).toBe(422);
+      expect(bad.body.code).toBe('INVALID_OTP');
+    }
+    const fifthBad = await request(app).post('/api/auth/reset-password').send({
+      email,
+      otp: wrongOtp,
+      newPassword: 'NewPassword@123',
+    });
+    expect(fifthBad.status).toBe(422);
+    expect(fifthBad.body.code).toBe('OTP_MAX_ATTEMPTS');
+
+    // Original OTP is now burned; request a fresh OTP and succeed once
+    await request(app).post('/api/auth/forgot-password').send({ email });
+    const freshOtp = extractOtpFromDeliveries(email);
+
+    const ok = await request(app).post('/api/auth/reset-password').send({
+      email,
+      otp: freshOtp,
+      newPassword: 'NewPassword@123',
+    });
+    expect(ok.status).toBe(200);
+
+    // Replay of same OTP fails
+    const replay = await request(app).post('/api/auth/reset-password').send({
+      email,
+      otp: freshOtp,
+      newPassword: 'AnotherPassword@123',
+    });
+    expect(replay.status).toBe(422);
+    expect(replay.body.code).toBe('OTP_EXPIRED');
+
+    // Login succeeds with new password
+    const login = await request(app).post('/api/auth/login').send({
+      email,
+      password: 'NewPassword@123',
+    });
+    expect(login.status).toBe(200);
+  });
+
+  it('Phase 2: send-register-otp + register verifies Gmail OTP & Google OAuth creates/logs in/blocks locked users', async () => {
+    const pubCfg = await request(app).get('/api/auth/public-config');
+    expect(pubCfg.status).toBe(200);
+    expect(pubCfg.body.data).toHaveProperty('googleClientId');
+    expect(pubCfg.body.data).toHaveProperty('emailOtpLive');
+
+    const gmail = `reg.otp.${Date.now()}@gmail.com`;
+    const sendOtp = await request(app).post('/api/auth/send-register-otp').send({ email: gmail });
+    expect(sendOtp.status).toBe(200);
+    const otp = extractOtpFromDeliveries(gmail);
+
+    const badReg = await request(app).post('/api/auth/register').send({
+      fullName: 'Bad OTP User',
+      email: gmail,
+      password: 'Password@123',
+      otpCode: otp === '123456' ? '654321' : '123456',
+    });
+    expect(badReg.status).toBe(422);
+
+    const okReg = await request(app).post('/api/auth/register').send({
+      fullName: 'Good OTP Gmail User',
+      email: gmail,
+      password: 'Password@123',
+      otpCode: otp,
+    });
+    expect(okReg.status).toBe(201);
+    expect(okReg.body.data.user.email).toBe(gmail);
+
+    // Duplicate email rejected by send-register-otp
+    const dupOtp = await request(app).post('/api/auth/send-register-otp').send({ email: gmail });
+    expect(dupOtp.status).toBe(409);
+
+    // Google OAuth 2.0 flow (mocked verifier in NODE_ENV=test)
+    const googleEmail = `google.user.${Date.now()}@gmail.com`;
+    setGoogleTokenVerifierForTest(async () => ({
+      email: googleEmail,
+      emailVerified: true,
+      name: 'Nguyễn Google FitCore',
+      picture: 'https://lh3.googleusercontent.com/a/fitcore-avatar',
+    }));
+
+    const g1 = await request(app)
+      .post('/api/auth/google')
+      .send({ credential: 'mock.google.id.token.valid' });
+    expect(g1.status).toBe(201);
+    expect(g1.body.data.isNewUser).toBe(true);
+    expect(g1.body.data.user.email).toBe(googleEmail);
+    expect(g1.body.data.user.avatarUrl).toContain('googleusercontent.com');
+
+    // Second login with same Gmail logs in existing user
+    const g2 = await request(app)
+      .post('/api/auth/google')
+      .send({ credential: 'mock.google.id.token.valid' });
+    expect(g2.status).toBe(200);
+    expect(g2.body.data.isNewUser).toBe(false);
+
+    // Locked Gmail account is blocked with 403 ACCOUNT_LOCKED
+    setOfflineUserActive(googleEmail, false);
+    const gLocked = await request(app)
+      .post('/api/auth/google')
+      .send({ credential: 'mock.google.id.token.valid' });
+    expect(gLocked.status).toBe(403);
+    expect(gLocked.body.code).toBe('ACCOUNT_LOCKED');
+  });
+
+  it('HIGH-01 & HIGH-02: helmet headers present, rate limiter enforces 429, and authenticated GET bypasses stale public cache', async () => {
+    const health = await request(app).get('/api/health');
+    expect(health.status).toBe(200);
+    expect(health.headers['x-powered-by']).toBeUndefined();
+    expect(health.headers['x-content-type-options']).toBe('nosniff');
+    expect(health.headers['x-frame-options']).toBe('SAMEORIGIN');
+
+    // Public anonymous cache sets max-age=0, must-revalidate
+    const pubPlans = await request(app).get('/api/plans').set('x-test-cache', '1');
+    expect(pubPlans.status).toBe(200);
+    expect(pubPlans.headers['cache-control']).toBe('public, max-age=0, must-revalidate');
+
+    // Authenticated GET sets private, no-store and skips shared microCache
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@gmail.com', password: '12345678' });
+    const adminToken = login.body.data.tokens.accessToken as string;
+
+    const authClasses = await request(app)
+      .get('/api/classes/sessions')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .set('x-test-cache', '1');
+    expect(authClasses.status).toBe(200);
+    expect(authClasses.headers['cache-control']).toContain('no-store');
+    expect(authClasses.headers['x-fitcore-cache']).toBeUndefined();
+
+    // Rate limiter triggers 429 after threshold when x-test-rate-limit=1
+    const spamEmail = `ratelimit.${Date.now()}@gmail.com`;
+    let got429 = false;
+    for (let i = 0; i < 10; i++) {
+      const r = await request(app)
+        .post('/api/auth/forgot-password')
+        .set('x-test-rate-limit', '1')
+        .send({ email: spamEmail });
+      if (r.status === 429) {
+        got429 = true;
+        expect(r.body.code).toBe('RATE_LIMITED');
+        break;
+      }
+    }
+    expect(got429).toBe(true);
+  });
+
+  it('Phase 3: member cancels own PENDING QR order (403 for others, 409 for PAID) & class booking blocks overlaps + >3 upcoming', async () => {
+    const regA = await request(app).post('/api/auth/register').send({
+      fullName: 'Cancel Member A',
+      email: `cancel.a.${Date.now()}@gym.vn`,
+      password: 'Password@123',
+    });
+    const tokenA = regA.body.data.tokens.accessToken as string;
+
+    const regB = await request(app).post('/api/auth/register').send({
+      fullName: 'Cancel Member B',
+      email: `cancel.b.${Date.now()}@gym.vn`,
+      password: 'Password@123',
+    });
+    const tokenB = regB.body.data.tokens.accessToken as string;
+
+    const checkout = await request(app)
+      .post('/api/payments/checkout')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({
+        planId: 'plan_basic',
+        branchId: 'branch_q1',
+        method: 'BANK_TRANSFER',
+        idempotencyKey: `cancel-test-${Date.now()}`,
+      });
+    expect(checkout.status).toBe(201);
+    const paymentId = checkout.body.data.payment.id as string;
+
+    // Member B cannot cancel Member A's pending payment
+    const forbidCancel = await request(app)
+      .post(`/api/payments/${paymentId}/cancel`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({});
+    expect(forbidCancel.status).toBe(403);
+
+    // Member A cancels own PENDING payment cleanly
+    const okCancel = await request(app)
+      .post(`/api/payments/${paymentId}/cancel`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({});
+    expect(okCancel.status).toBe(200);
+    expect(okCancel.body.data.status).toBe('CANCELLED');
+
+    // Second cancel returns 409 CONFLICT
+    const dupCancel = await request(app)
+      .post(`/api/payments/${paymentId}/cancel`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({});
+    expect(dupCancel.status).toBe(409);
+
+    // Class booking overlap & anti-hoarding cap (max 3 simultaneous upcoming sessions)
+    const base = Date.now() + 24 * 3_600_000;
+    const hr = 3_600_000;
+    const ids = ['sess_cap_1', 'sess_cap_2', 'sess_cap_3', 'sess_cap_4', 'sess_cap_overlap'];
+    classSessionStore.set('sess_cap_1', {
+      id: 'sess_cap_1',
+      branchId: 'branch_q1',
+      category: 'YOGA',
+      name: 'CAP 1',
+      room: 'R1',
+      trainerId: 'usr_trn_q1',
+      trainerName: 'HLV',
+      startsAt: new Date(base + 1 * hr),
+      endsAt: new Date(base + 2 * hr),
+      capacity: 10,
+      bookedCount: 0,
+    });
+    classSessionStore.set('sess_cap_overlap', {
+      id: 'sess_cap_overlap',
+      branchId: 'branch_q1',
+      category: 'HIIT',
+      name: 'CAP OVERLAP',
+      room: 'R2',
+      trainerId: 'usr_trn_q1',
+      trainerName: 'HLV',
+      startsAt: new Date(base + 1.5 * hr),
+      endsAt: new Date(base + 2.5 * hr),
+      capacity: 10,
+      bookedCount: 0,
+    });
+    classSessionStore.set('sess_cap_2', {
+      id: 'sess_cap_2',
+      branchId: 'branch_q1',
+      category: 'YOGA',
+      name: 'CAP 2',
+      room: 'R1',
+      trainerId: 'usr_trn_q1',
+      trainerName: 'HLV',
+      startsAt: new Date(base + 4 * hr),
+      endsAt: new Date(base + 5 * hr),
+      capacity: 10,
+      bookedCount: 0,
+    });
+    classSessionStore.set('sess_cap_3', {
+      id: 'sess_cap_3',
+      branchId: 'branch_q1',
+      category: 'YOGA',
+      name: 'CAP 3',
+      room: 'R1',
+      trainerId: 'usr_trn_q1',
+      trainerName: 'HLV',
+      startsAt: new Date(base + 6 * hr),
+      endsAt: new Date(base + 7 * hr),
+      capacity: 10,
+      bookedCount: 0,
+    });
+    classSessionStore.set('sess_cap_4', {
+      id: 'sess_cap_4',
+      branchId: 'branch_q1',
+      category: 'YOGA',
+      name: 'CAP 4',
+      room: 'R1',
+      trainerId: 'usr_trn_q1',
+      trainerName: 'HLV',
+      startsAt: new Date(base + 8 * hr),
+      endsAt: new Date(base + 9 * hr),
+      capacity: 10,
+      bookedCount: 0,
+    });
+
+    try {
+      const b1 = await request(app)
+        .post('/api/classes/sessions/sess_cap_1/book')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(b1.status).toBe(201);
+
+      const bOverlap = await request(app)
+        .post('/api/classes/sessions/sess_cap_overlap/book')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(bOverlap.status).toBe(409);
+      expect(bOverlap.body.code).toBe('TIME_CONFLICT');
+
+      const b2 = await request(app)
+        .post('/api/classes/sessions/sess_cap_2/book')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(b2.status).toBe(201);
+
+      const b3 = await request(app)
+        .post('/api/classes/sessions/sess_cap_3/book')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(b3.status).toBe(201);
+
+      const b4 = await request(app)
+        .post('/api/classes/sessions/sess_cap_4/book')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(b4.status).toBe(422);
+      expect(b4.body.code).toBe('MAX_ACTIVE_BOOKINGS_REACHED');
+    } finally {
+      for (const id of ids) classSessionStore.delete(id);
+    }
+  });
+});

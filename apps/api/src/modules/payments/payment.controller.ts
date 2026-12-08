@@ -85,6 +85,27 @@ export class PaymentController {
     }
   }
 
+  async cancel(req: Request, res: Response): Promise<void> {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Yêu cầu xác thực.', code: 'UNAUTHORIZED' });
+      return;
+    }
+    const reason =
+      typeof req.body?.reason === 'string' && req.body.reason.trim()
+        ? req.body.reason.trim().slice(0, 300)
+        : undefined;
+    try {
+      const data = await paymentService.cancelPendingPayment(req.params.id, req.user, reason);
+      res.status(200).json({
+        success: true,
+        data,
+        message: 'Đã hủy đơn chờ thanh toán. Mã giảm giá (nếu có) vẫn được giữ nguyên trong ví.',
+      });
+    } catch (err) {
+      handleErr(res, err, 'Không thể hủy đơn chờ thanh toán.');
+    }
+  }
+
   async sandboxInfo(req: Request, res: Response): Promise<void> {
     try {
       const data = await paymentService.getSandboxSession(req.params.token);

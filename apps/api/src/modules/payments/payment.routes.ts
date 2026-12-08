@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { Role } from '@gympilot/shared';
 import { authMiddleware } from '../../middlewares/auth.middleware.js';
 import { roleMiddleware } from '../../middlewares/role.middleware.js';
+import { commerceLimiter } from '../../middlewares/security.middleware.js';
 import { paymentController } from './payment.controller.js';
 
 export const paymentRoutes: Router = Router();
@@ -43,8 +44,16 @@ paymentRoutes.get(
 // Member or counter staff initiates checkout (PENDING_PAYMENT)
 paymentRoutes.post(
   '/checkout',
+  commerceLimiter,
   roleMiddleware(Role.MEMBER, Role.RECEPTIONIST, Role.BRANCH_MANAGER, Role.SUPER_ADMIN),
   (req, res) => paymentController.checkout(req, res)
+);
+
+// Member self-cancel or staff cancel for PENDING QR order (preserves voucher as AVAILABLE)
+paymentRoutes.post(
+  '/:id/cancel',
+  roleMiddleware(Role.MEMBER, Role.RECEPTIONIST, Role.ACCOUNTANT, Role.BRANCH_MANAGER, Role.SUPER_ADMIN),
+  (req, res) => paymentController.cancel(req, res)
 );
 
 // Confirm receipt (idempotent + atomic voucher redemption & subscription activation)

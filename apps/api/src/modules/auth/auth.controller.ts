@@ -4,6 +4,8 @@ import {
   LoginSchema,
   RegisterMemberSchema,
   RegisterOwnerSchema,
+  SendRegisterOtpSchema,
+  GoogleAuthSchema,
   ForgotPasswordSchema,
   ResetPasswordSchema,
   ChangePasswordSchema,
@@ -17,6 +19,84 @@ import {
 import { AppError } from '../../middlewares/error.middleware.js';
 
 export class AuthController {
+  async publicConfig(_req: Request, res: Response): Promise<void> {
+    const data = await authService.getPublicConfig();
+    res.status(200).json({ success: true, data });
+  }
+
+  async googleLogin(req: Request, res: Response): Promise<void> {
+    try {
+      const parsed = GoogleAuthSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          message: parsed.error.issues[0]?.message || 'Thiếu mã xác thực Google.',
+          code: 'VALIDATION_ERROR',
+        });
+        return;
+      }
+      const result = await authService.loginWithGoogle(parsed.data.credential, req.ip);
+      setRefreshCookie(res, result.tokens.refreshToken);
+      res.status(result.isNewUser ? 201 : 200).json({
+        success: true,
+        data: result,
+        message: result.isNewUser
+          ? 'Đăng ký & đăng nhập bằng tài khoản Google thành công!'
+          : 'Đăng nhập bằng tài khoản Google thành công!',
+      });
+    } catch (error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+          code: error.code,
+          details: error.details,
+        });
+        return;
+      }
+      res.status(401).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Xác thực Google thất bại.',
+        code: 'GOOGLE_AUTH_FAILED',
+      });
+    }
+  }
+
+  async sendRegisterOtp(req: Request, res: Response): Promise<void> {
+    try {
+      const parsed = SendRegisterOtpSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          message: parsed.error.issues[0]?.message || 'Email không hợp lệ.',
+          code: 'VALIDATION_ERROR',
+        });
+        return;
+      }
+      const result = await authService.sendRegisterOtp(parsed.data.email);
+      res.status(200).json({
+        success: true,
+        data: result,
+        message: result.message,
+      });
+    } catch (error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+          code: error.code,
+          details: error.details,
+        });
+        return;
+      }
+      res.status(400).json({
+        success: false,
+        message: error instanceof Error ? error.message : 'Không thể gửi mã OTP.',
+        code: 'SEND_OTP_FAILED',
+      });
+    }
+  }
+
   async changePassword(req: Request, res: Response): Promise<void> {
     try {
       if (!req.user) {
@@ -136,6 +216,7 @@ export class AuthController {
         email: parsed.data.email,
         password: parsed.data.password,
         phone: parsed.data.phone || undefined,
+        otpCode: parsed.data.otpCode || undefined,
       });
       setRefreshCookie(res, result.tokens.refreshToken);
 
@@ -145,6 +226,15 @@ export class AuthController {
         message: 'Đăng ký tài khoản hội viên thành công!',
       });
     } catch (error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+          code: error.code,
+          details: error.details,
+        });
+        return;
+      }
       res.status(400).json({
         success: false,
         message: error instanceof Error ? error.message : 'Đăng ký thất bại.',
@@ -248,16 +338,27 @@ export class AuthController {
         return;
       }
 
-      const result = await authService.resetPassword(
-        parsed.data.resetToken,
-        parsed.data.newPassword
-      );
+      const result = await authService.resetPassword({
+        email: parsed.data.email,
+        otp: parsed.data.otp,
+        resetToken: parsed.data.resetToken,
+        newPassword: parsed.data.newPassword,
+      });
       res.status(200).json({
         success: true,
         data: result,
         message: result.message,
       });
     } catch (error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({
+          success: false,
+          message: error.message,
+          code: error.code,
+          details: error.details,
+        });
+        return;
+      }
       res.status(400).json({
         success: false,
         message: error instanceof Error ? error.message : 'Đặt lại mật khẩu thất bại.',
