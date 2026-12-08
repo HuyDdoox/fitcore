@@ -42,10 +42,10 @@ test.describe('2-Tier Governance (BRANCH_MANAGER vs SUPER_ADMIN)', () => {
     await page.getByPlaceholder('Strength & Conditioning').fill('Hypertrophy & Mobility');
     await page.getByRole('button', { name: 'LƯU NHÂN SỰ' }).click();
     await expect(page.getByText('Đã thêm nhân sự mới')).toBeVisible();
-    await expect(page.getByText(trainerName)).toBeVisible();
+    const createdTrainerRow = page.locator('tr', { hasText: trainerName });
+    await expect(createdTrainerRow).toBeVisible();
 
     // Immediately lock the throwaway E2E trainer so public /trainers preserves exact 9 active trainers
-    const createdTrainerRow = page.locator('tr', { hasText: trainerName });
     await createdTrainerRow.getByRole('button', { name: 'KHÓA' }).click();
     await page.getByTestId('soft-delete-reason').fill('Khóa tài khoản HLV kiểm thử E2E tự động');
     await page.getByTestId('soft-delete-confirm').click();

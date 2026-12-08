@@ -129,8 +129,9 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     await expect(page.locator('tr', { hasText: invoiceCode }).getByText('PAID')).toBeVisible();
 
     await page.goto('/member');
-    await expect(page.getByText(`Thanh toán thành công hóa đơn ${invoiceCode}`)).toBeVisible();
     await expect(page.getByText(/CÒN \d+ NGÀY/)).toBeVisible();
+    await page.getByTestId('notification-bell').click();
+    await expect(page.getByText(`Thanh toán thành công hóa đơn ${invoiceCode}`)).toBeVisible();
 
     // 6. Post verified member review on /community
     await page.goto('/community');

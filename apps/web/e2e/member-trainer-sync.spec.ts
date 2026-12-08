@@ -14,10 +14,61 @@ function randomFutureDateIso(): { dateVal: string; timeVal: string } {
   return { dateVal, timeVal };
 }
 
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ?? 'https://fitcore-api-oylw.onrender.com/api'
+).replace(/\/+$/, '');
+
 test.describe('2-Way MEMBER <-> TRAINER Live Sync (Parallel Chrome Contexts)', () => {
   test('Member books PT 1:1 -> Trainer confirms & completes -> Member gets notification -> Trainer logs InBody & Roster attendance', async ({
     browser,
+    request,
   }) => {
+    // 0. Ensure demo member@gmail.com has at least 1 active PT_PACK session remaining (self-healing across repeated E2E runs)
+    const recLogin = await request.post(`${API_BASE}/auth/login`, {
+      data: { email: 'reception@gmail.com', password: '12345678' },
+    });
+    expect(recLogin.status()).toBe(200);
+    const recJson = (await recLogin.json()) as {
+      data: { tokens: { accessToken: string }; user: { branchIds: string[] } };
+    };
+    const recToken = recJson.data.tokens.accessToken;
+    const branchId = recJson.data.user.branchIds[0] ?? 'branch_q1';
+
+    const memListRes = await request.get(`${API_BASE}/members?search=member@gmail.com`, {
+      headers: { Authorization: `Bearer ${recToken}` },
+    });
+    type MemberRow = { id: string; email?: string; user?: { email?: string } };
+    const memListJson = (await memListRes.json()) as {
+      data: MemberRow[] | { members?: MemberRow[]; items?: MemberRow[] };
+    };
+    const memRows = Array.isArray(memListJson.data)
+      ? memListJson.data
+      : (memListJson.data?.members ?? memListJson.data?.items ?? []);
+    const demoMember = memRows.find(
+      (m) => (m.email ?? m.user?.email ?? '').toLowerCase() === 'member@gmail.com'
+    );
+    const plansRes = await request.get(`${API_BASE}/plans`);
+    const plansJson = (await plansRes.json()) as {
+      data: Array<{ id: string; type?: string; isActive?: boolean; totalSessions?: number | null }>;
+    };
+    const ptPlan = plansJson.data.find(
+      (p) => p.type === 'PT_PACK' && p.isActive !== false && (p.totalSessions ?? 0) >= 1
+    );
+    expect(demoMember).toBeTruthy();
+    expect(ptPlan).toBeTruthy();
+    const topupRes = await request.post(`${API_BASE}/payments/checkout`, {
+      headers: { Authorization: `Bearer ${recToken}` },
+      data: {
+        planId: ptPlan!.id,
+        branchId,
+        method: 'CASH',
+        memberId: demoMember!.id,
+        autoConfirmCash: true,
+        idempotencyKey: `e2e-pt-topup-${Date.now()}`,
+      },
+    });
+    expect(topupRes.status()).toBe(201);
+
     const memberCtx = await browser.newContext();
     const trainerCtx = await browser.newContext();
     const memberPage = await memberCtx.newPage();
