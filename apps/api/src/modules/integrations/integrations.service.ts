@@ -69,6 +69,8 @@ export interface MessageDeliveryRecord {
 }
 
 const SETTINGS_KEY = 'INTEGRATIONS_CONFIG';
+export const DEFAULT_PUBLIC_GOOGLE_CLIENT_ID =
+  '319773349028-aqrpvu945fsfujmbcddctfl2b7rhkio2.apps.googleusercontent.com';
 
 function buildDefaultSettings(): IntegrationSettings {
   const defaultGw =
@@ -106,7 +108,9 @@ function buildDefaultSettings(): IntegrationSettings {
     zaloTemplateSchedule: process.env.ZALO_TEMPLATE_SCHEDULE || '',
     zaloTemplateReminder: process.env.ZALO_TEMPLATE_REMINDER || '',
     googleClientId:
-      process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '',
+      process.env.GOOGLE_CLIENT_ID ||
+      process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+      (process.env.NODE_ENV === 'test' ? '' : DEFAULT_PUBLIC_GOOGLE_CLIENT_ID),
   };
 }
 
@@ -249,8 +253,11 @@ export class IntegrationsService {
       (s.emailProvider === 'SMTP' && s.smtpUser && s.smtpPass) ||
         (s.emailProvider === 'RESEND' && s.resendApiKey)
     );
+    const resolvedGoogleClientId =
+      (s.googleClientId || '').trim() ||
+      (process.env.NODE_ENV === 'test' ? '' : DEFAULT_PUBLIC_GOOGLE_CLIENT_ID);
     return {
-      googleClientId: (s.googleClientId || '').trim(),
+      googleClientId: resolvedGoogleClientId,
       emailOtpLive,
     };
   }

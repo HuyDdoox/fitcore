@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import {
@@ -635,6 +635,80 @@ describe('QA/QC Remediation, Security Hardening, Google OAuth & Gmail OTP', () =
           smtpPass: '',
           resendApiKey: '',
         });
+    }
+  });
+
+  it('Google OAuth2 access_token verifier checks audience match and creates verified member', async () => {
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@gmail.com', password: '12345678' });
+    const adminToken = adminLogin.body.data.tokens.accessToken as string;
+    const testClientId = 'test-oauth2-client.apps.googleusercontent.com';
+
+    await request(app)
+      .put('/api/integrations/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ googleClientId: testClientId });
+
+    const oauthEmail = `oauth2.token.${Date.now()}@gmail.com`;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    try {
+      // 1. Mismatched audience rejected with 401 INVALID_GOOGLE_AUDIENCE
+      fetchSpy.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            aud: 'other-evil-client.apps.googleusercontent.com',
+            email: oauthEmail,
+            email_verified: 'true',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+      const badAud = await request(app)
+        .post('/api/auth/google')
+        .send({ credential: 'ya29.a0MockAccessTokenWrongAudience12345' });
+      expect(badAud.status).toBe(401);
+      expect(badAud.body.code).toBe('INVALID_GOOGLE_AUDIENCE');
+
+      // 2. Valid audience + verified profile creates new member & returns tokens
+      fetchSpy
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              aud: testClientId,
+              email: oauthEmail,
+              email_verified: 'true',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              email: oauthEmail,
+              email_verified: true,
+              name: 'Trần Google OAuth2',
+              picture: 'https://lh3.googleusercontent.com/a/oauth2-avatar',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+
+      const ok = await request(app)
+        .post('/api/auth/google')
+        .send({ credential: 'ya29.a0MockAccessTokenValidFitCore12345' });
+      expect(ok.status).toBe(201);
+      expect(ok.body.data.isNewUser).toBe(true);
+      expect(ok.body.data.user.email).toBe(oauthEmail);
+      expect(ok.body.data.user.fullName).toBe('Trần Google OAuth2');
+      expect(ok.body.data.tokens.accessToken).toBeTruthy();
+    } finally {
+      fetchSpy.mockRestore();
+      await request(app)
+        .put('/api/integrations/settings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ googleClientId: '' });
     }
   });
 });

@@ -134,20 +134,89 @@ async function verifyGoogleIdToken(
   if (process.env.NODE_ENV === 'test' && googleTokenVerifierOverride) {
     return googleTokenVerifierOverride(credential, clientId);
   }
-  const client = new OAuth2Client(clientId);
-  const ticket = await client.verifyIdToken({
-    idToken: credential,
-    audience: clientId,
-  });
-  const payload = ticket.getPayload();
-  if (!payload || !payload.email) {
-    throw new AppError('Token Google không hợp lệ hoặc thiếu địa chỉ email.', 401, 'INVALID_GOOGLE_TOKEN');
+  const trimmed = credential.trim();
+  const isJwtIdToken = /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(trimmed);
+
+  if (isJwtIdToken) {
+    const client = new OAuth2Client(clientId);
+    const ticket = await client.verifyIdToken({
+      idToken: trimmed,
+      audience: clientId,
+    });
+    const payload = ticket.getPayload();
+    if (!payload || !payload.email) {
+      throw new AppError(
+        'Token Google không hợp lệ hoặc thiếu địa chỉ email.',
+        401,
+        'INVALID_GOOGLE_TOKEN'
+      );
+    }
+    return {
+      email: payload.email.toLowerCase().trim(),
+      emailVerified: Boolean(payload.email_verified),
+      name: payload.name?.trim() || payload.email.split('@')[0],
+      picture: payload.picture ?? null,
+    };
   }
+
+  // OAuth 2.0 access_token path (from google.accounts.oauth2.initTokenClient)
+  const tokenInfoRes = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(trimmed)}`,
+    { signal: AbortSignal.timeout(10_000) }
+  );
+  if (!tokenInfoRes.ok) {
+    throw new AppError(
+      'Phiên xác thực Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.',
+      401,
+      'INVALID_GOOGLE_TOKEN'
+    );
+  }
+  const tokenInfo = (await tokenInfoRes.json().catch(() => ({}))) as {
+    aud?: string;
+    azp?: string;
+    email?: string;
+    email_verified?: string | boolean;
+  };
+  if (tokenInfo.aud !== clientId && tokenInfo.azp !== clientId) {
+    throw new AppError(
+      'Mã xác thực Google không thuộc ứng dụng FitCore.',
+      401,
+      'INVALID_GOOGLE_AUDIENCE'
+    );
+  }
+
+  let userInfo: {
+    email?: string;
+    email_verified?: boolean;
+    name?: string;
+    picture?: string;
+  } = {};
+  const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${trimmed}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (userInfoRes.ok) {
+    userInfo = (await userInfoRes.json().catch(() => ({}))) as typeof userInfo;
+  }
+
+  const email = (userInfo.email || tokenInfo.email || '').toLowerCase().trim();
+  if (!email) {
+    throw new AppError(
+      'Token Google không hợp lệ hoặc thiếu địa chỉ email.',
+      401,
+      'INVALID_GOOGLE_TOKEN'
+    );
+  }
+  const emailVerified =
+    userInfo.email_verified !== undefined
+      ? Boolean(userInfo.email_verified)
+      : tokenInfo.email_verified === true || tokenInfo.email_verified === 'true';
+
   return {
-    email: payload.email.toLowerCase().trim(),
-    emailVerified: Boolean(payload.email_verified),
-    name: payload.name?.trim() || payload.email.split('@')[0],
-    picture: payload.picture ?? null,
+    email,
+    emailVerified,
+    name: userInfo.name?.trim() || email.split('@')[0],
+    picture: userInfo.picture ?? null,
   };
 }
 
