@@ -1203,7 +1203,7 @@ export class ClassService {
       });
       if (upcomingCount > 0) {
         throw new ClassError(
-          `Không thể xóa môn học "${existing.name}" vì đang có ${upcomingCount} ca dạy sắp diễn ra. Vui lòng hủy các ca dạy tương lai trước.`,
+          `Không thể khóa môn học "${existing.name}" vì đang có ${upcomingCount} ca dạy sắp diễn ra. Vui lòng hủy các ca dạy tương lai trước.`,
           409,
           'CLASS_HAS_UPCOMING_SESSIONS'
         );
@@ -1229,17 +1229,17 @@ export class ClassService {
       return {
         id: existing.id,
         deleted: true,
-        message: `Đã xóa môn học "${existing.name}" thành công.`,
+        message: `Đã khóa & tạm ngưng môn học "${existing.name}" thành công.`,
       };
     }
 
     const found = this.inMemoryCatalog.find((c) => c.id === classId && c.isActive);
     if (!found) {
-      throw new ClassError('Không tìm thấy môn học cần xóa.', 404, 'NOT_FOUND');
+      throw new ClassError('Không tìm thấy môn học cần khóa.', 404, 'NOT_FOUND');
     }
     if (actor.role !== Role.SUPER_ADMIN && !actor.branchIds.includes(found.branchId)) {
       throw new ClassError(
-        'Không có quyền xóa môn học của chi nhánh khác.',
+        'Không có quyền khóa môn học của chi nhánh khác.',
         403,
         'FORBIDDEN_BRANCH_SCOPE'
       );
@@ -1254,7 +1254,7 @@ export class ClassService {
     ).length;
     if (upcomingCount > 0) {
       throw new ClassError(
-        `Không thể xóa môn học "${found.name}" vì đang có ${upcomingCount} ca dạy sắp diễn ra. Vui lòng hủy các ca dạy tương lai trước.`,
+        `Không thể khóa môn học "${found.name}" vì đang có ${upcomingCount} ca dạy sắp diễn ra. Vui lòng hủy các ca dạy tương lai trước.`,
         409,
         'CLASS_HAS_UPCOMING_SESSIONS'
       );
@@ -1274,7 +1274,7 @@ export class ClassService {
     return {
       id: found.id,
       deleted: true,
-      message: `Đã xóa môn học "${found.name}" thành công.`,
+      message: `Đã khóa & tạm ngưng môn học "${found.name}" thành công.`,
     };
   }
 

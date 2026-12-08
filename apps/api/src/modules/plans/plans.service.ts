@@ -319,7 +319,7 @@ export class PlansService {
       });
       if (activeCount > 0) {
         throw new AppError(
-          `Không thể xóa gói tập "${plan.name}" vì đang có ${activeCount} hội viên còn hiệu lực hoặc đơn chờ thanh toán. Vui lòng chuyển sang Tạm ngưng bán mới hoặc chờ các gói hết hạn.`,
+          `Không thể khóa gói tập "${plan.name}" vì đang có ${activeCount} hội viên còn hiệu lực hoặc đơn chờ thanh toán. Vui lòng chuyển sang Tạm ngưng bán mới hoặc chờ các gói hết hạn.`,
           409,
           'PLAN_IN_USE'
         );
@@ -343,12 +343,12 @@ export class PlansService {
       });
 
       return {
-        message: 'Đã xóa gói tập khỏi danh mục mở bán thành công.',
+        message: 'Đã khóa & ngưng mở bán gói tập thành công.',
       };
     } else {
       const index = inMemoryPlansList.findIndex((p) => p.id === id && !p.deletedAt);
       if (index === -1) {
-        throw new AppError('Không tìm thấy gói tập cần xóa.', 404, 'NOT_FOUND');
+        throw new AppError('Không tìm thấy gói tập cần khóa.', 404, 'NOT_FOUND');
       }
 
       const targetPlan = inMemoryPlansList[index];
@@ -362,7 +362,7 @@ export class PlansService {
 
       if (activeCount > 0) {
         throw new AppError(
-          `Không thể xóa gói tập "${targetPlan.name}" vì đang có ${activeCount} hội viên còn hiệu lực hoặc đơn chờ thanh toán. Vui lòng chuyển sang Tạm ngưng bán mới hoặc chờ các gói hết hạn.`,
+          `Không thể khóa gói tập "${targetPlan.name}" vì đang có ${activeCount} hội viên còn hiệu lực hoặc đơn chờ thanh toán. Vui lòng chuyển sang Tạm ngưng bán mới hoặc chờ các gói hết hạn.`,
           409,
           'PLAN_IN_USE'
         );
@@ -384,7 +384,7 @@ export class PlansService {
         afterJson: { isActive: false, deletedAt: targetPlan.deletedAt, reason },
       });
 
-      return { message: 'Đã xóa gói tập khỏi danh mục mở bán thành công.' };
+      return { message: 'Đã khóa & ngưng mở bán gói tập thành công.' };
     }
   }
 }

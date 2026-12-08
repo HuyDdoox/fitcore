@@ -109,7 +109,7 @@ export class PostController {
       }
       res.status(500).json({
         success: false,
-        message: 'Không thể xóa bài viết.',
+        message: 'Không thể khóa bài viết.',
         code: 'INTERNAL_SERVER_ERROR',
       });
     }

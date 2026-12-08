@@ -537,7 +537,7 @@ export class BannerService {
     if (await isDatabaseReachable()) {
       const existing = await prisma.homeBanner.findFirst({ where: { id, deletedAt: null } });
       if (!existing) {
-        throw new BannerError('Không tìm thấy banner cần xóa.', 404, 'NOT_FOUND');
+        throw new BannerError('Không tìm thấy banner cần khóa.', 404, 'NOT_FOUND');
       }
       if (existing.isActive) {
         const activeCount = await prisma.homeBanner.count({
@@ -545,7 +545,7 @@ export class BannerService {
         });
         if (activeCount <= 1) {
           throw new BannerError(
-            'Không thể xóa Banner hiển thị cuối cùng trên Trang chủ. Vui lòng bật hoặc tạo thêm ít nhất 1 slide khác trước.',
+            'Không thể khóa Banner hiển thị cuối cùng trên Trang chủ. Vui lòng bật hoặc tạo thêm ít nhất 1 slide khác trước.',
             409,
             'LAST_ACTIVE_BANNER'
           );
@@ -568,12 +568,12 @@ export class BannerService {
     }
 
     const idx = inMemoryBanners.findIndex((b) => b.id === id && !b.deletedAt);
-    if (idx === -1) throw new BannerError('Không tìm thấy banner cần xóa.', 404, 'NOT_FOUND');
+    if (idx === -1) throw new BannerError('Không tìm thấy banner cần khóa.', 404, 'NOT_FOUND');
     if (inMemoryBanners[idx].isActive) {
       const activeCount = inMemoryBanners.filter((b) => b.isActive && !b.deletedAt).length;
       if (activeCount <= 1) {
         throw new BannerError(
-          'Không thể xóa Banner hiển thị cuối cùng trên Trang chủ. Vui lòng bật hoặc tạo thêm ít nhất 1 slide khác trước.',
+          'Không thể khóa Banner hiển thị cuối cùng trên Trang chủ. Vui lòng bật hoặc tạo thêm ít nhất 1 slide khác trước.',
           409,
           'LAST_ACTIVE_BANNER'
         );
