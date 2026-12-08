@@ -703,12 +703,71 @@ describe('QA/QC Remediation, Security Hardening, Google OAuth & Gmail OTP', () =
       expect(ok.body.data.user.email).toBe(oauthEmail);
       expect(ok.body.data.user.fullName).toBe('Trần Google OAuth2');
       expect(ok.body.data.tokens.accessToken).toBeTruthy();
+
+      // 3. Google OAuth2 login clears pending email activation on an unactivated real email account
+      await request(app)
+        .put('/api/integrations/settings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          smtpUser: 'fitcore.test.sender@gmail.com',
+          smtpPass: 'test-smtp-pass-16ch',
+        });
+      const pendingEmail = `pending.google.${Date.now()}@gmail.com`;
+      await request(app).post('/api/auth/send-register-otp').send({ email: pendingEmail });
+      const regOtp = extractOtpFromDeliveries(pendingEmail);
+      const regPending = await request(app).post('/api/auth/register').send({
+        fullName: 'Pending Then Google',
+        email: pendingEmail,
+        phone: '0909887766',
+        password: 'Password@123',
+        otpCode: regOtp,
+      });
+      expect(regPending.status).toBe(201);
+      expect(regPending.body.data.requiresEmailActivation).toBe(true);
+
+      const blockedBefore = await request(app)
+        .post('/api/auth/login')
+        .send({ email: pendingEmail, password: 'Password@123' });
+      expect(blockedBefore.status).toBe(403);
+      expect(blockedBefore.body.code).toBe('EMAIL_NOT_ACTIVATED');
+
+      fetchSpy
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              aud: testClientId,
+              email: pendingEmail,
+              email_verified: 'true',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              email: pendingEmail,
+              email_verified: true,
+              name: 'Pending Then Google',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      const googleUnlock = await request(app)
+        .post('/api/auth/google')
+        .send({ credential: 'ya29.a0MockAccessTokenUnlockPending123' });
+      expect(googleUnlock.status).toBe(200);
+      expect(googleUnlock.body.data.isNewUser).toBe(false);
+
+      const loginAfter = await request(app)
+        .post('/api/auth/login')
+        .send({ email: pendingEmail, password: 'Password@123' });
+      expect(loginAfter.status).toBe(200);
     } finally {
       fetchSpy.mockRestore();
       await request(app)
         .put('/api/integrations/settings')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ googleClientId: '' });
+        .send({ googleClientId: '', smtpUser: '', smtpPass: '', resendApiKey: '' });
     }
   });
 });

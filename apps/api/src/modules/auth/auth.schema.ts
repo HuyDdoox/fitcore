@@ -32,7 +32,11 @@ export const ResendActivationSchema = z.object({
 });
 
 export const GoogleAuthSchema = z.object({
-  credential: z.string().trim().min(10, 'Thiếu mã xác thực Google ID Token.'),
+  credential: z
+    .string()
+    .trim()
+    .min(10, 'Thiếu mã xác thực Google Token.')
+    .max(4096, 'Mã xác thực Google vượt quá độ dài cho phép.'),
 });
 
 export const ForgotPasswordSchema = z.object({
