@@ -128,11 +128,15 @@ function isSyntheticTestEmail(email: string): boolean {
 }
 
 function resolveVercelRelayBaseUrl(): string {
+  const explicit = (process.env.SMTP_RELAY_URL || '').trim().replace(/\/+$/, '');
+  if (explicit) return explicit;
   const candidates = env.CLIENT_URL.split(',')
     .map((u) => u.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  const prod = candidates.find((u) => u.startsWith('https://'));
-  return prod || 'https://fitcore-huydo2.vercel.app';
+  const activeProd = candidates.find(
+    (u) => u.startsWith('https://') && u !== 'https://fitcore.vercel.app'
+  );
+  return activeProd || 'https://fitcore-huydo2.vercel.app';
 }
 
 function maskSecret(val: string): string {
