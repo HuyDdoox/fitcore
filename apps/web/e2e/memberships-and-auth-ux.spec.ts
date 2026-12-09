@@ -96,23 +96,29 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     // 2. Hovered inactive sidebar link on dark aside -> Pure White opposite-contrast outer border, ZERO inset
     const otherSidebarLink = page.locator('aside nav a', { hasText: 'Lớp học & Điểm danh' });
     await otherSidebarLink.hover();
+    await expect
+      .poll(() => otherSidebarLink.evaluate((el) => window.getComputedStyle(el).boxShadow))
+      .toContain('rgb(255, 255, 255)');
     const hoverShadow = await otherSidebarLink.evaluate((el) => window.getComputedStyle(el).boxShadow);
-    expect(hoverShadow).toContain('rgb(255, 255, 255)');
     expect(hoverShadow).not.toContain('inset');
 
     // 3. Orange upload label on white form -> Black #0A0A0A opposite-contrast outer border, ZERO inset
     const uploadLabel = page.locator('label', { hasText: 'TẢI ẢNH CHÂN DUNG' });
     await uploadLabel.hover();
+    await expect
+      .poll(() => uploadLabel.evaluate((el) => window.getComputedStyle(el).boxShadow))
+      .toContain('rgb(10, 10, 10)');
     const labelShadow = await uploadLabel.evaluate((el) => window.getComputedStyle(el).boxShadow);
-    expect(labelShadow).toContain('rgb(10, 10, 10)');
     expect(labelShadow).not.toContain('inset');
 
     // 4. Solid Black submit button on white form -> Ember Orange #FF5500 opposite-contrast outer border, ZERO inset
     const saveBtn = page.locator('button', { hasText: 'LƯU HỒ SƠ HLV' });
     await saveBtn.scrollIntoViewIfNeeded();
     await saveBtn.hover();
+    await expect
+      .poll(() => saveBtn.evaluate((el) => window.getComputedStyle(el).boxShadow))
+      .toContain('rgb(255, 85, 0)');
     const saveShadow = await saveBtn.evaluate((el) => window.getComputedStyle(el).boxShadow);
-    expect(saveShadow).toContain('rgb(255, 85, 0)');
     expect(saveShadow).not.toContain('inset');
 
     // 5. /trainers card -> hovering portrait inside card produces ZERO inner border on photo link, ONLY outer card frame
@@ -121,6 +127,9 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(firstTrainerCard).toBeVisible();
     const portraitLink = firstTrainerCard.locator('a.fc-no-brutal').first();
     await portraitLink.hover();
+    await expect
+      .poll(() => firstTrainerCard.evaluate((el) => window.getComputedStyle(el).boxShadow))
+      .toContain('rgb(255, 85, 0)');
     const trainerCardFx = await firstTrainerCard.evaluate((el) => {
       const cardShadow = window.getComputedStyle(el).boxShadow;
       const innerLink = el.querySelector('a.fc-no-brutal');
@@ -133,8 +142,10 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     // Orange CTA button inside dark trainer card -> Pure White opposite-contrast outer border, ZERO inset
     const trainerCta = firstTrainerCard.locator('a', { hasText: 'XEM ĐÁNH GIÁ & BOOK PT' });
     await trainerCta.hover();
+    await expect
+      .poll(() => trainerCta.evaluate((el) => window.getComputedStyle(el).boxShadow))
+      .toContain('rgb(255, 255, 255)');
     const ctaShadow = await trainerCta.evaluate((el) => window.getComputedStyle(el).boxShadow);
-    expect(ctaShadow).toContain('rgb(255, 255, 255)');
     expect(ctaShadow).not.toContain('inset');
 
     // 6. /memberships PublicHeader -> active GÓI TẬP orange + bold 900; hovered HLV white; ZERO inset
@@ -151,8 +162,10 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
 
     const hlvHeaderLink = page.locator('header nav a', { hasText: 'HLV' });
     await hlvHeaderLink.hover();
+    await expect
+      .poll(() => hlvHeaderLink.evaluate((el) => window.getComputedStyle(el).boxShadow))
+      .toContain('rgb(255, 255, 255)');
     const hlvShadow = await hlvHeaderLink.evaluate((el) => window.getComputedStyle(el).boxShadow);
-    expect(hlvShadow).toContain('rgb(255, 255, 255)');
     expect(hlvShadow).not.toContain('inset');
   });
 });
