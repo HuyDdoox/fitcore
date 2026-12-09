@@ -74,8 +74,17 @@ const SPACE_SECTIONS: StorySection[] = [
   },
 ];
 
+const DEFAULT_SPACE_BRANCH: BranchHighlight = {
+  id: 'branch_q1',
+  code: 'Q1-MAIN',
+  name: 'FitCore Signature — Quận 1',
+  address: '88 Nguyễn Huệ, Bến Nghé, Quận 1, TP.HCM',
+  openTime: '05:30',
+  closeTime: '22:30',
+};
+
 export default function SpacesShowcasePage() {
-  const [branch, setBranch] = useState<BranchHighlight | null>(null);
+  const [branch, setBranch] = useState<BranchHighlight>(DEFAULT_SPACE_BRANCH);
 
   useEffect(() => {
     void apiClient

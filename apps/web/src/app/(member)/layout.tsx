@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { PortalShellSkeleton } from '@/components/ui/FitCoreSkeletons';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
@@ -63,17 +64,13 @@ export default function MemberLayout({
   };
 
   if (!initialized || !user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0A0A0A] text-xs font-bold uppercase tracking-widest text-zinc-400">
-        ĐANG XÁC THỰC PHIÊN ĐĂNG NHẬP...
-      </div>
-    );
+    return <PortalShellSkeleton />;
   }
 
   return (
     <div className="flex min-h-screen bg-[#E8ECF2] text-[#0A0A0A]">
-      {/* Fixed Dark Sidebar (#0A0A0A) — 3px Ember Orange Active Left Bar */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-[#262626] bg-[#0A0A0A] text-white lg:flex">
+      {/* Viewport-Pinned Dark Sidebar (#0A0A0A) — 3px Ember Orange Active Left Bar */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#262626] bg-[#0A0A0A] text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:max-h-screen lg:self-start print:hidden">
         <div className="border-b border-[#262626] px-6 py-5">
           <FitCoreLogo href="/" />
         </div>
@@ -81,7 +78,7 @@ export default function MemberLayout({
         <div className="border-b border-[#262626] px-4 py-3.5">
           <Link
             href="/member/profile"
-            className="flex w-full items-center gap-2.5 border border-[#262626] bg-[#161616] px-3 py-2 text-left text-[11px] transition hover:border-[#FF5500]"
+            className="flex w-full items-center gap-2.5 border border-[#262626] bg-[#161616] px-3 py-2 text-left text-xs transition hover:border-[#FF5500]"
           >
             <UserAvatar
               src={user.avatarUrl}
@@ -92,19 +89,19 @@ export default function MemberLayout({
             />
             <div className="min-w-0 flex-1">
               <p className="truncate font-bold text-white">{user.fullName}</p>
-              <div className="flex items-center justify-between gap-1">
-                <span className="truncate font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF5500]">
-                  Hội viên FitCore
+              <div className="mt-0.5 flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#FF5500]">
+                  HỘI VIÊN
                 </span>
-                <span className="shrink-0 text-[10px] font-bold uppercase text-zinc-400">
-                  Hồ sơ →
+                <span className="shrink-0 text-[11px] font-bold uppercase text-zinc-300">
+                  HỒ SƠ →
                 </span>
               </div>
             </div>
           </Link>
         </div>
 
-        <nav className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
+        <nav className="fitcore-scroll flex-1 space-y-2 overflow-y-auto px-3 py-3">
           {MEMBER_NAV.map((item) => {
             const active = pathname === item.href;
             return (
@@ -211,7 +208,7 @@ export default function MemberLayout({
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                className="flex w-full items-center justify-center gap-2 border border-[#FF5500] bg-[#FF5500] py-2.5 text-xs font-extrabold uppercase tracking-wider text-white"
+                className="flex w-full items-center justify-center gap-2 border border-[#FF5500] bg-[#FF5500] py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A]"
               >
                 <LogOut className="h-4 w-4" />
                 <span>ĐĂNG XUẤT</span>

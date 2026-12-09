@@ -28,6 +28,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { PortalShellSkeleton } from '@/components/ui/FitCoreSkeletons';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
@@ -131,11 +132,7 @@ export default function AdminLayout({
   };
 
   if (!initialized || !user || user.role === Role.MEMBER || user.role === Role.TRAINER) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0A0A0A] text-xs font-bold uppercase tracking-widest text-zinc-400">
-        ĐANG KIỂM TRA QUYỀN TRUY CẬP QUẢN TRỊ...
-      </div>
-    );
+    return <PortalShellSkeleton />;
   }
 
   const visibleNav = ADMIN_NAV.filter((item) => item.roles.includes(user.role));
@@ -145,8 +142,8 @@ export default function AdminLayout({
 
   return (
     <div className="flex min-h-screen bg-[#E8ECF2] text-[#0A0A0A]">
-      {/* Fixed Dark Sidebar (#0A0A0A) with Branch Selector */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#262626] bg-[#0A0A0A] text-white lg:flex">
+      {/* Viewport-Pinned Dark Sidebar (#0A0A0A) with Branch Selector */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#262626] bg-[#0A0A0A] text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:max-h-screen lg:self-start print:hidden">
         <div className="border-b border-[#262626] px-6 py-5">
           <FitCoreLogo href="/" badge="ADMIN" />
         </div>
@@ -181,11 +178,11 @@ export default function AdminLayout({
             />
             <div className="min-w-0 flex-1">
               <p className="truncate font-bold text-white">{user.fullName}</p>
-              <div className="flex items-center justify-between gap-1">
-                <span className="truncate font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF5500]">
+              <div className="mt-0.5 flex items-center justify-between gap-1">
+                <span className="truncate font-mono text-[11px] font-bold uppercase tracking-wider text-[#FF5500]">
                   {ROLE_LABELS[user.role] ?? user.role}
                 </span>
-                <span className="shrink-0 text-[10px] font-bold uppercase text-zinc-400">
+                <span className="shrink-0 text-[11px] font-bold uppercase text-zinc-300">
                   Hồ sơ →
                 </span>
               </div>
@@ -193,7 +190,7 @@ export default function AdminLayout({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
+        <nav className="fitcore-scroll flex-1 space-y-2 overflow-y-auto px-3 py-3">
           {visibleNav.map((item) => {
             const active = pathname === item.href;
             return (
@@ -290,11 +287,11 @@ export default function AdminLayout({
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-bold text-white">{user.fullName}</p>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="truncate font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF5500]">
-                      {user.role}
+                  <div className="mt-0.5 flex items-center justify-between gap-1">
+                    <span className="truncate font-mono text-[11px] font-bold uppercase tracking-wider text-[#FF5500]">
+                      {ROLE_LABELS[user.role] ?? user.role}
                     </span>
-                    <span className="shrink-0 text-[10px] font-bold uppercase text-zinc-400">
+                    <span className="shrink-0 text-[11px] font-bold uppercase text-zinc-300">
                       Hồ sơ →
                     </span>
                   </div>

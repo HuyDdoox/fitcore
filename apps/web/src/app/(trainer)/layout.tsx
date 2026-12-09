@@ -18,6 +18,7 @@ import {
 import { Role, type ApiResponse } from '@gympilot/shared';
 import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { PortalShellSkeleton } from '@/components/ui/FitCoreSkeletons';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { ROLE_LABELS } from '@/lib/display-labels';
@@ -111,17 +112,13 @@ export default function TrainerLayout({
   };
 
   if (!initialized || !user || !ALLOWED_ROLES.includes(user.role)) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0A0A0A] text-xs font-bold uppercase tracking-widest text-zinc-400">
-        ĐANG XÁC THỰC QUYỀN HUẤN LUYỆN VIÊN...
-      </div>
-    );
+    return <PortalShellSkeleton />;
   }
 
   return (
     <div className="flex min-h-screen bg-[#E8ECF2] text-[#0A0A0A]">
-      {/* Fixed Dark Sidebar (#0A0A0A) — COACH Badge */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#262626] bg-[#0A0A0A] text-white lg:flex">
+      {/* Viewport-Pinned Dark Sidebar (#0A0A0A) — COACH Badge */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#262626] bg-[#0A0A0A] text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:max-h-screen lg:self-start print:hidden">
         <div className="border-b border-[#262626] px-6 py-5">
           <FitCoreLogo href="/" badge="COACH" />
         </div>
@@ -146,14 +143,14 @@ export default function TrainerLayout({
               THÔNG BÁO CA DẠY
             </span>
             {unreadCount > 0 && (
-              <span className="bg-[#FF5500] px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
+              <span className="bg-[#FF5500] px-1.5 py-0.5 font-mono text-[11px] font-black text-[#0A0A0A]">
                 {unreadCount}
               </span>
             )}
           </button>
         </div>
 
-        <nav className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
+        <nav className="fitcore-scroll flex-1 space-y-2 overflow-y-auto px-3 py-3">
           {TRAINER_NAV.map((item) => {
             const active = pathname === item.href;
             return (
@@ -251,7 +248,7 @@ export default function TrainerLayout({
                   THÔNG BÁO CA DẠY
                 </span>
                 {unreadCount > 0 && (
-                  <span className="bg-[#FF5500] px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
+                  <span className="bg-[#FF5500] px-1.5 py-0.5 font-mono text-[11px] font-black text-[#0A0A0A]">
                     {unreadCount}
                   </span>
                 )}
@@ -286,7 +283,7 @@ export default function TrainerLayout({
                   setMobileMenuOpen(false);
                   void handleLogout();
                 }}
-                className="flex w-full items-center justify-center gap-2 border border-[#FF5500] bg-[#FF5500] py-2.5 text-xs font-extrabold uppercase tracking-wider text-white"
+                className="flex w-full items-center justify-center gap-2 border border-[#FF5500] bg-[#FF5500] py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A]"
               >
                 <LogOut className="h-4 w-4" />
                 <span>ĐĂNG XUẤT</span>
@@ -302,7 +299,7 @@ export default function TrainerLayout({
           <div className="flex h-full w-full max-w-md flex-col border-l border-[#0A0A0A] bg-white">
             <div className="flex items-center justify-between bg-[#0A0A0A] px-5 py-4 text-white">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
                   COACH ALERTS / THÔNG BÁO PT &amp; LỚP HỌC
                 </p>
                 <h2 className="text-sm font-extrabold uppercase">
@@ -351,13 +348,13 @@ export default function TrainerLayout({
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-extrabold uppercase text-[#0A0A0A]">{n.title}</p>
                       {!n.isRead && (
-                        <span className="shrink-0 bg-[#FF5500] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                        <span className="shrink-0 bg-[#FF5500] px-1.5 py-0.5 text-[11px] font-bold uppercase text-[#0A0A0A]">
                           MỚI
                         </span>
                       )}
                     </div>
                     <p className="mt-1 text-zinc-600">{n.content}</p>
-                    <p className="mt-1.5 font-mono text-[10px] text-zinc-400">
+                    <p className="mt-1.5 font-mono text-xs text-zinc-600">
                       {new Date(n.sentAt ?? n.createdAt ?? Date.now()).toLocaleString('vi-VN')}
                     </p>
                   </button>
@@ -378,7 +375,7 @@ export default function TrainerLayout({
               href={item.href}
               data-active={active ? 'true' : undefined}
               aria-current={active ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center border-t-2 py-2 text-[10px] ${
+              className={`flex flex-col items-center justify-center border-t-2 py-2 text-[11px] ${
                 active ? 'border-[#FF5500] bg-[#161616] font-extrabold text-[#FF5500]' : 'border-transparent font-semibold text-zinc-400'
               }`}
             >
