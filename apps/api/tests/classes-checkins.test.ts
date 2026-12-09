@@ -164,4 +164,43 @@ describe('Sprint 3A Strict QA: Classes, FIFO Waitlist, 4h Cancel, QR Check-in & 
       'YOGA',
     ]);
   });
+
+  it('6. GET /api/classes/sessions includes Trainer profile details & 3-stage workout syllabus for every session', async () => {
+    const res = await request(app).get('/api/classes/sessions');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    const sessions = res.body.data as Array<{
+      trainerName: string;
+      trainerAvatar: string;
+      trainerSpecialty: string;
+      trainerBio: string;
+      level: string;
+      caloriesBurn: string;
+      equipmentNote: string;
+      focusSummary: string;
+      durationMin: number;
+      syllabus: Array<{ phase: string; durationMin: number; exercises: string[] }>;
+    }>;
+    expect(sessions.length).toBeGreaterThan(0);
+
+    for (const s of sessions) {
+      expect(typeof s.trainerName).toBe('string');
+      expect(s.trainerName.length).toBeGreaterThan(0);
+      expect(s.trainerAvatar).toMatch(/^\/images\/trainers\/|^https?:\/\//);
+      expect(s.trainerSpecialty.length).toBeGreaterThan(5);
+      expect(s.trainerBio.length).toBeGreaterThan(15);
+      expect(s.level.length).toBeGreaterThan(3);
+      expect(s.caloriesBurn).toMatch(/kcal/i);
+      expect(s.equipmentNote.length).toBeGreaterThan(10);
+      expect(s.focusSummary.length).toBeGreaterThan(10);
+      expect(s.durationMin).toBeGreaterThanOrEqual(30);
+      expect(Array.isArray(s.syllabus)).toBe(true);
+      expect(s.syllabus.length).toBe(3);
+      for (const stage of s.syllabus) {
+        expect(stage.phase.length).toBeGreaterThan(3);
+        expect(stage.durationMin).toBeGreaterThan(0);
+        expect(stage.exercises.length).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
 });
