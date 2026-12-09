@@ -153,17 +153,19 @@ export default function TrainerLayout({
           </button>
         </div>
 
-        <nav className="flex-1 py-3">
+        <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
           {TRAINER_NAV.map((item) => {
             const active = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 border-l-[3px] px-5 py-3 text-sm font-medium transition ${
+                data-active={active ? 'true' : undefined}
+                aria-current={active ? 'page' : undefined}
+                className={`flex items-center gap-3 border-l-[3px] px-3.5 py-2.5 text-sm transition ${
                   active
-                    ? 'border-[#FF5500] bg-[#161616] text-white'
-                    : 'border-transparent text-zinc-400 hover:bg-[#161616] hover:text-white'
+                    ? 'border-[#FF5500] bg-[#161616] font-extrabold text-white'
+                    : 'border-transparent font-medium text-zinc-400 hover:bg-[#161616] hover:text-white'
                 }`}
               >
                 <item.icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#FF5500]' : ''}`} />
@@ -255,18 +257,20 @@ export default function TrainerLayout({
                 )}
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto py-3">
+            <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
               {TRAINER_NAV.map((item) => {
                 const active = pathname === item.href;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
+                    data-active={active ? 'true' : undefined}
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center gap-3 border-l-[3px] px-5 py-3 text-sm font-medium transition ${
+                    className={`flex items-center gap-3 border-l-[3px] px-3.5 py-2.5 text-sm transition ${
                       active
-                        ? 'border-[#FF5500] bg-[#161616] text-white'
-                        : 'border-transparent text-zinc-300 hover:bg-[#161616] hover:text-white'
+                        ? 'border-[#FF5500] bg-[#161616] font-extrabold text-white'
+                        : 'border-transparent font-medium text-zinc-300 hover:bg-[#161616] hover:text-white'
                     }`}
                   >
                     <item.icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#FF5500]' : ''}`} />
@@ -365,15 +369,17 @@ export default function TrainerLayout({
       )}
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#262626] bg-[#0A0A0A] text-white lg:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 gap-1 border-t border-[#262626] bg-[#0A0A0A] p-1 text-white lg:hidden">
         {TRAINER_NAV.map((item) => {
           const active = pathname === item.href;
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center border-t-2 py-2.5 text-[10px] font-semibold ${
-                active ? 'border-[#FF5500] text-[#FF5500]' : 'border-transparent text-zinc-400'
+              data-active={active ? 'true' : undefined}
+              aria-current={active ? 'page' : undefined}
+              className={`flex flex-col items-center justify-center border-t-2 py-2 text-[10px] ${
+                active ? 'border-[#FF5500] bg-[#161616] font-extrabold text-[#FF5500]' : 'border-transparent font-semibold text-zinc-400'
               }`}
             >
               <item.icon className="mb-1 h-4 w-4" />

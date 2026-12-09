@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { loginViaUi } from './helpers';
 
 test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup & Email/Google Auth UX', () => {
   test('Memberships loads 2x3 plans above fold, defers voucher & bottom 0đ trial until scroll, and opens 2-tab voucher popup', async ({
@@ -72,5 +73,42 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.locator('#registerOtp')).toBeVisible();
 
     expect(pageErrors).toEqual([]);
+  });
+
+  test('Universal 0px Brutalist hover & bold active FX applies to Sidebar links, Header nav links, upload labels and dropdown selects', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 850 });
+    await loginViaUi(page, 'trainer@gmail.com', '12345678', /\/trainer$/);
+    await page.goto('/trainer/profile', { waitUntil: 'networkidle' });
+
+    const activeSidebarLink = page.locator('aside nav a', { hasText: 'Hồ sơ & Đánh giá' });
+    await expect(activeSidebarLink).toHaveAttribute('data-active', 'true');
+    const activeStyles = await activeSidebarLink.evaluate((el) => {
+      const cs = window.getComputedStyle(el);
+      return { boxShadow: cs.boxShadow, fontWeight: Number(cs.fontWeight) };
+    });
+    expect(activeStyles.boxShadow).not.toBe('none');
+    expect(activeStyles.fontWeight).toBeGreaterThanOrEqual(800);
+
+    const otherSidebarLink = page.locator('aside nav a', { hasText: 'Lớp học & Điểm danh' });
+    await otherSidebarLink.hover();
+    const hoverShadow = await otherSidebarLink.evaluate((el) => window.getComputedStyle(el).boxShadow);
+    expect(hoverShadow).not.toBe('none');
+
+    const uploadLabel = page.locator('label', { hasText: 'TẢI ẢNH CHÂN DUNG' });
+    await uploadLabel.hover();
+    const labelShadow = await uploadLabel.evaluate((el) => window.getComputedStyle(el).boxShadow);
+    expect(labelShadow).not.toBe('none');
+
+    await page.goto('/memberships', { waitUntil: 'networkidle' });
+    const activeHeaderLink = page.locator('header nav a', { hasText: 'GÓI TẬP' });
+    await expect(activeHeaderLink).toHaveAttribute('data-active', 'true');
+    const headerStyles = await activeHeaderLink.evaluate((el) => {
+      const cs = window.getComputedStyle(el);
+      return { boxShadow: cs.boxShadow, fontWeight: Number(cs.fontWeight) };
+    });
+    expect(headerStyles.boxShadow).not.toBe('none');
+    expect(headerStyles.fontWeight).toBeGreaterThanOrEqual(800);
   });
 });

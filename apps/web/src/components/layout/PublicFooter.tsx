@@ -58,34 +58,34 @@ export function PublicFooter() {
           <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#FF5500]">
             KHÁM PHÁ FITCORE
           </p>
-          <ul className="space-y-2 text-xs font-semibold text-zinc-300">
+          <ul className="space-y-1.5 text-xs font-semibold text-zinc-300">
             <li>
-              <Link href="/spaces" className="transition hover:text-white">
+              <Link href="/spaces" className="inline-block px-2 py-1 transition hover:text-white">
                 Không gian Studio
               </Link>
             </li>
             <li>
-              <Link href="/equipment" className="transition hover:text-white">
+              <Link href="/equipment" className="inline-block px-2 py-1 transition hover:text-white">
                 Hệ thống Thiết bị
               </Link>
             </li>
             <li>
-              <Link href="/trainers" className="transition hover:text-white">
+              <Link href="/trainers" className="inline-block px-2 py-1 transition hover:text-white">
                 Đội ngũ HLV Chuyên nghiệp
               </Link>
             </li>
             <li>
-              <Link href="/memberships" className="transition hover:text-white">
+              <Link href="/memberships" className="inline-block px-2 py-1 transition hover:text-white">
                 Bảng giá Gói hội viên
               </Link>
             </li>
             <li>
-              <Link href="/community" className="transition hover:text-white">
+              <Link href="/community" className="inline-block px-2 py-1 transition hover:text-white">
                 Cộng đồng &amp; Cẩm nang
               </Link>
             </li>
             <li>
-              <Link href="/login" className="transition hover:text-white">
+              <Link href="/login" className="inline-block px-2 py-1 transition hover:text-white">
                 Đăng nhập Member / Staff Portal
               </Link>
             </li>

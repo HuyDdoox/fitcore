@@ -95,10 +95,12 @@
   background: #ff5500;
 }
 
-/* Global 0px Neo-Brutalist Button & CTA Hover / Active / Selected FX */
+/* Universal 0px Neo-Brutalist Hover / Active / Selected FX (Buttons, Nav Links, Action Links, Upload Labels & Selects) */
 button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button),
-.fc-btn,
-a[class*="px-"][class*="py-"]:not(aside nav a):not(nav[aria-label="Menu di động"] a) {
+a[href]:not(.fc-no-brutal),
+label[class*="cursor-pointer"]:not(.fc-no-brutal),
+select:not(:disabled):not(.fc-no-brutal),
+.fc-btn {
   transition:
     transform 120ms ease,
     box-shadow 140ms ease,
@@ -107,30 +109,52 @@ a[class*="px-"][class*="py-"]:not(aside nav a):not(nav[aria-label="Menu di độ
     border-color 140ms ease;
 }
 
+/* Light / Default Surfaces -> Crisp #0A0A0A Frame + 4px Offset Block Shadow */
 button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button):hover,
-.fc-btn:hover,
-a[class*="px-"][class*="py-"]:not(aside nav a):not(nav[aria-label="Menu di động"] a):hover {
+a[href]:not(.fc-no-brutal):hover,
+label[class*="cursor-pointer"]:not(.fc-no-brutal):hover,
+select:not(:disabled):not(.fc-no-brutal):hover,
+.fc-btn:hover {
   box-shadow: inset 0 0 0 1.5px #0a0a0a, 4px 4px 0px #0a0a0a;
   transform: translate(-1px, -1px);
 }
 
 button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button):is(:active, [data-active="true"], [aria-pressed="true"], [aria-selected="true"]),
-.fc-btn:is(:active, [data-active="true"]),
-a[class*="px-"][class*="py-"]:not(aside nav a):not(nav[aria-label="Menu di động"] a):active {
+a[href]:not(.fc-no-brutal):is(:active, [data-active="true"], [aria-current="page"]),
+label[class*="cursor-pointer"]:not(.fc-no-brutal):is(:active, [data-active="true"]),
+select:not(:disabled):not(.fc-no-brutal):is(:active, :focus),
+.fc-btn:is(:active, [data-active="true"]) {
   font-weight: 900 !important;
   box-shadow: inset 0 0 0 2px #0a0a0a, 4px 4px 0px #0a0a0a;
   transform: translate(-1px, -1px);
 }
 
-/* High-contrast Ember Orange shadow on dark #0A0A0A / #161616 surfaces or solid black buttons */
-:is(.bg-\[\#0A0A0A\], .bg-\[\#161616\], .bg-\[\#141414\]) :is(button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]), a[class*="px-"][class*="py-"]:not(aside nav a):not(nav[aria-label="Menu di động"] a)):hover,
+/* Dark Surfaces (Sidebars, Header, Footer, Hero, Dark Cards) & Solid #0A0A0A Controls -> High-Contrast Ember Orange #FF5500 Frame + Block Shadow */
+:is(.bg-\[\#0A0A0A\], .bg-\[\#161616\], .bg-\[\#141414\], .fc-kpi-hero, aside, footer)
+  :is(
+    button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button),
+    a[href]:not(.fc-no-brutal),
+    label[class*="cursor-pointer"]:not(.fc-no-brutal),
+    select:not(:disabled):not(.fc-no-brutal)
+  ):hover,
 button.bg-\[\#0A0A0A\]:not(:disabled):not(.fc-no-brutal):hover,
-a.bg-\[\#0A0A0A\][class*="px-"][class*="py-"]:hover {
-  box-shadow: inset 0 0 0 1.5px #ff5500, 4px 4px 0px #ff5500;
+a.bg-\[\#0A0A0A\]:not(.fc-no-brutal):hover,
+label.bg-\[\#0A0A0A\]:not(.fc-no-brutal):hover,
+select.bg-\[\#0A0A0A\]:not(:disabled):not(.fc-no-brutal):hover {
+  box-shadow: inset 0 0 0 1.5px #ff5500, 3px 3px 0px #ff5500;
 }
 
-:is(.bg-\[\#0A0A0A\], .bg-\[\#161616\], .bg-\[\#141414\]) :is(button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]), a[class*="px-"][class*="py-"]:not(aside nav a):not(nav[aria-label="Menu di động"] a)):is(:active, [data-active="true"], [aria-pressed="true"], [aria-selected="true"]),
-button.bg-\[\#0A0A0A\]:not(:disabled):not(.fc-no-brutal):is(:active, [data-active="true"], [aria-pressed="true"], [aria-selected="true"]) {
+:is(.bg-\[\#0A0A0A\], .bg-\[\#161616\], .bg-\[\#141414\], .fc-kpi-hero, aside, footer)
+  :is(
+    button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button),
+    a[href]:not(.fc-no-brutal),
+    label[class*="cursor-pointer"]:not(.fc-no-brutal)
+  ):is(:active, [data-active="true"], [aria-current="page"], [aria-pressed="true"], [aria-selected="true"]),
+:is(.bg-\[\#0A0A0A\], .bg-\[\#161616\], .bg-\[\#141414\], .fc-kpi-hero, aside, footer)
+  select:not(:disabled):not(.fc-no-brutal):is(:active, :focus),
+button.bg-\[\#0A0A0A\]:not(:disabled):not(.fc-no-brutal):is(:active, [data-active="true"], [aria-pressed="true"], [aria-selected="true"]),
+a.bg-\[\#0A0A0A\]:not(.fc-no-brutal):is(:active, [data-active="true"], [aria-current="page"]),
+select.bg-\[\#0A0A0A\]:not(:disabled):not(.fc-no-brutal):is(:active, :focus) {
   font-weight: 900 !important;
-  box-shadow: inset 0 0 0 2px #ff5500, 4px 4px 0px #ff5500;
+  box-shadow: inset 0 0 0 2px #ff5500, 3px 3px 0px #ff5500;
 }

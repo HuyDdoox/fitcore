@@ -7,7 +7,7 @@ interface FitCoreLogoProps {
 
 export function FitCoreLogo({ href = '/', badge }: FitCoreLogoProps) {
   return (
-    <Link href={href} className="inline-flex items-center gap-2.5 select-none">
+    <Link href={href} className="fc-no-brutal inline-flex items-center gap-2.5 select-none">
       <svg
         width="28"
         height="24"

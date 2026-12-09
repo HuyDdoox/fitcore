@@ -440,7 +440,7 @@ export default function PublicHomePage() {
                 <Link
                   key={`${rev.id}-${idx}`}
                   href={rev.type === 'TRAINER' && rev.trainerId ? `/trainers/${rev.trainerId}` : '/community'}
-                  className="flex w-[340px] shrink-0 flex-col justify-between border border-[#262626] bg-[#161616] p-4 transition hover:border-[#FF5500]"
+                  className="fc-no-brutal flex w-[340px] shrink-0 flex-col justify-between border border-[#262626] bg-[#161616] p-4 transition hover:border-[#FF5500]"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">

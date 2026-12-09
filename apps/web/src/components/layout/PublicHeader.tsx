@@ -81,7 +81,7 @@ export function PublicHeader() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-6">
         <FitCoreLogo href="/" />
 
-        <nav className="hidden items-center gap-6 text-xs font-bold uppercase tracking-wider md:flex">
+        <nav className="hidden items-center gap-2 text-xs font-bold uppercase tracking-wider md:flex lg:gap-3">
           {PUBLIC_LINKS.map((item) => {
             const active =
               pathname === item.href ||
@@ -90,11 +90,13 @@ export function PublicHeader() {
               <Link
                 key={item.href}
                 href={item.href}
+                data-active={active ? 'true' : undefined}
+                aria-current={active ? 'page' : undefined}
                 onMouseEnter={() => handlePrefetch(item.href)}
                 onFocus={() => handlePrefetch(item.href)}
-                className={`border-b-2 py-1 transition ${
+                className={`whitespace-nowrap border-b-2 px-2.5 py-1.5 transition ${
                   active
-                    ? 'border-[#FF5500] text-[#FF5500]'
+                    ? 'border-[#FF5500] bg-[#161616] font-black text-[#FF5500]'
                     : 'border-transparent text-zinc-300 hover:text-white'
                 }`}
               >
@@ -166,7 +168,7 @@ export function PublicHeader() {
             </p>
             <Link
               href={portalHref}
-              className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#FF5500] transition hover:text-white"
+              className="inline-flex shrink-0 items-center gap-1.5 border border-[#262626] bg-[#0A0A0A] px-3 py-1 font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#FF5500] transition hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>QUAY LẠI {portalLabel}</span>
@@ -180,13 +182,15 @@ export function PublicHeader() {
           aria-label="Menu di động"
           className="border-t border-[#262626] bg-[#0A0A0A] px-6 py-4 md:hidden"
         >
-          <div className="flex flex-col space-y-1">
+          <div className="flex flex-col space-y-1.5">
             {PUBLIC_LINKS.map((item) => {
               const active = pathname === item.href;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  data-active={active ? 'true' : undefined}
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setMobileOpen(false)}
                   className={`border-l-[3px] px-3 py-2.5 text-xs font-extrabold uppercase tracking-wider transition ${
                     active
