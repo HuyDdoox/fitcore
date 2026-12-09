@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { ChevronDown } from 'lucide-react';
 
 interface ScrollRevealSectionProps {
   id?: string;
   children: React.ReactNode;
   className?: string;
   placeholderHeightClass?: string;
+  enabled?: boolean;
   forceReveal?: boolean;
+  gateLabel?: string;
   onReveal?: () => void;
 }
 
@@ -16,8 +19,10 @@ export function ScrollRevealSection({
   id,
   children,
   className = '',
-  placeholderHeightClass = 'min-h-[160px]',
+  placeholderHeightClass = '',
+  enabled = true,
   forceReveal = false,
+  gateLabel = 'CUỘN XUỐNG ĐỂ TẢI PHẦN TIẾP THEO',
   onReveal,
 }: ScrollRevealSectionProps) {
   const [revealed, setRevealed] = useState(forceReveal);
@@ -41,6 +46,8 @@ export function ScrollRevealSection({
       return;
     }
 
+    if (!enabled) return;
+
     if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
       setRevealed(true);
       return;
@@ -57,23 +64,35 @@ export function ScrollRevealSection({
         }
       },
       {
-        rootMargin: '80px 0px',
+        rootMargin: '0px 0px -24px 0px',
         threshold: 0.05,
       }
     );
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [revealed]);
+  }, [revealed, enabled]);
 
   if (!revealed) {
+    if (!enabled) {
+      return null;
+    }
+
     return (
       <div
         id={id}
         ref={sentinelRef}
-        className={`${placeholderHeightClass} ${className}`}
-        aria-hidden="true"
-      />
+        className={`flex min-h-[56px] items-center justify-center px-6 py-3 ${placeholderHeightClass} ${className}`}
+      >
+        <button
+          type="button"
+          onClick={() => setRevealed(true)}
+          className="inline-flex items-center gap-2 border border-current/25 px-4 py-2 font-mono text-[11px] font-extrabold uppercase tracking-widest opacity-80 transition hover:opacity-100"
+        >
+          <span>{gateLabel}</span>
+          <ChevronDown className="h-3.5 w-3.5 text-[#FF5500]" />
+        </button>
+      </div>
     );
   }
 
@@ -82,7 +101,7 @@ export function ScrollRevealSection({
       id={id}
       initial={{ opacity: 0, y: 28 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
       className={className}
     >
       {children}
