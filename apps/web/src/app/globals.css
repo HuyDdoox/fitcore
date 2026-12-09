@@ -53,12 +53,19 @@
   background: #ffffff;
   border: 1px solid #cbd5e1;
   box-shadow: 0 1px 2px rgba(10, 10, 10, 0.05);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
 }
 
 .fc-card:hover {
   border-color: #0a0a0a;
-  box-shadow: 4px 4px 0px #0a0a0a;
+  box-shadow: 0 0 0 1px #0a0a0a, 4px 4px 0px #0a0a0a;
+  transform: translate(-1px, -1px);
+}
+
+.fc-card:is(.bg-\[\#0A0A0A\], .\!bg-\[\#0A0A0A\], .bg-\[\#161616\]):hover {
+  border-color: #ff5500 !important;
+  box-shadow: 0 0 0 1.5px #ff5500, 4px 4px 0px #ff5500;
+  transform: translate(-1px, -1px);
 }
 
 .fc-kpi-hero {
@@ -95,12 +102,53 @@
   background: #ff5500;
 }
 
-/* Universal 0px Neo-Brutalist Hover / Active / Selected FX (Buttons, Nav Links, Action Links, Upload Labels & Selects) */
+/* Universal 0px Neo-Brutalist Outer-Only Hover / Active / Selected FX (ZERO inset, 4-Context Opposite-Contrast Matrix) */
+:root,
+:where(:not(button, a, label, select)):is(
+  .bg-white,
+  .bg-\[\#FFFFFF\],
+  .bg-\[\#E8ECF2\],
+  .bg-\[\#F5F5F7\],
+  .bg-\[\#F8FAFC\],
+  .bg-\[\#F1F5F9\],
+  .bg-slate-50,
+  .bg-slate-100,
+  .bg-zinc-50,
+  .bg-zinc-100,
+  .bg-orange-50
+) {
+  --fc-surface-hover: #0a0a0a;
+  --fc-surface-active: #0a0a0a;
+  --fc-ctrl-white-fx: #0a0a0a;
+  --fc-ctrl-dark-fx: #ff5500;
+  --fc-ctrl-orange-fx: #0a0a0a;
+}
+
+:where(:not(button, a, label, select)):is(
+  .bg-\[\#0A0A0A\],
+  .\!bg-\[\#0A0A0A\],
+  .bg-\[\#161616\],
+  .bg-\[\#141414\],
+  .bg-\[\#111111\],
+  .bg-black,
+  .bg-zinc-900,
+  .bg-zinc-950,
+  .fc-kpi-hero
+) {
+  --fc-surface-hover: #ffffff;
+  --fc-surface-active: #ff5500;
+  --fc-ctrl-white-fx: #ff5500;
+  --fc-ctrl-dark-fx: #ffffff;
+  --fc-ctrl-orange-fx: #ffffff;
+}
+
 button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button),
-a[href]:not(.fc-no-brutal),
+a[href]:not(.fc-no-brutal):not(.fc-card):not(.underline):not(.hover\:underline),
 label[class*="cursor-pointer"]:not(.fc-no-brutal),
 select:not(:disabled):not(.fc-no-brutal),
 .fc-btn {
+  --fc-hover-color: var(--fc-surface-hover, #0a0a0a);
+  --fc-active-color: var(--fc-surface-active, #0a0a0a);
   transition:
     transform 120ms ease,
     box-shadow 140ms ease,
@@ -109,52 +157,59 @@ select:not(:disabled):not(.fc-no-brutal),
     border-color 140ms ease;
 }
 
-/* Light / Default Surfaces -> Crisp #0A0A0A Frame + 4px Offset Block Shadow */
+/* Per-control fill overrides so border/shadow always contrasts with BOTH control fill & parent surface */
+:is(
+  button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button),
+  a[href]:not(.fc-no-brutal):not(.fc-card):not(.underline):not(.hover\:underline),
+  label[class*="cursor-pointer"]:not(.fc-no-brutal),
+  select:not(:disabled):not(.fc-no-brutal),
+  .fc-btn
+):is(.bg-white, .bg-\[\#FFFFFF\], .bg-\[\#F5F5F7\], .bg-\[\#F8FAFC\], .bg-\[\#F1F5F9\], .bg-slate-50, .bg-slate-100) {
+  --fc-hover-color: var(--fc-ctrl-white-fx, #0a0a0a);
+  --fc-active-color: var(--fc-ctrl-white-fx, #0a0a0a);
+}
+
+:is(
+  button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button),
+  a[href]:not(.fc-no-brutal):not(.fc-card):not(.underline):not(.hover\:underline),
+  label[class*="cursor-pointer"]:not(.fc-no-brutal),
+  select:not(:disabled):not(.fc-no-brutal),
+  .fc-btn
+):is(.bg-\[\#0A0A0A\], .\!bg-\[\#0A0A0A\], .bg-\[\#161616\], .bg-\[\#141414\], .bg-black, .bg-zinc-900, .bg-zinc-950) {
+  --fc-hover-color: var(--fc-ctrl-dark-fx, #ff5500);
+  --fc-active-color: #ff5500;
+}
+
+:is(
+  button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button),
+  a[href]:not(.fc-no-brutal):not(.fc-card):not(.underline):not(.hover\:underline),
+  label[class*="cursor-pointer"]:not(.fc-no-brutal),
+  select:not(:disabled):not(.fc-no-brutal),
+  .fc-btn
+):is(.bg-\[\#FF5500\], .bg-\[\#E04B00\], .bg-orange-500, .bg-orange-600, .bg-\[\#16A34A\], .bg-\[\#059669\], .bg-\[\#2563EB\], .bg-red-600, .bg-\[\#DC2626\]) {
+  --fc-hover-color: var(--fc-ctrl-orange-fx, #0a0a0a);
+  --fc-active-color: var(--fc-ctrl-orange-fx, #0a0a0a);
+}
+
+/* Outer-Only Hover Frame + Offset Block Shadow (ZERO inset) */
 button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button):hover,
-a[href]:not(.fc-no-brutal):hover,
+a[href]:not(.fc-no-brutal):not(.fc-card):not(.underline):not(.hover\:underline):hover,
 label[class*="cursor-pointer"]:not(.fc-no-brutal):hover,
 select:not(:disabled):not(.fc-no-brutal):hover,
 .fc-btn:hover {
-  box-shadow: inset 0 0 0 1.5px #0a0a0a, 4px 4px 0px #0a0a0a;
+  border-color: var(--fc-hover-color) !important;
+  box-shadow: 0 0 0 1.5px var(--fc-hover-color), 4px 4px 0px 0px var(--fc-hover-color);
   transform: translate(-1px, -1px);
 }
 
+/* Outer-Only Active / Clicked / Current State (Bold 900 + Locked Outer Frame, ZERO inset) */
 button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button):is(:active, [data-active="true"], [aria-pressed="true"], [aria-selected="true"]),
-a[href]:not(.fc-no-brutal):is(:active, [data-active="true"], [aria-current="page"]),
+a[href]:not(.fc-no-brutal):not(.fc-card):not(.underline):not(.hover\:underline):is(:active, [data-active="true"], [aria-current="page"]),
 label[class*="cursor-pointer"]:not(.fc-no-brutal):is(:active, [data-active="true"]),
 select:not(:disabled):not(.fc-no-brutal):is(:active, :focus),
 .fc-btn:is(:active, [data-active="true"]) {
   font-weight: 900 !important;
-  box-shadow: inset 0 0 0 2px #0a0a0a, 4px 4px 0px #0a0a0a;
+  border-color: var(--fc-active-color) !important;
+  box-shadow: 0 0 0 2px var(--fc-active-color), 4px 4px 0px 0px var(--fc-active-color);
   transform: translate(-1px, -1px);
-}
-
-/* Dark Surfaces (Sidebars, Header, Footer, Hero, Dark Cards) & Solid #0A0A0A Controls -> High-Contrast Ember Orange #FF5500 Frame + Block Shadow */
-:is(.bg-\[\#0A0A0A\], .bg-\[\#161616\], .bg-\[\#141414\], .fc-kpi-hero, aside, footer)
-  :is(
-    button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button),
-    a[href]:not(.fc-no-brutal),
-    label[class*="cursor-pointer"]:not(.fc-no-brutal),
-    select:not(:disabled):not(.fc-no-brutal)
-  ):hover,
-button.bg-\[\#0A0A0A\]:not(:disabled):not(.fc-no-brutal):hover,
-a.bg-\[\#0A0A0A\]:not(.fc-no-brutal):hover,
-label.bg-\[\#0A0A0A\]:not(.fc-no-brutal):hover,
-select.bg-\[\#0A0A0A\]:not(:disabled):not(.fc-no-brutal):hover {
-  box-shadow: inset 0 0 0 1.5px #ff5500, 3px 3px 0px #ff5500;
-}
-
-:is(.bg-\[\#0A0A0A\], .bg-\[\#161616\], .bg-\[\#141414\], .fc-kpi-hero, aside, footer)
-  :is(
-    button:not(:disabled):not(.fc-no-brutal):not([aria-label="Đóng nền menu"]):not(.divide-y > button),
-    a[href]:not(.fc-no-brutal),
-    label[class*="cursor-pointer"]:not(.fc-no-brutal)
-  ):is(:active, [data-active="true"], [aria-current="page"], [aria-pressed="true"], [aria-selected="true"]),
-:is(.bg-\[\#0A0A0A\], .bg-\[\#161616\], .bg-\[\#141414\], .fc-kpi-hero, aside, footer)
-  select:not(:disabled):not(.fc-no-brutal):is(:active, :focus),
-button.bg-\[\#0A0A0A\]:not(:disabled):not(.fc-no-brutal):is(:active, [data-active="true"], [aria-pressed="true"], [aria-selected="true"]),
-a.bg-\[\#0A0A0A\]:not(.fc-no-brutal):is(:active, [data-active="true"], [aria-current="page"]),
-select.bg-\[\#0A0A0A\]:not(:disabled):not(.fc-no-brutal):is(:active, :focus) {
-  font-weight: 900 !important;
-  box-shadow: inset 0 0 0 2px #ff5500, 3px 3px 0px #ff5500;
 }
