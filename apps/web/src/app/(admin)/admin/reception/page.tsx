@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { apiClient } from '@/lib/api';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
@@ -589,12 +590,12 @@ export default function ReceptionDeskPage() {
             QUẦY LỄ TÂN — CHECK-IN &amp; BÁN GÓI POS
           </h1>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex w-full items-center gap-2 text-xs sm:w-auto">
           <select
             aria-label="Chi nhánh tác nghiệp"
             value={branchId}
             onChange={(e) => setBranchId(e.target.value)}
-            className="border border-[#0A0A0A] bg-[#0A0A0A] px-3 py-2 font-bold uppercase text-white outline-none"
+            className="w-full max-w-full border border-[#0A0A0A] bg-[#0A0A0A] px-3 py-2 font-bold uppercase text-white outline-none sm:w-auto"
           >
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
@@ -609,8 +610,8 @@ export default function ReceptionDeskPage() {
         {/* Top Row: Quick Check-in Desk + Counter POS Sale */}
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Check-in Station (QR + Manual) */}
-          <section className="border border-[#0A0A0A] bg-white p-6 lg:col-span-6">
-            <div className="flex items-center justify-between border-b border-[#E4E4E7] pb-3">
+          <section className="min-w-0 border border-[#0A0A0A] bg-white p-6 lg:col-span-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-3">
               <div className="flex items-center gap-2 text-sm font-extrabold uppercase">
                 <QrCode className="h-4 w-4 text-[#FF5500]" />
                 <span>01. TRẠM CHECK-IN HỘI VIÊN</span>
@@ -618,6 +619,8 @@ export default function ReceptionDeskPage() {
               <div className="grid grid-cols-2 border border-[#0A0A0A] text-[11px] font-extrabold uppercase">
                 <button
                   type="button"
+                  data-active={checkInTab === 'QR' ? 'true' : undefined}
+                  aria-pressed={checkInTab === 'QR'}
                   onClick={() => {
                     setCheckInTab('QR');
                     setBanner(null);
@@ -630,6 +633,8 @@ export default function ReceptionDeskPage() {
                 </button>
                 <button
                   type="button"
+                  data-active={checkInTab === 'MANUAL' ? 'true' : undefined}
+                  aria-pressed={checkInTab === 'MANUAL'}
                   onClick={() => {
                     setCheckInTab('MANUAL');
                     setBanner(null);
@@ -652,17 +657,13 @@ export default function ReceptionDeskPage() {
                 }`}
               >
                 {banner.ok ? (
-                  banner.memberAvatarUrl ? (
-                    <img
-                      src={banner.memberAvatarUrl}
-                      alt={banner.memberName ?? 'Ảnh hội viên'}
-                      className="h-16 w-16 shrink-0 border-2 border-[#16A34A] object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center border-2 border-[#16A34A] bg-[#0A0A0A] text-base font-extrabold text-white">
-                      {(banner.memberName ?? 'HV').slice(0, 2).toUpperCase()}
-                    </div>
-                  )
+                  <UserAvatar
+                    src={banner.memberAvatarUrl}
+                    name={banner.memberName ?? 'HV'}
+                    alt={banner.memberName ?? 'Ảnh hội viên'}
+                    className="h-16 w-16 shrink-0 border-2 border-[#16A34A] object-cover"
+                    fallbackClassName="flex h-16 w-16 shrink-0 items-center justify-center border-2 border-[#16A34A] bg-[#0A0A0A] text-base font-extrabold text-white"
+                  />
                 ) : (
                   <XCircle className="h-6 w-6 shrink-0" />
                 )}
@@ -813,7 +814,7 @@ export default function ReceptionDeskPage() {
           {/* Counter POS Sale */}
           <section
             ref={posSectionRef}
-            className="border border-[#E4E4E7] bg-white p-6 lg:col-span-6"
+            className="min-w-0 border border-[#E4E4E7] bg-white p-6 lg:col-span-6"
           >
             <div className="flex items-center gap-2 border-b border-[#E4E4E7] pb-3 text-sm font-extrabold uppercase">
               <CreditCard className="h-4 w-4 text-[#FF5500]" />
@@ -976,7 +977,7 @@ export default function ReceptionDeskPage() {
 
         {/* Bottom Row: Book Class on Behalf + Recent Check-ins */}
         <div className="grid gap-6 lg:grid-cols-12">
-          <section className="border border-[#E4E4E7] bg-white p-6 lg:col-span-5">
+          <section className="min-w-0 border border-[#E4E4E7] bg-white p-6 lg:col-span-5">
             <div className="flex items-center gap-2 border-b border-[#E4E4E7] pb-3 text-sm font-extrabold uppercase">
               <CalendarPlus className="h-4 w-4 text-[#FF5500]" />
               <span>03. ĐẶT LỚP HỘ HỘI VIÊN</span>
@@ -1031,18 +1032,18 @@ export default function ReceptionDeskPage() {
             </form>
           </section>
 
-          <section className="border border-[#E4E4E7] bg-white p-6 lg:col-span-7">
+          <section className="min-w-0 border border-[#E4E4E7] bg-white p-6 lg:col-span-7">
             <h2 className="border-b border-[#E4E4E7] pb-3 text-sm font-extrabold uppercase">
               04. LỊCH SỬ CHECK-IN GẦN NHẤT ({checkIns.length})
             </h2>
-            <div className="mt-4 max-h-64 overflow-y-auto">
+            <div className="mt-4 max-h-64 overflow-x-auto overflow-y-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                   <tr>
-                    <th className="px-4 py-2.5">HỘI VIÊN</th>
-                    <th className="px-4 py-2.5">GÓI TẬP</th>
-                    <th className="px-4 py-2.5">LOẠI</th>
-                    <th className="px-4 py-2.5">THỜI GIAN</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">HỘI VIÊN</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">GÓI TẬP</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">LOẠI</th>
+                    <th className="whitespace-nowrap px-4 py-2.5">THỜI GIAN</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E4E4E7]">
@@ -1055,19 +1056,15 @@ export default function ReceptionDeskPage() {
                   ) : (
                     checkIns.slice(0, 12).map((c) => (
                       <tr key={c.id}>
-                        <td className="px-4 py-2.5">
+                        <td className="whitespace-nowrap px-4 py-2.5">
                           <div className="flex items-center gap-2.5">
-                            {c.memberAvatarUrl ? (
-                              <img
-                                src={c.memberAvatarUrl}
-                                alt={c.memberName ?? 'Avatar'}
-                                className="h-8 w-8 shrink-0 border border-[#0A0A0A] object-cover"
-                              />
-                            ) : (
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#0A0A0A] text-[10px] font-extrabold text-white">
-                                {(c.memberName ?? 'HV').slice(0, 2).toUpperCase()}
-                              </div>
-                            )}
+                            <UserAvatar
+                              src={c.memberAvatarUrl}
+                              name={c.memberName ?? 'HV'}
+                              alt={c.memberName ?? 'Avatar'}
+                              className="h-8 w-8 shrink-0 border border-[#0A0A0A] object-cover"
+                              fallbackClassName="flex h-8 w-8 shrink-0 items-center justify-center bg-[#0A0A0A] text-[10px] font-extrabold text-white"
+                            />
                             <div>
                               <p className="font-bold">{c.memberName ?? c.memberId.slice(0, 10)}</p>
                               {c.memberPhone && (
@@ -1079,12 +1076,12 @@ export default function ReceptionDeskPage() {
                         <td className="px-4 py-2.5 font-semibold text-zinc-700">
                           {c.planName ?? 'Gói hội viên'}
                         </td>
-                        <td className="px-4 py-2.5">
-                          <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
+                        <td className="whitespace-nowrap px-4 py-2.5">
+                          <span className="inline-block whitespace-nowrap bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
                             {c.method}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-zinc-600">
+                        <td className="whitespace-nowrap px-4 py-2.5 font-mono text-zinc-600">
                           {new Date(c.createdAt).toLocaleString('vi-VN')}
                         </td>
                       </tr>

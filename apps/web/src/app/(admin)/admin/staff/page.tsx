@@ -279,6 +279,8 @@ export default function AdminStaffPage() {
               <button
                 key={r}
                 type="button"
+                data-active={roleTab === r ? 'true' : undefined}
+                aria-pressed={roleTab === r}
                 onClick={() => setRoleTab(r)}
                 className={`px-3 py-1.5 text-[11px] font-extrabold uppercase transition ${
                   roleTab === r

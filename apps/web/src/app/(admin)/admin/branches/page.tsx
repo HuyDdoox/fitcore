@@ -217,11 +217,11 @@ export default function AdminBranchesPage() {
                       </h2>
                     </div>
                     <span
-                      className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
+                      className={`inline-block whitespace-nowrap px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
                         b.status === BranchStatus.ACTIVE ? 'bg-[#16A34A]' : 'bg-zinc-500'
                       }`}
                     >
-                      {b.status}
+                      {b.status === BranchStatus.ACTIVE ? 'ĐANG HOẠT ĐỘNG' : 'TẠM LƯU TRỮ'}
                     </span>
                   </div>
 

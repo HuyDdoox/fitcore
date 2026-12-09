@@ -24,6 +24,7 @@ import {
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { ChangePasswordOtpField } from '@/components/profile/ChangePasswordOtpField';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -558,19 +559,13 @@ export default function MemberProfilePage() {
 
                 {/* Member Face-Match Avatar Upload */}
                 <div className="mb-4 flex items-center gap-3.5 border border-[#262626] bg-[#161616] p-3">
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt={profile?.user.fullName ?? 'Avatar'}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-14 w-14 shrink-0 border-2 border-[#FF5500] object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center bg-[#FF5500] text-lg font-extrabold text-white">
-                      {(profile?.user.fullName ?? 'FC').slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
+                  <UserAvatar
+                    src={avatarUrl}
+                    name={profile?.user.fullName ?? 'FC'}
+                    alt={profile?.user.fullName ?? 'Avatar'}
+                    className="h-14 w-14 shrink-0 border-2 border-[#FF5500] object-cover"
+                    fallbackClassName="flex h-14 w-14 shrink-0 items-center justify-center bg-[#FF5500] text-lg font-extrabold text-white"
+                  />
                   <div className="min-w-0 flex-1">
                     <p className="text-[11px] font-bold uppercase text-white">
                       ẢNH ĐỐI CHIẾU KHUÔN MẶT

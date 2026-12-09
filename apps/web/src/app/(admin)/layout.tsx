@@ -28,6 +28,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { FitCoreLogo } from '@/components/layout/FitCoreLogo';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -171,17 +172,13 @@ export default function AdminLayout({
             onClick={() => setStaffModal({ open: true, tab: 'PROFILE' })}
             className="flex w-full items-center gap-2.5 border border-[#262626] bg-[#161616] px-3 py-2 text-left text-[11px] transition hover:border-[#FF5500]"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden border border-[#262626] bg-[#0A0A0A] text-xs font-extrabold text-[#FF5500]">
-              {user.avatarUrl ? (
-                <img
-                  src={user.avatarUrl}
-                  alt={user.fullName}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                user.fullName.charAt(0).toUpperCase()
-              )}
-            </div>
+            <UserAvatar
+              src={user.avatarUrl}
+              name={user.fullName}
+              initialsLength={1}
+              className="h-8 w-8 shrink-0 border border-[#262626] object-cover"
+              fallbackClassName="flex h-8 w-8 shrink-0 items-center justify-center border border-[#262626] bg-[#0A0A0A] text-xs font-extrabold text-[#FF5500]"
+            />
             <div className="min-w-0 flex-1">
               <p className="truncate font-bold text-white">{user.fullName}</p>
               <div className="flex items-center justify-between gap-1">
@@ -282,17 +279,13 @@ export default function AdminLayout({
                 }}
                 className="flex w-full items-center gap-2.5 border border-[#262626] bg-[#161616] px-3 py-2 text-left text-[11px] transition hover:border-[#FF5500]"
               >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden border border-[#262626] bg-[#0A0A0A] text-xs font-extrabold text-[#FF5500]">
-                  {user.avatarUrl ? (
-                    <img
-                      src={user.avatarUrl}
-                      alt={user.fullName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    user.fullName.charAt(0).toUpperCase()
-                  )}
-                </div>
+                <UserAvatar
+                  src={user.avatarUrl}
+                  name={user.fullName}
+                  initialsLength={1}
+                  className="h-8 w-8 shrink-0 border border-[#262626] object-cover"
+                  fallbackClassName="flex h-8 w-8 shrink-0 items-center justify-center border border-[#262626] bg-[#0A0A0A] text-xs font-extrabold text-[#FF5500]"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-bold text-white">{user.fullName}</p>
                   <div className="flex items-center justify-between gap-1">

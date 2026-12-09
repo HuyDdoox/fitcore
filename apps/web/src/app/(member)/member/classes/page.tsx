@@ -236,7 +236,7 @@ export default function MemberClassesPage() {
             lúc nào. Đặt lớp nhóm bên dưới là quyền lợi cộng thêm hoàn toàn linh hoạt.
           </p>
           <Link
-            href="/member/qr"
+            href="/member/profile"
             className="shrink-0 bg-[#0A0A0A] px-3.5 py-2 text-[11px] font-extrabold uppercase text-white hover:bg-[#FF5500]"
           >
             MỞ THẺ QR TẬP TỰ DO →
@@ -249,6 +249,8 @@ export default function MemberClassesPage() {
               <button
                 key={tab}
                 type="button"
+                data-active={cat === tab ? 'true' : undefined}
+                aria-pressed={cat === tab}
                 onClick={() => setCat(tab)}
                 className={`border px-4 py-2 transition ${
                   cat === tab

@@ -5,8 +5,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Award, Download, FileSpreadsheet, RotateCcw, Search, ShieldCheck } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { ExpandableText } from '@/components/ui/ExpandableText';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
+import { PAYMENT_METHOD_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
 
@@ -361,7 +363,7 @@ export default function AdminFinancePage() {
                   return (
                     <div key={m.method}>
                       <div className="flex items-center justify-between text-xs font-bold">
-                        <span className="font-mono">{m.method}</span>
+                        <span>{PAYMENT_METHOD_LABELS[m.method] ?? m.method}</span>
                         <span className="tabular-nums">
                           {formatVnd(m.totalAmount)} ({m.count})
                         </span>
@@ -410,12 +412,12 @@ export default function AdminFinancePage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                 <tr>
-                  <th className="px-5 py-3">HUẤN LUYỆN VIÊN</th>
-                  <th className="px-5 py-3">CHI NHÁNH</th>
-                  <th className="px-5 py-3 text-right">BUỔI HOÀN THÀNH</th>
-                  <th className="px-5 py-3 text-right">ĐƠN GIÁ / BUỔI</th>
-                  <th className="px-5 py-3 text-right">DOANH THU PT</th>
-                  <th className="px-5 py-3 text-right">HOA HỒNG HLV (35%)</th>
+                  <th className="whitespace-nowrap px-5 py-3">HUẤN LUYỆN VIÊN</th>
+                  <th className="whitespace-nowrap px-5 py-3">CHI NHÁNH</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">BUỔI HOÀN THÀNH</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">ĐƠN GIÁ / BUỔI</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">DOANH THU PT</th>
+                  <th className="whitespace-nowrap px-5 py-3 text-right">HOA HỒNG HLV (35%)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
@@ -468,12 +470,12 @@ export default function AdminFinancePage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                 <tr>
-                  <th className="px-5 py-3">MÃ HÓA ĐƠN</th>
-                  <th className="px-5 py-3">HỘI VIÊN</th>
-                  <th className="px-5 py-3">SỐ TIỀN HOÀN</th>
-                  <th className="px-5 py-3">LÝ DO</th>
-                  <th className="px-5 py-3">NGƯỜI DUYỆT</th>
-                  <th className="px-5 py-3">THỜI GIAN</th>
+                  <th className="whitespace-nowrap px-5 py-3">MÃ HÓA ĐƠN</th>
+                  <th className="whitespace-nowrap px-5 py-3">HỘI VIÊN</th>
+                  <th className="whitespace-nowrap px-5 py-3">SỐ TIỀN HOÀN</th>
+                  <th className="whitespace-nowrap px-5 py-3">LÝ DO</th>
+                  <th className="whitespace-nowrap px-5 py-3">NGƯỜI DUYỆT</th>
+                  <th className="whitespace-nowrap px-5 py-3">THỜI GIAN</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
@@ -486,14 +488,27 @@ export default function AdminFinancePage() {
                 ) : (
                   report!.refunds.map((r) => (
                     <tr key={r.id}>
-                      <td className="px-5 py-3 font-mono font-bold">{r.invoiceCode}</td>
-                      <td className="px-5 py-3 font-bold">{r.memberName}</td>
-                      <td className="px-5 py-3 font-extrabold text-[#DC2626]">
+                      <td className="whitespace-nowrap px-5 py-3 align-top font-mono font-bold">
+                        {r.invoiceCode}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3 align-top font-bold">
+                        {r.memberName}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3 align-top font-extrabold text-[#DC2626]">
                         - {formatVnd(r.amount)}
                       </td>
-                      <td className="px-5 py-3 text-zinc-600">{r.reason}</td>
-                      <td className="px-5 py-3 font-semibold">{r.processedByName}</td>
-                      <td className="px-5 py-3 font-mono text-zinc-500">
+                      <td className="min-w-[200px] max-w-[280px] px-5 py-3 align-top text-zinc-600">
+                        <ExpandableText
+                          text={r.reason}
+                          threshold={65}
+                          maxWidthClass="max-w-[260px]"
+                          className="text-zinc-600"
+                        />
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3 align-top font-semibold">
+                        {r.processedByName}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3 align-top font-mono text-zinc-500">
                         {new Date(r.processedAt).toLocaleString('vi-VN')}
                       </td>
                     </tr>
@@ -526,11 +541,11 @@ export default function AdminFinancePage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                 <tr>
-                  <th className="px-5 py-3">THỜI GIAN</th>
-                  <th className="px-5 py-3">HÀNH ĐỘNG</th>
-                  <th className="px-5 py-3">ĐỐI TƯỢNG</th>
-                  <th className="px-5 py-3">NGƯỜI THAO TÁC</th>
-                  <th className="px-5 py-3">KẾT QUẢ</th>
+                  <th className="whitespace-nowrap px-5 py-3">THỜI GIAN</th>
+                  <th className="whitespace-nowrap px-5 py-3">HÀNH ĐỘNG</th>
+                  <th className="whitespace-nowrap px-5 py-3">ĐỐI TƯỢNG</th>
+                  <th className="whitespace-nowrap px-5 py-3">NGƯỜI THAO TÁC</th>
+                  <th className="whitespace-nowrap px-5 py-3">KẾT QUẢ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7]">
@@ -543,22 +558,24 @@ export default function AdminFinancePage() {
                 ) : (
                   auditLogs.map((a) => (
                     <tr key={a.id}>
-                      <td className="px-5 py-3 font-mono text-zinc-600">
+                      <td className="whitespace-nowrap px-5 py-3 font-mono text-zinc-600">
                         {new Date(a.createdAt).toLocaleString('vi-VN')}
                       </td>
-                      <td className="px-5 py-3 font-mono font-bold text-[#0A0A0A]">{a.action}</td>
-                      <td className="px-5 py-3 font-mono text-zinc-500">
+                      <td className="whitespace-nowrap px-5 py-3 font-mono font-bold text-[#0A0A0A]">
+                        {a.action}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3 font-mono text-zinc-500">
                         {a.entityType} {a.entityId ? `• ${a.entityId.slice(0, 10)}…` : ''}
                       </td>
-                      <td className="px-5 py-3">
-                        <p className="font-bold">{a.actorName ?? a.actorRole ?? 'SYSTEM'}</p>
+                      <td className="whitespace-nowrap px-5 py-3">
+                        <p className="font-bold">{a.actorName ?? a.actorRole ?? 'Hệ thống'}</p>
                         {a.actorEmail && (
                           <p className="font-mono text-[11px] text-zinc-500">{a.actorEmail}</p>
                         )}
                       </td>
-                      <td className="px-5 py-3">
+                      <td className="whitespace-nowrap px-5 py-3">
                         <span
-                          className={`px-2 py-0.5 text-[10px] font-extrabold uppercase text-white ${
+                          className={`inline-block whitespace-nowrap px-2 py-0.5 text-[10px] font-extrabold uppercase text-white ${
                             a.outcome === 'SUCCESS'
                               ? 'bg-[#16A34A]'
                               : a.outcome === 'DENIED'
@@ -566,7 +583,11 @@ export default function AdminFinancePage() {
                                 : 'bg-[#DC2626]'
                           }`}
                         >
-                          {a.outcome}
+                          {a.outcome === 'SUCCESS'
+                            ? 'THÀNH CÔNG'
+                            : a.outcome === 'DENIED'
+                              ? 'TỪ CHỐI'
+                              : 'THẤT BẠI'}
                         </span>
                       </td>
                     </tr>

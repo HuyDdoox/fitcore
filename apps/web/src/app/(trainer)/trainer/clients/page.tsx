@@ -151,13 +151,13 @@ export default function TrainerClientsPage() {
             DANH SÁCH HỌC VIÊN PHỤ TRÁCH
           </h1>
         </div>
-        <div className="relative text-xs">
+        <div className="relative w-full text-xs sm:w-auto">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm học viên..."
-            className="w-56 border border-[#E4E4E7] bg-[#F5F5F7] py-2 pl-9 pr-3 outline-none focus:border-[#FF5500]"
+            className="w-full border border-[#E4E4E7] bg-[#F5F5F7] py-2 pl-9 pr-3 outline-none focus:border-[#FF5500] sm:w-56"
           />
         </div>
       </header>
@@ -176,14 +176,14 @@ export default function TrainerClientsPage() {
             {filtered.map((c) => {
               const latest = c.recentMetrics[0];
               return (
-                <div key={c.memberId} className="flex flex-col justify-between border border-[#E4E4E7] bg-white p-6">
-                  <div>
-                    <div className="flex items-start justify-between gap-3 border-b border-[#E4E4E7] pb-4">
-                      <div>
+                <div key={c.memberId} className="min-w-0 flex flex-col justify-between border border-[#E4E4E7] bg-white p-6">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E4E4E7] pb-4">
+                      <div className="min-w-0 flex-1">
                         <h2 className="text-base font-extrabold uppercase tracking-tight">
                           {c.fullName}
                         </h2>
-                        <p className="mt-0.5 text-xs text-zinc-500">
+                        <p className="mt-0.5 break-all text-xs text-zinc-500">
                           {c.email}
                           {c.phone ? ` • ${c.phone}` : ''}
                         </p>

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Camera, KeyRound, ShieldCheck, UserCheck, X } from 'lucide-react';
 import type { ApiResponse, UserDto } from '@gympilot/shared';
 import { ChangePasswordOtpField } from '@/components/profile/ChangePasswordOtpField';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -182,17 +183,13 @@ export function StaffProfileModal({
         {tab === 'PROFILE' ? (
           <form onSubmit={(e) => void handleSaveProfile(e)} className="space-y-4 p-5 text-xs">
             <div className="flex items-center gap-4 border border-slate-200 bg-[#F8FAFC] p-3.5">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={fullName}
-                  className="h-14 w-14 shrink-0 border-2 border-[#0A0A0A] object-cover"
-                />
-              ) : (
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center bg-[#0A0A0A] text-base font-extrabold text-white">
-                  {(fullName || 'FC').slice(0, 2).toUpperCase()}
-                </div>
-              )}
+              <UserAvatar
+                src={avatarUrl}
+                name={fullName || 'FC'}
+                alt={fullName || 'Avatar'}
+                className="h-14 w-14 shrink-0 border-2 border-[#0A0A0A] object-cover"
+                fallbackClassName="flex h-14 w-14 shrink-0 items-center justify-center bg-[#0A0A0A] text-base font-extrabold text-white"
+              />
               <div>
                 <p className="font-extrabold uppercase text-[#0A0A0A]">{user.email}</p>
                 <p className="mt-0.5 text-[11px] text-slate-500">JPG / PNG / WEBP tối đa 2MB</p>

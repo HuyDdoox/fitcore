@@ -298,12 +298,12 @@ export default function AdminIntegrationsPage() {
           </div>
 
           <div className="mt-4 grid gap-4 text-xs md:grid-cols-2">
-            <div className="border border-[#262626] bg-[#161616] p-4">
+            <div className="min-w-0 border border-[#262626] bg-[#161616] p-4">
               <p className="font-extrabold uppercase text-[#FF5500]">
                 1. Webhook URL cho SePay (Tích hợp Webhooks)
               </p>
-              <div className="mt-2 flex items-center justify-between gap-2 border border-[#262626] bg-[#0A0A0A] px-3 py-2 font-mono text-[11px]">
-                <span className="truncate">{`${API_ORIGIN}/payments/webhook/sepay`}</span>
+              <div className="mt-2 flex min-w-0 items-center justify-between gap-2 border border-[#262626] bg-[#0A0A0A] px-3 py-2 font-mono text-[11px]">
+                <span className="min-w-0 truncate">{`${API_ORIGIN}/payments/webhook/sepay`}</span>
                 <button
                   type="button"
                   onClick={() => copyText(`${API_ORIGIN}/payments/webhook/sepay`, 'SePay Webhook URL')}
@@ -312,19 +312,19 @@ export default function AdminIntegrationsPage() {
                   <Copy className="h-3.5 w-3.5" /> COPY
                 </button>
               </div>
-              <p className="mt-2 text-zinc-400">
+              <p className="mt-2 break-words text-zinc-400">
                 Kiểu chứng thực trên SePay: <strong>API Key</strong> (SePay gửi header{' '}
-                <code className="text-white">Authorization: Apikey &lt;key&gt;</code>) • Tiền tố mã
+                <code className="break-all text-white">Authorization: Apikey &lt;key&gt;</code>) • Tiền tố mã
                 thanh toán: <strong className="text-white">{form?.orderPrefix ?? 'INV'}</strong>
               </p>
             </div>
 
-            <div className="border border-[#262626] bg-[#161616] p-4">
+            <div className="min-w-0 border border-[#262626] bg-[#161616] p-4">
               <p className="font-extrabold uppercase text-zinc-300">
                 2. Webhook URL dự phòng cho PayOS (HMAC-SHA256)
               </p>
-              <div className="mt-2 flex items-center justify-between gap-2 border border-[#262626] bg-[#0A0A0A] px-3 py-2 font-mono text-[11px]">
-                <span className="truncate">{`${API_ORIGIN}/payments/webhook/payos`}</span>
+              <div className="mt-2 flex min-w-0 items-center justify-between gap-2 border border-[#262626] bg-[#0A0A0A] px-3 py-2 font-mono text-[11px]">
+                <span className="min-w-0 truncate">{`${API_ORIGIN}/payments/webhook/payos`}</span>
                 <button
                   type="button"
                   onClick={() => copyText(`${API_ORIGIN}/payments/webhook/payos`, 'PayOS Webhook URL')}
@@ -333,7 +333,7 @@ export default function AdminIntegrationsPage() {
                   <Copy className="h-3.5 w-3.5" /> COPY
                 </button>
               </div>
-              <p className="mt-2 text-zinc-400">
+              <p className="mt-2 break-words text-zinc-400">
                 Xác thực chữ ký bảo mật <code className="text-white">HMAC-SHA256</code> bằng{' '}
                 <code className="text-white">PAYOS_CHECKSUM_KEY</code>.
               </p>
@@ -541,7 +541,7 @@ export default function AdminIntegrationsPage() {
 
             {/* Card B & C: Email & Zalo ZNS */}
             <div className="grid gap-6 lg:grid-cols-2">
-              <section className="border border-[#E4E4E7] bg-white p-6">
+              <section className="min-w-0 border border-[#E4E4E7] bg-white p-6">
                 <div className="flex items-center justify-between border-b border-[#E4E4E7] pb-4">
                   <div className="flex items-center gap-2">
                     <Mail className="h-4 w-4 text-[#FF5500]" />
@@ -633,19 +633,19 @@ export default function AdminIntegrationsPage() {
                   {/* Quick Test Email */}
                   <div className="border-t border-[#E4E4E7] pt-3">
                     <p className="mb-1.5 font-extrabold uppercase text-zinc-500">Bắn thử Email ngay</p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2 sm:flex-nowrap">
                       <input
                         type="email"
                         aria-label="Email nhận thử"
                         value={testEmailAddr}
                         onChange={(e) => setTestEmailAddr(e.target.value)}
-                        className="flex-1 border border-[#E4E4E7] px-3 py-2 text-sm outline-none"
+                        className="min-w-0 flex-1 border border-[#E4E4E7] px-3 py-2 text-sm outline-none"
                       />
                       <button
                         type="button"
                         disabled={sendingEmail}
                         onClick={() => void handleTestEmail()}
-                        className="inline-flex items-center gap-1.5 bg-[#0A0A0A] px-4 py-2 font-extrabold uppercase text-white hover:bg-[#FF5500] disabled:opacity-50"
+                        className="inline-flex shrink-0 items-center gap-1.5 bg-[#0A0A0A] px-4 py-2 font-extrabold uppercase text-white hover:bg-[#FF5500] disabled:opacity-50"
                       >
                         <Send className="h-3.5 w-3.5" /> {sendingEmail ? '...' : 'GỬI EMAIL THỬ'}
                       </button>
@@ -654,7 +654,7 @@ export default function AdminIntegrationsPage() {
                 </div>
               </section>
 
-              <section className="border border-[#E4E4E7] bg-white p-6">
+              <section className="min-w-0 border border-[#E4E4E7] bg-white p-6">
                 <div className="flex items-center justify-between border-b border-[#E4E4E7] pb-4">
                   <div className="flex items-center gap-2">
                     <MessageSquare className="h-4 w-4 text-[#FF5500]" />
@@ -723,19 +723,19 @@ export default function AdminIntegrationsPage() {
                     <p className="mb-1.5 font-extrabold uppercase text-zinc-500">
                       Bắn thử Zalo ZNS ngay (tự chuyển 09... → 849...)
                     </p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2 sm:flex-nowrap">
                       <input
                         type="tel"
                         aria-label="SĐT nhận Zalo thử"
                         value={testZaloPhone}
                         onChange={(e) => setTestZaloPhone(e.target.value)}
-                        className="flex-1 border border-[#E4E4E7] px-3 py-2 font-mono text-sm outline-none"
+                        className="min-w-0 flex-1 border border-[#E4E4E7] px-3 py-2 font-mono text-sm outline-none"
                       />
                       <button
                         type="button"
                         disabled={sendingZalo}
                         onClick={() => void handleTestZalo()}
-                        className="inline-flex items-center gap-1.5 bg-[#0A0A0A] px-4 py-2 font-extrabold uppercase text-white hover:bg-[#FF5500] disabled:opacity-50"
+                        className="inline-flex shrink-0 items-center gap-1.5 bg-[#0A0A0A] px-4 py-2 font-extrabold uppercase text-white hover:bg-[#FF5500] disabled:opacity-50"
                       >
                         <Send className="h-3.5 w-3.5" /> {sendingZalo ? '...' : 'GỬI ZALO THỬ'}
                       </button>
@@ -760,7 +760,7 @@ export default function AdminIntegrationsPage() {
               </div>
 
               <div className="mt-4 grid gap-4 text-xs md:grid-cols-12">
-                <div className="md:col-span-7">
+                <div className="min-w-0 md:col-span-7">
                   <label
                     htmlFor="googleClientIdInput"
                     className="mb-1 block font-bold uppercase text-zinc-600"
@@ -776,13 +776,13 @@ export default function AdminIntegrationsPage() {
                     className="w-full border border-[#E4E4E7] px-3 py-2.5 font-mono text-sm outline-none focus:border-[#0A0A0A]"
                   />
                 </div>
-                <div className="space-y-2 border border-[#E4E4E7] bg-[#F5F5F7] p-3 leading-relaxed text-zinc-600 md:col-span-5">
+                <div className="min-w-0 space-y-2 border border-[#E4E4E7] bg-[#F5F5F7] p-3 leading-relaxed text-zinc-600 md:col-span-5">
                   <div>
                     <p className="font-extrabold uppercase text-[#0A0A0A]">
                       Authorized Redirect URIs (Chuyển trang cùng Tab):
                     </p>
-                    <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[11px] text-[#0A0A0A]">
-                      <span className="truncate">https://fitcore-huydo2.vercel.app/login</span>
+                    <div className="mt-1 flex min-w-0 items-center justify-between gap-2 font-mono text-[11px] text-[#0A0A0A]">
+                      <span className="min-w-0 truncate">https://fitcore-huydo2.vercel.app/login</span>
                       <button
                         type="button"
                         onClick={() =>
@@ -804,7 +804,7 @@ export default function AdminIntegrationsPage() {
                     <p className="font-extrabold uppercase text-[#0A0A0A]">
                       Authorized JavaScript Origins:
                     </p>
-                    <p className="mt-0.5 font-mono text-[11px] text-zinc-600">
+                    <p className="mt-0.5 break-all font-mono text-[11px] text-zinc-600">
                       https://fitcore-huydo2.vercel.app • http://localhost:3000
                     </p>
                   </div>

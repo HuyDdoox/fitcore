@@ -418,6 +418,8 @@ export default function AdminClassesPage() {
           <button
             type="button"
             data-testid="tab-classes-catalog"
+            data-active={viewTab === 'CATALOG' ? 'true' : undefined}
+            aria-pressed={viewTab === 'CATALOG'}
             onClick={() => setViewTab('CATALOG')}
             className={`flex items-center justify-center gap-2.5 px-5 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
               viewTab === 'CATALOG'
@@ -433,6 +435,8 @@ export default function AdminClassesPage() {
           <button
             type="button"
             data-testid="tab-classes-schedule"
+            data-active={viewTab === 'SCHEDULE' ? 'true' : undefined}
+            aria-pressed={viewTab === 'SCHEDULE'}
             onClick={() => setViewTab('SCHEDULE')}
             className={`flex items-center justify-center gap-2.5 border-t border-[#E4E4E7] px-5 py-3.5 text-xs font-extrabold uppercase tracking-wider transition sm:border-l sm:border-t-0 ${
               viewTab === 'SCHEDULE'

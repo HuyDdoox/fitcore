@@ -7,6 +7,7 @@ import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
+import { formatPaymentStatusLabel } from '@/lib/display-labels';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 import { formatVnd } from '@/lib/utils';
 
@@ -239,7 +240,12 @@ export default function AdminOverviewPage() {
               ))}
             </div>
             <p className="text-xs text-zinc-500">
-              Phạm vi chi nhánh: <strong>{overview?.branchScope ?? 'ALL'}</strong>
+              Phạm vi chi nhánh:{' '}
+              <strong>
+                {!overview?.branchScope || overview.branchScope === 'ALL'
+                  ? 'Toàn hệ thống'
+                  : overview.branchScope}
+              </strong>
             </p>
           </div>
         </div>
@@ -262,20 +268,20 @@ export default function AdminOverviewPage() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] font-bold uppercase text-zinc-600">
                   <tr>
-                    <th className="px-6 py-3">CHI NHÁNH</th>
-                    <th className="px-6 py-3 text-right">DOANH THU PAID</th>
-                    <th className="px-6 py-3 text-right">GÓI ACTIVE</th>
-                    <th className="px-6 py-3 text-right">LƯỢT CHECK-IN</th>
-                    <th className="px-6 py-3">LẤP ĐẦY LỚP NHÓM</th>
+                    <th className="whitespace-nowrap px-6 py-3">CHI NHÁNH</th>
+                    <th className="whitespace-nowrap px-6 py-3 text-right">DOANH THU ĐÃ THU</th>
+                    <th className="whitespace-nowrap px-6 py-3 text-right">GÓI ĐANG TẬP</th>
+                    <th className="whitespace-nowrap px-6 py-3 text-right">LƯỢT CHECK-IN</th>
+                    <th className="whitespace-nowrap px-6 py-3">LẤP ĐẦY LỚP NHÓM</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
                   {overview!.branchComparison!.map((b) => (
                     <tr key={b.branchId} className="hover:bg-[#F5F5F7]/60">
-                      <td className="px-6 py-3.5">
+                      <td className="whitespace-nowrap px-6 py-3.5">
                         <p className="font-extrabold uppercase">{b.name}</p>
                         <p className="font-mono text-[10px] text-zinc-500">
-                          {b.code} • {b.status}
+                          {b.code} • {b.status === 'ACTIVE' ? 'ĐANG HOẠT ĐỘNG' : 'TẠM LƯU TRỮ'}
                         </p>
                       </td>
                       <td className="px-6 py-3.5 text-right font-extrabold text-[#FF5500]">
@@ -325,12 +331,12 @@ export default function AdminOverviewPage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E4E4E7] bg-[#F5F5F7] uppercase text-zinc-600">
                 <tr>
-                  <th className="px-6 py-3">MÃ HÓA ĐƠN</th>
-                  <th className="px-6 py-3">HỘI VIÊN</th>
-                  <th className="px-6 py-3">GÓI TẬP</th>
-                  <th className="px-6 py-3">SỐ TIỀN</th>
-                  <th className="px-6 py-3">TRẠNG THÁI</th>
-                  <th className="px-6 py-3 text-right">CHI TIẾT</th>
+                  <th className="whitespace-nowrap px-6 py-3">MÃ HÓA ĐƠN</th>
+                  <th className="whitespace-nowrap px-6 py-3">HỘI VIÊN</th>
+                  <th className="whitespace-nowrap px-6 py-3">GÓI TẬP</th>
+                  <th className="whitespace-nowrap px-6 py-3">SỐ TIỀN</th>
+                  <th className="whitespace-nowrap px-6 py-3">TRẠNG THÁI</th>
+                  <th className="whitespace-nowrap px-6 py-3 text-right">CHI TIẾT</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E7] tabular-nums">
@@ -352,12 +358,14 @@ export default function AdminOverviewPage() {
                           {row.invoiceCode}
                         </button>
                       </td>
-                      <td className="px-6 py-3.5 font-bold">{row.memberName}</td>
+                      <td className="whitespace-nowrap px-6 py-3.5 font-bold">{row.memberName}</td>
                       <td className="px-6 py-3.5 font-semibold">{row.planName}</td>
-                      <td className="px-6 py-3.5 font-bold">{formatVnd(row.finalAmount)}</td>
-                      <td className="px-6 py-3.5">
+                      <td className="whitespace-nowrap px-6 py-3.5 font-bold">
+                        {formatVnd(row.finalAmount)}
+                      </td>
+                      <td className="whitespace-nowrap px-6 py-3.5">
                         <span
-                          className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
+                          className={`inline-block whitespace-nowrap px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
                             row.status === 'PAID'
                               ? 'bg-[#16A34A]'
                               : row.status === 'PENDING'
@@ -367,7 +375,7 @@ export default function AdminOverviewPage() {
                                   : 'bg-zinc-500'
                           }`}
                         >
-                          {row.status}
+                          {formatPaymentStatusLabel(row.status)}
                         </span>
                       </td>
                       <td className="px-6 py-3.5 text-right">

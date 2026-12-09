@@ -275,6 +275,8 @@ export default function AdminVouchersPage() {
                 <button
                   key={key}
                   type="button"
+                  data-active={filter === key ? 'true' : undefined}
+                  aria-pressed={filter === key}
                   onClick={() => setFilter(key)}
                   className={`border px-3.5 py-2 ${
                     filter === key

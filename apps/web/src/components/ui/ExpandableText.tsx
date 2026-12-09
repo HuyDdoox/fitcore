@@ -38,7 +38,7 @@ export function ExpandableText({
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="mt-1 inline-flex items-center font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#FF5500] hover:underline"
+          className="fc-no-brutal mt-1 inline-flex items-center font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#FF5500] hover:underline"
         >
           {expanded ? 'Thu gọn ▴' : 'Xem thêm ▾'}
         </button>

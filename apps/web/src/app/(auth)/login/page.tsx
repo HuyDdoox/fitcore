@@ -686,6 +686,7 @@ export default function LoginPage() {
           <div className="grid grid-cols-2 border border-[#262626]">
             <button
               type="button"
+              data-active={mode === 'LOGIN' ? 'true' : undefined}
               onClick={() => switchMode('LOGIN')}
               className={`py-3 text-xs font-extrabold uppercase tracking-wider transition ${
                 mode === 'LOGIN' ? 'bg-[#FF5500] text-white' : 'bg-[#161616] text-zinc-400'
@@ -695,6 +696,7 @@ export default function LoginPage() {
             </button>
             <button
               type="button"
+              data-active={mode === 'REGISTER' ? 'true' : undefined}
               onClick={() => switchMode('REGISTER')}
               className={`py-3 text-xs font-extrabold uppercase tracking-wider transition ${
                 mode === 'REGISTER' ? 'bg-[#FF5500] text-white' : 'bg-[#161616] text-zinc-400'

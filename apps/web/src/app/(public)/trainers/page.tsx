@@ -124,6 +124,8 @@ export default function PublicTrainersDirectoryPage() {
                 <button
                   key={tab}
                   type="button"
+                  data-active={selectedTag === tab ? 'true' : undefined}
+                  aria-pressed={selectedTag === tab}
                   onClick={() => setSelectedTag(tab)}
                   className={`border px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition ${
                     selectedTag === tab

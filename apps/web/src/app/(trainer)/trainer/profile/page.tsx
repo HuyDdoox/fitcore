@@ -5,6 +5,7 @@ import { Award, Camera, KeyRound, Star, UserCheck } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { ChangePasswordOtpField } from '@/components/profile/ChangePasswordOtpField';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -255,17 +256,13 @@ export default function TrainerProfilePage() {
                 </div>
 
                 <div className="mt-5 flex items-center gap-4 border border-[#E4E4E7] bg-[#F5F5F7] p-4">
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt={fullName || 'HLV Avatar'}
-                      className="h-16 w-16 shrink-0 border border-[#0A0A0A] object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-[#0A0A0A] text-lg font-extrabold text-white">
-                      {(fullName || 'PT').slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
+                  <UserAvatar
+                    src={avatarUrl}
+                    name={fullName || 'PT'}
+                    alt={fullName || 'HLV Avatar'}
+                    className="h-16 w-16 shrink-0 border border-[#0A0A0A] object-cover"
+                    fallbackClassName="flex h-16 w-16 shrink-0 items-center justify-center bg-[#0A0A0A] text-lg font-extrabold text-white"
+                  />
                   <div className="text-xs">
                     <p className="font-extrabold uppercase text-[#0A0A0A]">ẢNH CHÂN DUNG HLV</p>
                     <p className="mt-0.5 text-[11px] text-zinc-500">

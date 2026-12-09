@@ -217,7 +217,12 @@ test.describe('Full Live-Web System Audit — All Remaining Flows, SePay Auto-PA
     await page.getByPlaceholder('SUMMER20').fill(promoCode);
     await page.getByPlaceholder('VD: Ưu đãi khai trương quý mới').fill(`Chiến dịch Audit ${shortId}`);
     await page.getByRole('button', { name: 'TẠO VOUCHER', exact: true }).click();
-    await expect(page.getByRole('cell', { name: promoCode })).toBeVisible();
+    const createdVoucherRow = page.locator('tr', { hasText: promoCode });
+    await expect(createdVoucherRow).toBeVisible();
+    await createdVoucherRow.getByRole('button', { name: 'THU HỒI' }).click();
+    await page.getByTestId('soft-delete-reason').fill('Dọn mã kiểm thử E2E tự động');
+    await page.getByTestId('soft-delete-confirm').click();
+    await expect(page.getByText('Đã thu hồi mã Voucher')).toBeVisible();
 
     // 2c. /admin/banners: Verify all 4 live CMS slides render cleanly
     await page.goto('/admin/banners');
