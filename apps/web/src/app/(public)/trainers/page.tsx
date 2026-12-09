@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -14,8 +14,8 @@ import {
 } from 'lucide-react';
 import type { ApiResponse, BranchDto } from '@gympilot/shared';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
-import { useLazySlice } from '@/lib/use-lazy-slice';
 import { formatVnd } from '@/lib/utils';
 
 interface PublicTrainerItem {
@@ -82,16 +82,150 @@ export default function PublicTrainersDirectoryPage() {
     });
   }, [trainers, selectedBranch, selectedTag, search]);
 
-  const {
-    visibleItems: visibleTrainers,
-    hasMore: hasMoreTrainers,
-    sentinelRef: trainerSentinelRef,
-    loadMore: loadMoreTrainers,
-  } = useLazySlice(filtered, 6, 6);
+  const [unlockedRows, setUnlockedRows] = useState(1);
+
+  useEffect(() => {
+    setUnlockedRows(1);
+  }, [selectedBranch, selectedTag, search]);
+
+  const trainerRows = useMemo(() => {
+    const rows: PublicTrainerItem[][] = [];
+    for (let i = 0; i < filtered.length; i += 3) {
+      rows.push(filtered.slice(i, i + 3));
+    }
+    return rows;
+  }, [filtered]);
+
+  const renderTrainerCard = (t: PublicTrainerItem) => (
+    <article
+      key={t.id}
+      className="cv-auto group flex flex-col justify-between border border-[#262626] bg-[#161616] transition duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-[#FF5500] hover:shadow-[0_0_0_1.5px_#FF5500,4px_4px_0px_#FF5500]"
+    >
+      <div>
+        {/* Portrait Header — Fixed Height + object-top for clean Vietnamese PT framing */}
+        <Link
+          href={`/trainers/${t.id}`}
+          className="fc-no-brutal relative flex h-64 items-end justify-between overflow-hidden bg-[#0A0A0A] p-4"
+        >
+          {t.avatarUrl ? (
+            <img
+              src={t.avatarUrl}
+              alt={t.name}
+              loading="lazy"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover object-top opacity-90 transition duration-500 group-hover:scale-105"
+            />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center bg-[#111111] text-5xl font-black tracking-tighter text-zinc-800">
+              {t.name.slice(0, 2).toUpperCase()}
+            </div>
+          )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/25 to-transparent" />
+
+          <span className="relative z-10 inline-flex items-center gap-1 border-l-[3px] border-[#FF5500] bg-[#0A0A0A]/85 px-2.5 py-1 text-[11px] font-bold uppercase text-zinc-200">
+            <MapPin className="h-3 w-3 text-[#FF5500]" />
+            {t.branchCode ?? t.branchName}
+          </span>
+
+          <span className="relative z-10 inline-flex items-center gap-1 bg-[#0A0A0A]/90 px-2.5 py-1 text-xs font-extrabold tabular-nums text-white">
+            <Star className="h-3.5 w-3.5 fill-[#FF5500] text-[#FF5500]" />
+            {t.rating !== null ? `${t.rating.toFixed(1)} (${t.reviewCount})` : 'Mới'}
+          </span>
+        </Link>
+
+        {/* Body — Pixel-Locked Horizontal Slots (zero vertical jumping across columns) */}
+        <div className="p-5">
+          <Link href={`/trainers/${t.id}`} className="fc-no-brutal">
+            <h2 className="h-7 truncate text-lg font-extrabold uppercase tracking-tight text-white transition group-hover:text-[#FF5500]">
+              {t.name}
+            </h2>
+          </Link>
+
+          <p className="mt-1 flex h-5 items-center gap-1.5 text-xs font-semibold text-zinc-300">
+            <Award className="h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
+            <span className="truncate">{t.spec}</span>
+          </p>
+
+          <p className="mt-2 h-10 line-clamp-2 text-xs leading-5 text-zinc-400">
+            {t.bio || 'Huấn luyện viên cá nhân FitCore đạt chứng chỉ quốc tế.'}
+          </p>
+
+          {/* Locked Single-Row Specialty Tags + Locked Single-Row Classes Taught */}
+          <div className="mt-4 space-y-2">
+            <div className="flex h-6 items-center gap-1.5 overflow-hidden">
+              {t.tags.slice(0, 4).map((tag) => (
+                <span
+                  key={tag}
+                  className="shrink-0 bg-[#0A0A0A] px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#FF5500]"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+            <div className="flex h-5 items-center gap-1.5 overflow-hidden text-[11px] text-zinc-300">
+              <Dumbbell className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+              <span className="shrink-0 font-semibold text-zinc-400">Bộ môn:</span>
+              <span className="truncate">
+                {(t.classesTaught ?? []).length > 0
+                  ? t.classesTaught!.join(', ')
+                  : 'Kèm riêng 1:1 & Định hướng thể lực'}
+              </span>
+            </div>
+          </div>
+
+          {/* Locked Exact-Height Real Trainee Review Snippet */}
+          <div className="mt-4 flex h-[108px] flex-col justify-between border-l-2 border-[#FF5500] bg-[#0A0A0A] p-3 text-[11px]">
+            {t.latestReview ? (
+              <>
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="line-clamp-1 font-bold text-white">
+                      &ldquo;{t.latestReview.title}&rdquo;
+                    </span>
+                    <span className="shrink-0 font-mono font-bold text-[#FF5500]">
+                      ★ {t.latestReview.rating}/5
+                    </span>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-zinc-400">{t.latestReview.content}</p>
+                </div>
+                <p className="truncate font-semibold text-zinc-500">— {t.latestReview.memberName}</p>
+              </>
+            ) : (
+              <div className="flex h-full items-center text-zinc-400">
+                Chưa có đánh giá công khai — hãy là học viên đầu tiên trải nghiệm cùng {t.name}.
+              </div>
+            )}
+          </div>
+
+          <div className="mt-4 flex h-9 items-center justify-between border-t border-[#262626] pt-3 text-xs">
+            <span className="inline-flex items-center gap-1 truncate font-mono text-[11px] text-zinc-400">
+              <Clock className="h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
+              <span className="truncate">{t.nextSlot}</span>
+            </span>
+            <span className="shrink-0 font-extrabold tabular-nums text-white">
+              {formatVnd(t.price)}
+              <span className="text-[10px] font-normal text-zinc-400"> / buổi</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-[#262626] p-4">
+        <Link
+          href={`/trainers/${t.id}`}
+          className="flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+        >
+          <span>XEM ĐÁNH GIÁ &amp; BOOK PT</span>
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+    </article>
+  );
 
   return (
     <div className="min-h-[calc(100vh-65px)] bg-[#0A0A0A] text-white">
-      {/* Editorial Hero Header */}
+      {/* Stage 1 Above-the-Fold: Editorial Hero Header + Row 1 (First 3 PT Cards) */}
+      <div className="min-h-[calc(100vh-65px)]">
       <section className="border-b border-[#262626] bg-[#0A0A0A]">
         <div className="mx-auto max-w-7xl px-6 py-12">
           <div className="flex flex-wrap items-end justify-between gap-6">
@@ -197,152 +331,42 @@ export default function PublicTrainersDirectoryPage() {
           </div>
         ) : (
           <>
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {visibleTrainers.map((t) => (
-                <article
-                  key={t.id}
-                  className="cv-auto group flex flex-col justify-between border border-[#262626] bg-[#161616] transition duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-[#FF5500] hover:shadow-[0_0_0_1.5px_#FF5500,4px_4px_0px_#FF5500]"
-                >
-                  <div>
-                    {/* Portrait Header — Fixed Height + object-top for clean Vietnamese PT framing */}
-                    <Link
-                      href={`/trainers/${t.id}`}
-                      className="fc-no-brutal relative flex h-64 items-end justify-between overflow-hidden bg-[#0A0A0A] p-4"
-                    >
-                      {t.avatarUrl ? (
-                        <img
-                          src={t.avatarUrl}
-                          alt={t.name}
-                          loading="lazy"
-                          decoding="async"
-                          className="absolute inset-0 h-full w-full object-cover object-top opacity-90 transition duration-500 group-hover:scale-105"
-                        />
-                      ) : (
-                      <div className="absolute inset-0 flex items-center justify-center bg-[#111111] text-5xl font-black tracking-tighter text-zinc-800">
-                        {t.name.slice(0, 2).toUpperCase()}
-                      </div>
-                    )}
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/25 to-transparent" />
-
-                    <span className="relative z-10 inline-flex items-center gap-1 border-l-[3px] border-[#FF5500] bg-[#0A0A0A]/85 px-2.5 py-1 text-[11px] font-bold uppercase text-zinc-200">
-                      <MapPin className="h-3 w-3 text-[#FF5500]" />
-                      {t.branchCode ?? t.branchName}
-                    </span>
-
-                    <span className="relative z-10 inline-flex items-center gap-1 bg-[#0A0A0A]/90 px-2.5 py-1 text-xs font-extrabold tabular-nums text-white">
-                      <Star className="h-3.5 w-3.5 fill-[#FF5500] text-[#FF5500]" />
-                      {t.rating !== null ? `${t.rating.toFixed(1)} (${t.reviewCount})` : 'Mới'}
-                    </span>
-                  </Link>
-
-                  {/* Body — Pixel-Locked Horizontal Slots (zero vertical jumping across columns) */}
-                  <div className="p-5">
-                    <Link href={`/trainers/${t.id}`} className="fc-no-brutal">
-                      <h2 className="h-7 truncate text-lg font-extrabold uppercase tracking-tight text-white transition group-hover:text-[#FF5500]">
-                        {t.name}
-                      </h2>
-                    </Link>
-
-                    <p className="mt-1 flex h-5 items-center gap-1.5 text-xs font-semibold text-zinc-300">
-                      <Award className="h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
-                      <span className="truncate">{t.spec}</span>
-                    </p>
-
-                    <p className="mt-2 h-10 line-clamp-2 text-xs leading-5 text-zinc-400">
-                      {t.bio || 'Huấn luyện viên cá nhân FitCore đạt chứng chỉ quốc tế.'}
-                    </p>
-
-                    {/* Locked Single-Row Specialty Tags + Locked Single-Row Classes Taught */}
-                    <div className="mt-4 space-y-2">
-                      <div className="flex h-6 items-center gap-1.5 overflow-hidden">
-                        {t.tags.slice(0, 4).map((tag) => (
-                          <span
-                            key={tag}
-                            className="shrink-0 bg-[#0A0A0A] px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#FF5500]"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                      <div className="flex h-5 items-center gap-1.5 overflow-hidden text-[11px] text-zinc-300">
-                        <Dumbbell className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                        <span className="shrink-0 font-semibold text-zinc-400">Bộ môn:</span>
-                        <span className="truncate">
-                          {(t.classesTaught ?? []).length > 0
-                            ? t.classesTaught!.join(', ')
-                            : 'Kèm riêng 1:1 & Định hướng thể lực'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Locked Exact-Height Real Trainee Review Snippet */}
-                    <div className="mt-4 flex h-[108px] flex-col justify-between border-l-2 border-[#FF5500] bg-[#0A0A0A] p-3 text-[11px]">
-                      {t.latestReview ? (
-                        <>
-                          <div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="line-clamp-1 font-bold text-white">
-                                &ldquo;{t.latestReview.title}&rdquo;
-                              </span>
-                              <span className="shrink-0 font-mono font-bold text-[#FF5500]">
-                                ★ {t.latestReview.rating}/5
-                              </span>
-                            </div>
-                            <p className="mt-1 line-clamp-2 text-zinc-400">
-                              {t.latestReview.content}
-                            </p>
-                          </div>
-                          <p className="truncate font-semibold text-zinc-500">
-                            — {t.latestReview.memberName}
-                          </p>
-                        </>
-                      ) : (
-                        <div className="flex h-full items-center text-zinc-400">
-                          Chưa có đánh giá công khai — hãy là học viên đầu tiên trải nghiệm cùng{' '}
-                          {t.name}.
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mt-4 flex h-9 items-center justify-between border-t border-[#262626] pt-3 text-xs">
-                      <span className="inline-flex items-center gap-1 truncate font-mono text-[11px] text-zinc-400">
-                        <Clock className="h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
-                        <span className="truncate">{t.nextSlot}</span>
-                      </span>
-                      <span className="shrink-0 font-extrabold tabular-nums text-white">
-                        {formatVnd(t.price)}
-                        <span className="text-[10px] font-normal text-zinc-400"> / buổi</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="border-t border-[#262626] p-4">
-                  <Link
-                    href={`/trainers/${t.id}`}
-                    className="flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
-                  >
-                    <span>XEM ĐÁNH GIÁ &amp; BOOK PT</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-              </article>
-            ))}
-            </div>
-            {hasMoreTrainers && (
-              <div ref={trainerSentinelRef} className="mt-8 text-center">
-                <button
-                  type="button"
-                  onClick={loadMoreTrainers}
-                  className="border border-[#FF5500] bg-[#161616] px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#FF5500]"
-                >
-                  XEM THÊM HUẤN LUYỆN VIÊN ({visibleTrainers.length}/{filtered.length})
-                </button>
+            {/* Row 1 (3 PT Cards) mounted immediately above the fold */}
+            {trainerRows[0] && (
+              <div data-testid="trainer-row-0" className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {trainerRows[0].map((t) => renderTrainerCard(t))}
               </div>
             )}
           </>
         )}
       </section>
+      </div>
+
+      {/* Subsequent Rows (3 PT Cards per scroll step — strictly chained) */}
+      {!loading && trainerRows.length > 1 && (
+        <section className="mx-auto max-w-7xl px-6 pb-10">
+          {trainerRows.slice(1).map((row, idx) => {
+            const realRowIdx = idx + 1;
+            const loadedSoFar = Math.min(unlockedRows * 3, filtered.length);
+            return (
+              <ScrollRevealSection
+                key={`row-${realRowIdx}-${selectedBranch}-${selectedTag}-${search}`}
+                enabled={unlockedRows >= realRowIdx}
+                gateLabel={`CUỘN XUỐNG ĐỂ TẢI HÀNG HLV TIẾP THEO (${loadedSoFar}/${filtered.length} PT)`}
+                onReveal={() => setUnlockedRows((prev) => Math.max(prev, realRowIdx + 1))}
+                className="text-zinc-300"
+              >
+                <div
+                  data-testid={`trainer-row-${realRowIdx}`}
+                  className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3"
+                >
+                  {row.map((t) => renderTrainerCard(t))}
+                </div>
+              </ScrollRevealSection>
+            );
+          })}
+        </section>
+      )}
 
       <PublicFooter />
     </div>

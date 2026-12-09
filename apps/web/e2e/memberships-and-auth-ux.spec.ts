@@ -168,4 +168,53 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     const hlvShadow = await hlvHeaderLink.evaluate((el) => window.getComputedStyle(el).boxShadow);
     expect(hlvShadow).not.toContain('inset');
   });
+
+  test('All public pages enforce sequential section-by-section scroll-to-load (no upfront full-page dump, no wheel lock)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 850 });
+
+    // 1. /spaces: Only Section 01 mounts at scrollY=0; scrolling unlocks 02 -> 03 -> 04 sequentially
+    await page.goto('/spaces', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('story-section-01')).toBeVisible();
+    await expect(page.getByTestId('story-section-02')).toHaveCount(0);
+    await expect(page.getByTestId('story-section-03')).toHaveCount(0);
+    await expect(page.getByTestId('story-section-04')).toHaveCount(0);
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByTestId('story-section-02')).toBeVisible();
+    await expect(page.getByTestId('story-section-04')).toHaveCount(0);
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByTestId('story-section-03')).toBeVisible();
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByTestId('story-section-04')).toBeVisible();
+
+    // 2. / (Home): Only Stage 1 Hero mounts at scrollY=0; scrolling unlocks Reviews -> Metrics sequentially
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('home-reviews-section')).toHaveCount(0);
+    await expect(page.getByTestId('home-metrics-section')).toHaveCount(0);
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByTestId('home-reviews-section')).toBeVisible();
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByTestId('home-metrics-section')).toBeVisible();
+
+    // 3. /trainers: Only Row 0 (3 PT cards) mounts at scrollY=0; scrolling unlocks Row 1 (6) -> Row 2 (9)
+    await page.goto('/trainers', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('trainer-row-0')).toBeVisible();
+    await expect(page.locator('article')).toHaveCount(3);
+    await expect(page.getByTestId('trainer-row-1')).toHaveCount(0);
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByTestId('trainer-row-1')).toBeVisible();
+    await expect(page.locator('article')).toHaveCount(6);
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByTestId('trainer-row-2')).toBeVisible();
+    const finalCardCount = await page.locator('article').count();
+    expect(finalCardCount).toBeGreaterThanOrEqual(9);
+  });
 });

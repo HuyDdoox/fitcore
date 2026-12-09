@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ArrowRight, BadgeCheck, Dumbbell, Layers, Settings, Star, Users, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { PublicFooter } from '@/components/layout/PublicFooter';
+import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 
@@ -215,6 +217,7 @@ export default function PublicHomePage() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [reviewsRevealed, setReviewsRevealed] = useState(false);
 
   useEffect(() => {
     void apiClient
@@ -279,9 +282,9 @@ export default function PublicHomePage() {
 
   return (
     <div className="flex min-h-[calc(100vh-65px)] flex-col bg-[#0A0A0A] text-white">
-      {/* Fixed-Height One-Page Interactive Hero Grid (ZERO height jump across all tabs) */}
-      <section className="border-b border-[#262626]">
-        <div className="mx-auto grid max-w-7xl lg:h-[540px] lg:grid-cols-12 lg:overflow-hidden">
+      {/* Stage 1 Above-the-Fold: Fixed-Height One-Page Interactive Hero Grid */}
+      <section className="flex min-h-[calc(100vh-65px)] flex-col justify-center border-b border-[#262626]">
+        <div className="mx-auto grid w-full max-w-7xl lg:h-[540px] lg:grid-cols-12 lg:overflow-hidden">
           {/* Left Hero Copy — fixed vertical budget so height never jumps */}
           <div
             className="flex h-[440px] flex-col justify-between border-b border-[#262626] px-6 py-10 lg:col-span-5 lg:h-full lg:border-b-0 lg:border-r lg:px-8 lg:py-12"
@@ -419,10 +422,18 @@ export default function PublicHomePage() {
         </div>
       </section>
 
-      {/* Bottom Verified Member Reviews Marquee (>= 4 stars, pauses on hover) */}
-      {(payload?.featuredReviews?.length ?? 0) > 0 && (
-        <section className="overflow-hidden border-b border-[#262626] bg-[#0A0A0A] py-5">
-          <div className="mx-auto mb-3 flex max-w-7xl items-center justify-between px-6 text-[11px] font-bold uppercase tracking-widest">
+      {/* Stage 2 (Scroll-to-Load): Verified Member Reviews Marquee */}
+      <ScrollRevealSection
+        enabled={true}
+        gateLabel="CUỘN XUỐNG ĐỂ TẢI ĐÁNH GIÁ HỘI VIÊN XÁC THỰC"
+        onReveal={() => setReviewsRevealed(true)}
+        className="border-b border-[#262626] bg-[#0A0A0A] text-zinc-300"
+      >
+        <section
+          data-testid="home-reviews-section"
+          className="min-h-[240px] overflow-hidden bg-[#0A0A0A] py-8"
+        >
+          <div className="mx-auto mb-4 flex max-w-7xl items-center justify-between px-6 text-[11px] font-bold uppercase tracking-widest">
             <span className="inline-flex items-center gap-2 text-zinc-400">
               <span className="h-2 w-2 bg-[#FF5500]" />
               ĐÁNH GIÁ TỐT TỪ HỘI VIÊN ĐÃ MUA GÓI
@@ -434,63 +445,79 @@ export default function PublicHomePage() {
               XEM TẤT CẢ &amp; VIẾT ĐÁNH GIÁ <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
-          <div className="animate-fitcore-marquee gap-4 px-4">
-            {[...(payload?.featuredReviews ?? []), ...(payload?.featuredReviews ?? [])].map(
-              (rev, idx) => (
-                <Link
-                  key={`${rev.id}-${idx}`}
-                  href={rev.type === 'TRAINER' && rev.trainerId ? `/trainers/${rev.trainerId}` : '/community'}
-                  className="fc-no-brutal flex w-[340px] shrink-0 flex-col justify-between border border-[#262626] bg-[#161616] p-4 transition hover:border-[#FF5500]"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-0.5">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <Star
-                            key={i}
-                            className={`h-3.5 w-3.5 ${
-                              i < rev.rating ? 'fill-[#FF5500] text-[#FF5500]' : 'text-zinc-700'
-                            }`}
-                          />
-                        ))}
+          {(payload?.featuredReviews?.length ?? 0) > 0 ? (
+            <div className="animate-fitcore-marquee gap-4 px-4">
+              {[...(payload?.featuredReviews ?? []), ...(payload?.featuredReviews ?? [])].map(
+                (rev, idx) => (
+                  <Link
+                    key={`${rev.id}-${idx}`}
+                    href={rev.type === 'TRAINER' && rev.trainerId ? `/trainers/${rev.trainerId}` : '/community'}
+                    className="fc-no-brutal flex w-[340px] shrink-0 flex-col justify-between border border-[#262626] bg-[#161616] p-4 transition hover:border-[#FF5500]"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-0.5">
+                          {Array.from({ length: 5 }).map((_, i) => (
+                            <Star
+                              key={i}
+                              className={`h-3.5 w-3.5 ${
+                                i < rev.rating ? 'fill-[#FF5500] text-[#FF5500]' : 'text-zinc-700'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <span className="bg-[#0A0A0A] px-2 py-0.5 text-[10px] font-extrabold uppercase text-zinc-300">
+                          {rev.type === 'TRAINER' ? `PT: ${rev.trainerName ?? 'HLV'}` : 'DỊCH VỤ'}
+                        </span>
                       </div>
-                      <span className="bg-[#0A0A0A] px-2 py-0.5 text-[10px] font-extrabold uppercase text-zinc-300">
-                        {rev.type === 'TRAINER' ? `PT: ${rev.trainerName ?? 'HLV'}` : 'DỊCH VỤ'}
-                      </span>
+                      <p className="mt-2 line-clamp-1 text-xs font-extrabold uppercase text-white">
+                        {rev.title}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400">
+                        {rev.content}
+                      </p>
                     </div>
-                    <p className="mt-2 line-clamp-1 text-xs font-extrabold uppercase text-white">
-                      {rev.title}
-                    </p>
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400">
-                      {rev.content}
-                    </p>
-                  </div>
-                  <div className="mt-3 flex items-center gap-1.5 text-[11px] font-bold text-zinc-300">
-                    <BadgeCheck className="h-3.5 w-3.5 text-[#16A34A]" />
-                    <span>{rev.memberName}</span>
-                  </div>
-                </Link>
-              )
-            )}
+                    <div className="mt-3 flex items-center gap-1.5 text-[11px] font-bold text-zinc-300">
+                      <BadgeCheck className="h-3.5 w-3.5 text-[#16A34A]" />
+                      <span>{rev.memberName}</span>
+                    </div>
+                  </Link>
+                )
+              )}
+            </div>
+          ) : (
+            <div className="mx-auto max-w-7xl px-6">
+              <div className="border border-[#262626] bg-[#161616] p-6 text-center text-xs text-zinc-400">
+                Hội viên xác thực đánh giá trực tiếp dịch vụ phòng tập và từng Huấn luyện viên 1:1 tại mục Cộng đồng.
+              </div>
+            </div>
+          )}
+        </section>
+      </ScrollRevealSection>
+
+      {/* Stage 3 (Chained after Stage 2): 4-Column Architectural Metrics Strip */}
+      <ScrollRevealSection
+        enabled={reviewsRevealed}
+        gateLabel="CUỘN TIẾP ĐỂ TẢI CHỈ SỐ VẬN HÀNH FITCORE"
+        className="border-b border-[#262626] bg-[#0A0A0A] text-zinc-300"
+      >
+        <section data-testid="home-metrics-section">
+          <div className="mx-auto grid max-w-7xl grid-cols-2 divide-x divide-y divide-[#262626] md:grid-cols-4 md:divide-y-0">
+            {stats.map((stat) => (
+              <div key={stat.label} className="px-6 py-8 text-center">
+                <p className="text-3xl font-extrabold tabular-nums text-[#FF5500] sm:text-4xl">
+                  {stat.value}
+                </p>
+                <p className="mt-1.5 text-xs font-bold uppercase tracking-widest text-zinc-400">
+                  {stat.label}
+                </p>
+              </div>
+            ))}
           </div>
         </section>
-      )}
+      </ScrollRevealSection>
 
-      {/* Bottom 4-Column Architectural Metrics Strip */}
-      <section className="border-b border-[#262626]">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 divide-x divide-y divide-[#262626] md:grid-cols-4 md:divide-y-0">
-          {stats.map((stat) => (
-            <div key={stat.label} className="px-6 py-6 text-center">
-              <p className="text-3xl font-extrabold tabular-nums text-[#FF5500] sm:text-4xl">
-                {stat.value}
-              </p>
-              <p className="mt-1.5 text-xs font-bold uppercase tracking-widest text-zinc-400">
-                {stat.label}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
+      <PublicFooter />
 
       {/* Detail Popup Modal (0px Swiss) — Live Supabase Data */}
       {modalOpen && (

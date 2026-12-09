@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
@@ -21,6 +22,7 @@ import {
   type PostCategory,
 } from '@/components/community/ArticleReaderModal';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { useIntersectionSentinel } from '@/lib/use-lazy-slice';
@@ -79,8 +81,8 @@ interface ReviewsPageResponse {
   };
 }
 
-const POSTS_PAGE_SIZE = 4; // 2 rows x 2 articles per row
-const REVIEWS_PAGE_SIZE = 6; // 6 single-column reviews per lazy batch
+const POSTS_PAGE_SIZE = 2; // 1 crisp row x 2 articles per scroll step
+const REVIEWS_PAGE_SIZE = 4; // 4 single-column reviews per lazy scroll batch
 
 export default function CommunityHubPage() {
   // Pillar 1: Official Gym Knowledge Articles (Left Column — 2 articles/row)
@@ -181,13 +183,13 @@ export default function CommunityHubPage() {
   const distinctMembersCount =
     firstReviewMeta?.distinctMembersCount ?? new Set(reviews.map((r) => r.memberName)).size;
 
-  // Viewport IntersectionObserver for Left Column (Articles)
+  // Viewport IntersectionObserver for Left Column (Articles — row by row on scroll)
   const postSentinelRef = useIntersectionSentinel({
     onIntersect: () => {
       if (hasMorePosts && !fetchingMorePosts) void fetchMorePosts();
     },
     enabled: Boolean(hasMorePosts) && !fetchingMorePosts,
-    rootMargin: '240px',
+    rootMargin: '0px 0px -24px 0px',
   });
 
   // Scroll-Container IntersectionObserver for Right Column (Reviews)
@@ -197,7 +199,7 @@ export default function CommunityHubPage() {
     },
     enabled: Boolean(hasMoreReviews) && !fetchingMoreReviews,
     rootRef: reviewScrollRef,
-    rootMargin: '180px',
+    rootMargin: '0px 0px -16px 0px',
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -234,6 +236,8 @@ export default function CommunityHubPage() {
 
   return (
     <div className="min-h-[calc(100vh-65px)] bg-[#E8ECF2] text-[#0A0A0A]">
+      {/* Stage 1 Above-the-Fold: Editorial Header + First Row Articles & Verified Reviews */}
+      <div className="min-h-[calc(100vh-65px)]">
       {/* Dark Editorial Header */}
       <section className="border-b border-[#262626] bg-[#0A0A0A] px-6 py-12 text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-6">
@@ -717,6 +721,41 @@ export default function CommunityHubPage() {
           </aside>
         </div>
       </main>
+      </div>
+
+      {/* Stage 2 (Scroll-to-Load): Bottom Community Action Banner */}
+      <ScrollRevealSection
+        enabled={true}
+        gateLabel="CUỘN TIẾP ĐỂ MỞ KHU VỰC ĐĂNG KÝ TRẢI NGHIỆM FITCORE"
+        className="border-t border-[#262626] bg-[#0A0A0A] text-white"
+      >
+        <section data-testid="community-bottom-cta" className="mx-auto max-w-7xl px-6 py-10">
+          <div className="flex flex-wrap items-center justify-between gap-6">
+            <div>
+              <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
+                SẴN SÀNG TRẢI NGHIỆM THỰC TẾ CÙNG CỘNG ĐỒNG FITCORE
+              </p>
+              <h2 className="mt-1 text-xl font-extrabold uppercase tracking-tight sm:text-2xl">
+                CHỌN GÓI HỘI VIÊN HOẶC ĐẶT LỊCH KÈM RIÊNG PT 1:1 NGAY HÔM NAY
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/memberships"
+                className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+              >
+                XEM GÓI TẬP &amp; TẬP THỬ 0₫ <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/trainers"
+                className="inline-flex items-center gap-2 border border-[#262626] bg-[#161616] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-zinc-200 transition hover:border-white hover:text-white"
+              >
+                CHỌN HLV PT 1:1
+              </Link>
+            </div>
+          </div>
+        </section>
+      </ScrollRevealSection>
 
       {/* Lazy-loaded Article Reader Modal */}
       {readingPost && (

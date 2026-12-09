@@ -94,7 +94,8 @@ export default function MembershipsPage() {
   const [plans, setPlans] = useState<ApiPlan[]>([]);
   const [plansLoading, setPlansLoading] = useState(true);
 
-  // Stage 2: Vouchers (Lazy-fetched ONLY when user scrolls to middle section)
+  // Stage 2: Vouchers (Lazy-fetched ONLY when user scrolls past Stage 1)
+  const [vouchersRevealed, setVouchersRevealed] = useState(false);
   const [vouchers, setVouchers] = useState<PublicVoucherItem[]>([]);
   const [vouchersLoading, setVouchersLoading] = useState(false);
   const [voucherPopupOpen, setVoucherPopupOpen] = useState(false);
@@ -348,7 +349,8 @@ export default function MembershipsPage() {
 
   return (
     <div className="min-h-[calc(100vh-65px)] bg-[#E8ECF2] text-[#0A0A0A]">
-      {/* STAGE 1: Dark Header + 2-Tab Core Plan Switcher (Phương án A: 2 Tabs x 3 Plans) */}
+      {/* STAGE 1: Above-the-fold Dark Header + 2-Tab Core Plan Switcher + 3 Plan Cards */}
+      <div data-testid="memberships-stage-1" className="min-h-[calc(100vh-65px)]">
       <section className="bg-[#0A0A0A] px-6 py-12 text-center text-white">
         <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
           BẢNG GIÁ TINH GỌN • HỘI VIÊN GYM &amp; STUDIO • HUẤN LUYỆN PT 1:1
@@ -552,12 +554,18 @@ export default function MembershipsPage() {
           </div>
         )}
       </section>
+      </div>
 
-      {/* STAGE 2 (Lazy-Loaded on Scroll): Compact Scrollable Voucher Box + 2-Tab Full Popup */}
+      {/* STAGE 2 (Lazy-Loaded on Scroll past Stage 1): Compact Scrollable Voucher Box + 2-Tab Full Popup */}
       <ScrollRevealSection
-        onReveal={handleRevealVouchers}
-        placeholderHeightClass="min-h-[220px]"
-        className="border-t border-[#E4E4E7] bg-white"
+        enabled={true}
+        forceReveal={hashIsTrial}
+        gateLabel="CUỘN XUỐNG ĐỂ TẢI KHO MÃ VOUCHER FITCORE"
+        onReveal={() => {
+          setVouchersRevealed(true);
+          handleRevealVouchers();
+        }}
+        className="border-t border-[#E4E4E7] bg-white text-[#0A0A0A]"
       >
         <section
           data-testid="compact-voucher-box"
@@ -684,13 +692,14 @@ export default function MembershipsPage() {
         </section>
       </ScrollRevealSection>
 
-      {/* STAGE 3 (Bottom Funnel — Lazy-Loaded ONLY when user scrolls to end of page or #trial): Free 0đ Trial Pass */}
+      {/* STAGE 3 (Chained strictly after Stage 2 — or #trial hash): Free 0đ Trial Pass */}
       <ScrollRevealSection
         id="trial"
+        enabled={vouchersRevealed || hashIsTrial}
         forceReveal={hashIsTrial}
+        gateLabel="CUỘN TIẾP ĐỂ TẢI ƯU ĐÃI TẬP THỬ & LỚP HỌC THỬ 0₫"
         onReveal={handleRevealTrial}
-        placeholderHeightClass="min-h-[260px]"
-        className="border-t border-[#E4E4E7] bg-[#F5F5F7]"
+        className="border-t border-[#E4E4E7] bg-[#F5F5F7] text-[#0A0A0A]"
       >
         <section data-testid="bottom-trial-section" className="px-6 py-12">
           <div className="mx-auto max-w-7xl">
