@@ -16,14 +16,14 @@ Nền tảng web thương mại quản trị phòng Gym, Yoga, Pilates & PT Stud
 | Thành viên | Vai trò chính | Phạm vi phụ trách | Tỷ trọng |
 |---|---|---|---|
 | **Đỗ Quang Huy** (`HuyDdoox`) | **Quản lý Dự án (PM) & Backend Lead** | Kiến trúc hệ thống, Thiết kế 25 bảng CSDL & Prisma/Supabase, Shared Contracts (`packages/shared`), 14 module Backend REST API (`apps/api`), Bảo mật JWT/RBAC, Google OAuth 2.0 + Gmail OTP 6 số + Kích hoạt 24h, Khóa mềm (`deletedAt`), 122 bài kiểm thử tích hợp Vitest, CI/CD & Triển khai **Render** | **50%** |
-| **Mai Thị Vỹ An** (`Vy-An`) | **Frontend & UI/UX Lead** | Thiết kế hệ thống giao diện `0px` Brutalist Athletic đồng bộ hiệu ứng Hover/Active trên mọi nút, menu điều hướng, link, `<label>` & `<select>` (`apps/web`), React `AuthContext`, Trang Public Lazy-Load & Popup Voucher 2 Tab, Checkout VietQR + In hóa đơn A4/K80, Member / Trainer / Admin / Reception / Finance Portals, 12 Web Unit Tests + 10 Playwright E2E Suites (`20` kịch bản) & Triển khai **Vercel** | **50%** |
+| **Mai Thị Vỹ An** (`Vy-An`) | **Frontend & UI/UX Lead** | Thiết kế hệ thống giao diện `0px` Brutalist Athletic viền ngoài tương phản đối nghịch (`Trắng ⇄ Đen ⇄ Cam`) đồng bộ Hover/Active trên mọi nút, menu điều hướng, link, `<label>` & `<select>` (`apps/web`), React `AuthContext`, Trang Public Lazy-Load & Popup Voucher 2 Tab, Checkout VietQR + In hóa đơn A4/K80, Member / Trainer / Admin / Reception / Finance Portals, 12 Web Unit Tests + 10 Playwright E2E Suites (`20` kịch bản) & Triển khai **Vercel** | **50%** |
 
 ---
 
 ## 🏗️ Kiến Trúc & Công Nghệ
 
 - **Monorepo:** Turborepo + npm workspaces (`apps/api`, `apps/web`, `packages/shared`)
-- **Frontend (`apps/web`):** Next.js 14 (App Router), TypeScript strict, Tailwind CSS (`0px` Neo-Brutalist), **React Context (`AuthContext` / `useAuth`)**, Zustand, TanStack Query, React Hook Form + Zod, Recharts, Framer Motion — Triển khai trên **Vercel**
+- **Frontend (`apps/web`):** Next.js 14 (App Router), TypeScript strict, Tailwind CSS (`0px` Neo-Brutalist Outer-Contrast), **React Context (`AuthContext` / `useAuth`)**, Zustand, TanStack Query, React Hook Form + Zod, Recharts, Framer Motion — Triển khai trên **Vercel**
 - **Backend (`apps/api`):** Node.js 20 (ESM), Express.js, TypeScript strict, Prisma ORM 5.22, Zod, JWT + Refresh Token (`SameSite=None; Secure` + Cross-domain fallback), Gmail SMTP Relay + Google OAuth 2.0, `TZ=Asia/Ho_Chi_Minh` — Triển khai trên **Render**
 - **Database:** **Supabase PostgreSQL** (`6` gói hội viên trả phí chủ lực chia 2 nhóm Gym/Studio & PT 1:1 + `1` Vé Tập Thử `0₫`, `9` HLV PT 1:1 ảnh `4:3`, `6` lớp nhóm, `6` bài viết cộng đồng, đánh giá kiểm duyệt & hệ tài khoản 6 vai trò)
 - **Shared (`packages/shared`):** Roles, Enums, DTOs, Zod Validation Schemas dùng chung giữa API & Web
