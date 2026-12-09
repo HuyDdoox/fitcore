@@ -252,4 +252,35 @@ describe('Sprint 2A Strict QA: CORE-006, CORE-007, CORE-011 (8/8 Lock Scenarios)
     expect(secondClaim.status).toBe(409);
     expect(secondClaim.body.code).toBe('TRIAL_ALREADY_CLAIMED');
   });
+
+  it('10. GET /api/vouchers/public hides automated AUDxxxx/E2Exxxx audit vouchers while keeping commercial promos visible', async () => {
+    const nowMs = Date.now();
+    voucherStore.set('vch_audit_tmp', {
+      id: 'vch_audit_tmp',
+      promotionId: 'promo_audit_tmp',
+      campaignName: 'Chiến dịch Audit 9999',
+      branchId: null,
+      code: 'AUD9999',
+      discountType: 'PERCENT' as never,
+      discountValue: 15,
+      maxDiscountAmount: null,
+      minOrderAmount: 0,
+      eligiblePlanIds: [],
+      maxUses: 100,
+      usedCount: 0,
+      validFrom: new Date(nowMs - 86_400_000),
+      validTo: new Date(nowMs + 86_400_000),
+      isActive: true,
+    });
+
+    try {
+      const res = await request(app).get('/api/vouchers/public');
+      expect(res.status).toBe(200);
+      const codes = (res.body.data as Array<{ code: string }>).map((v) => v.code);
+      expect(codes).not.toContain('AUD9999');
+      expect(codes).toContain('GYM20');
+    } finally {
+      voucherStore.delete('vch_audit_tmp');
+    }
+  });
 });

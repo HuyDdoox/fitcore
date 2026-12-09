@@ -328,6 +328,13 @@ export class VoucherService {
       });
   }
 
+  private isAutomatedAuditVoucher(code: string, campaignName?: string | null): boolean {
+    return (
+      /^(AUD|E2E)\d+$/i.test(code.trim()) ||
+      /^Chiến dịch Audit\b/i.test((campaignName ?? '').trim())
+    );
+  }
+
   async listPublic() {
     const current = new Date();
     if (await isDatabaseReachable()) {
@@ -342,7 +349,11 @@ export class VoucherService {
         orderBy: [{ audience: 'asc' }, { createdAt: 'desc' }],
       });
       return rows
-        .filter((v) => v.usedCount < v.maxUses)
+        .filter(
+          (v) =>
+            v.usedCount < v.maxUses &&
+            !this.isAutomatedAuditVoucher(v.code, v.promotion.name)
+        )
         .map((v) => ({
           id: v.id,
           code: v.code,
@@ -362,7 +373,14 @@ export class VoucherService {
     }
 
     return Array.from(voucherStore.values())
-      .filter((v) => v.isActive && current >= v.validFrom && current <= v.validTo && v.usedCount < v.maxUses)
+      .filter(
+        (v) =>
+          v.isActive &&
+          current >= v.validFrom &&
+          current <= v.validTo &&
+          v.usedCount < v.maxUses &&
+          !this.isAutomatedAuditVoucher(v.code, v.campaignName)
+      )
       .map((v) => ({
         id: v.id,
         code: v.code,
