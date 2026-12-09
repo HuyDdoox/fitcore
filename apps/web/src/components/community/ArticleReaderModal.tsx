@@ -79,7 +79,7 @@ export function ArticleReaderModal({
           <div className="absolute inset-x-6 bottom-5 text-white">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider ${
+                className={`px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider ${
                   POST_CATEGORY_META[post.category].badgeCls
                 }`}
               >
@@ -100,9 +100,9 @@ export function ArticleReaderModal({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-3 text-xs">
             <div>
               <p className="font-extrabold uppercase text-[#0A0A0A]">Tác giả: {post.authorName}</p>
-              <p className="text-[11px] text-zinc-500">{post.authorRole}</p>
+              <p className="text-xs text-zinc-600">{post.authorRole}</p>
             </div>
-            <span className="border border-[#0A0A0A] px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase">
+            <span className="border border-[#0A0A0A] px-2.5 py-1 font-mono text-[11px] font-extrabold uppercase">
               FITCORE OFFICIAL GUIDE
             </span>
           </div>
@@ -127,7 +127,7 @@ export function ArticleReaderModal({
             <Link
               href={post.ctaHref}
               onClick={onClose}
-              className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00]"
+              className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#E04B00]"
             >
               <span>{post.ctaLabel ?? 'KHÁM PHÁ NGAY'}</span>
               <ArrowRight className="h-4 w-4" />

@@ -2,25 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-@keyframes fitcore-marquee {
-  0% {
-    transform: translateX(0%);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-.animate-fitcore-marquee {
-  display: flex;
-  width: max-content;
-  animation: fitcore-marquee 36s linear infinite;
-}
-
-.animate-fitcore-marquee:hover {
-  animation-play-state: paused;
-}
-
 :root {
   --radius: 0rem;
   --obsidian: #0A0A0A;

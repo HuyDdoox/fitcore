@@ -58,7 +58,7 @@ export function FitTag({ label, surface = 'light', className = '', children }: F
   return (
     <span
       data-fit-tag="true"
-      className={`inline-flex shrink-0 items-center whitespace-nowrap px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider ${getFitTagClasses(
+      className={`inline-flex shrink-0 items-center whitespace-nowrap px-2 py-0.5 font-mono text-[11px] font-extrabold uppercase tracking-wider ${getFitTagClasses(
         label,
         surface
       )} ${className}`.trim()}

@@ -112,7 +112,7 @@ export function PublicHeader() {
               <NotificationBell variant="dark" />
               <Link
                 href={portalHref}
-                className="inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2.5 text-white transition hover:bg-[#E04B00]"
+                className="inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2.5 text-[#0A0A0A] transition hover:bg-[#E04B00]"
               >
                 <User className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{user.fullName.split(' ').slice(-2).join(' ')}</span>
@@ -138,7 +138,7 @@ export function PublicHeader() {
               </Link>
               <Link
                 href="/login?mode=register"
-                className="hidden bg-[#FF5500] px-4 py-2.5 text-white transition hover:bg-[#E04B00] sm:inline-flex"
+                className="hidden bg-[#FF5500] px-4 py-2.5 text-[#0A0A0A] transition hover:bg-[#E04B00] sm:inline-flex"
               >
                 ĐĂNG KÝ NGAY
               </Link>
@@ -206,7 +206,7 @@ export function PublicHeader() {
               <Link
                 href="/login?mode=register"
                 onClick={() => setMobileOpen(false)}
-                className="mt-2 block bg-[#FF5500] px-4 py-3 text-center text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00]"
+                className="mt-2 block bg-[#FF5500] px-4 py-3 text-center text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#E04B00]"
               >
                 ĐĂNG KÝ NGAY
               </Link>

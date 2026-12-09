@@ -96,7 +96,7 @@ export function FullPageStoryShowcase({
               <span className="font-mono text-6xl font-extrabold leading-none text-white/90 sm:text-7xl">
                 {section.num}
               </span>
-              <span className="mb-1.5 bg-[#FF5500] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest text-white">
+              <span className="mb-1.5 bg-[#FF5500] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-[#0A0A0A]">
                 {section.tag}
               </span>
             </div>
@@ -170,7 +170,7 @@ export function FullPageStoryShowcase({
               <div className="mt-8 flex flex-wrap items-center gap-3 text-xs font-extrabold uppercase tracking-wider">
                 <Link
                   href={section.ctaHref}
-                  className="inline-flex items-center gap-2 bg-[#FF5500] px-6 py-3.5 text-white transition hover:bg-[#E04B00]"
+                  className="inline-flex items-center gap-2 bg-[#FF5500] px-6 py-3.5 text-[#0A0A0A] transition hover:bg-[#E04B00]"
                 >
                   {section.ctaLabel} <ArrowRight className="h-4 w-4" />
                 </Link>
@@ -204,9 +204,9 @@ export function FullPageStoryShowcase({
               onClick={() => jumpToSection(idx)}
               className={`flex h-10 w-10 items-center justify-center border font-mono text-xs font-extrabold transition ${
                 active
-                  ? 'border-[#FF5500] bg-[#FF5500] text-white'
+                  ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
                   : locked
-                    ? 'border-[#262626] bg-[#0A0A0A]/80 text-zinc-500 hover:border-white hover:text-white'
+                    ? 'border-[#262626] bg-[#0A0A0A]/80 text-zinc-400 hover:border-white hover:text-white'
                     : 'border-[#262626] bg-[#161616] text-zinc-200 hover:border-white hover:text-white'
               }`}
             >
@@ -256,12 +256,12 @@ export function FullPageStoryShowcase({
                 0{unlockedCount} / 0{sections.length} SECTION ĐÃ TẢI
               </span>
             </span>
-            <span className="hidden font-mono text-zinc-600 xl:inline">• {footerBrand}</span>
+            <span className="hidden font-mono text-zinc-400 xl:inline">• {footerBrand}</span>
           </div>
 
           <Link
             href="/memberships"
-            className="inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+            className="inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
           >
             ĐĂNG KÝ NGAY <ArrowRight className="h-3.5 w-3.5" />
           </Link>
