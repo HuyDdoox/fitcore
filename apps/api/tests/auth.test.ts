@@ -134,4 +134,55 @@ describe('CORE-001 Auth API Endpoints (6 Roles + HttpOnly Cookie)', () => {
     expect(authed.body.data.user.email).toBe('member@gmail.com');
     expect(authed.body.data.tokens.accessToken).toBeDefined();
   });
+
+  it('POST /api/auth/register - Blocks privilege escalation via legacy gymName payload with 403 FORBIDDEN_ROLE_ESCALATION', async () => {
+    const email = `attacker.owner.${Date.now()}@gym.vn`;
+    const res = await request(app).post('/api/auth/register').send({
+      fullName: 'Attacker Owner',
+      email,
+      password: 'Password@123',
+      gymName: 'Fake Admin Branch',
+    });
+
+    expect(res.status).toBe(403);
+    expect(res.body.success).toBe(false);
+    expect(res.body.code).toBe('FORBIDDEN_ROLE_ESCALATION');
+
+    const loginAttempt = await request(app).post('/api/auth/login').send({
+      email,
+      password: 'Password@123',
+    });
+    expect(loginAttempt.status).toBe(401);
+  });
+
+  it('POST /api/auth/register - Blocks injected non-MEMBER roles (SUPER_ADMIN / BRANCH_MANAGER) while allowing normal MEMBER signup', async () => {
+    const superAdminAttempt = await request(app).post('/api/auth/register').send({
+      fullName: 'Hacker SuperAdmin',
+      email: `hacker.sa.${Date.now()}@gym.vn`,
+      password: 'Password@123',
+      role: 'SUPER_ADMIN',
+    });
+    expect(superAdminAttempt.status).toBe(403);
+    expect(superAdminAttempt.body.success).toBe(false);
+    expect(superAdminAttempt.body.code).toBe('FORBIDDEN_ROLE_ESCALATION');
+
+    const managerAttempt = await request(app).post('/api/auth/register').send({
+      fullName: 'Hacker Manager',
+      email: `hacker.bm.${Date.now()}@gym.vn`,
+      password: 'Password@123',
+      role: 'BRANCH_MANAGER',
+    });
+    expect(managerAttempt.status).toBe(403);
+    expect(managerAttempt.body.success).toBe(false);
+    expect(managerAttempt.body.code).toBe('FORBIDDEN_ROLE_ESCALATION');
+
+    const validMember = await request(app).post('/api/auth/register').send({
+      fullName: 'Hội Viên Hợp Lệ',
+      email: `valid.member.${Date.now()}@gym.vn`,
+      password: 'Password@123',
+    });
+    expect(validMember.status).toBe(201);
+    expect(validMember.body.success).toBe(true);
+    expect(validMember.body.data.user.role).toBe('MEMBER');
+  });
 });
