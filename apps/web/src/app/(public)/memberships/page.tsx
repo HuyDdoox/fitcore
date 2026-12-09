@@ -107,6 +107,7 @@ export default function MembershipsPage() {
   // Stage 3: Free 0đ Trial Pass & Trial Sessions (Lazy-fetched ONLY at bottom of page or #trial hash)
   const [hashIsTrial, setHashIsTrial] = useState(false);
   const [trialSessions, setTrialSessions] = useState<TrialClassSession[]>([]);
+  const [trialCatFilter, setTrialCatFilter] = useState<string>('ALL');
   const [trialLoading, setTrialLoading] = useState(false);
   const [bookedSessionIds, setBookedSessionIds] = useState<string[]>([]);
   const [claimingTrial, setClaimingTrial] = useState(false);
@@ -159,7 +160,7 @@ export default function MembershipsPage() {
           const nowMs = Date.now();
           const upcoming = res.data.data
             .filter((s) => new Date(s.startsAt).getTime() > nowMs)
-            .slice(0, 4);
+            .slice(0, 24);
           setTrialSessions(upcoming);
         }
       })
@@ -239,6 +240,14 @@ export default function MembershipsPage() {
   const publicVouchers = vouchers.filter((v) => v.audience === 'PUBLIC');
   const memberOnlyVouchers = vouchers.filter((v) => v.audience === 'MEMBER_ONLY');
   const popupVouchers = voucherPopupTab === 'PUBLIC' ? publicVouchers : memberOnlyVouchers;
+  const trialCategories = [
+    'ALL',
+    ...Array.from(new Set(trialSessions.map((s) => s.category.toUpperCase()))),
+  ];
+  const filteredTrialSessions =
+    trialCatFilter === 'ALL'
+      ? trialSessions
+      : trialSessions.filter((s) => s.category.toUpperCase() === trialCatFilter);
 
   const openVoucherPopup = (initialTab: VoucherPopupTab = 'PUBLIC') => {
     setVoucherPopupTab(initialTab);
@@ -823,8 +832,27 @@ export default function MembershipsPage() {
                       0₫ bên cạnh để tập tự do ngay!
                     </p>
                   ) : (
-                    <div className="mt-4 divide-y divide-[#E4E4E7]">
-                      {trialSessions.map((s) => {
+                    <>
+                      <div className="flex flex-wrap gap-1.5 pt-3">
+                        {trialCategories.map((catKey) => (
+                          <button
+                            key={catKey}
+                            type="button"
+                            data-active={trialCatFilter === catKey ? 'true' : undefined}
+                            aria-pressed={trialCatFilter === catKey}
+                            onClick={() => setTrialCatFilter(catKey)}
+                            className={`border px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider transition ${
+                              trialCatFilter === catKey
+                                ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                                : 'border-[#E4E4E7] bg-[#F5F5F7] text-zinc-700 hover:border-[#0A0A0A]'
+                            }`}
+                          >
+                            {catKey === 'ALL' ? `TẤT CẢ (${trialSessions.length})` : catKey}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="mt-3 max-h-[340px] divide-y divide-[#E4E4E7] overflow-y-auto fitcore-scroll pr-1">
+                        {filteredTrialSessions.map((s) => {
                         const spotsLeft = Math.max(0, s.capacity - s.bookedCount);
                         const isBooked = bookedSessionIds.includes(s.id);
                         const timeLabel = new Date(s.startsAt).toLocaleString('vi-VN', {
@@ -883,7 +911,8 @@ export default function MembershipsPage() {
                           </div>
                         );
                       })}
-                    </div>
+                      </div>
+                    </>
                   )}
                 </div>
 

@@ -32,9 +32,13 @@ interface ApiMyBooking {
   waitlistPosition: number | null;
 }
 
+type TimeSlotFilter = 'ALL' | 'MORNING' | 'NOON' | 'EVENING';
+
 interface UiClass {
   id: string;
   cat: string;
+  dayKey: string;
+  hourVn: number;
   dateLabel: string;
   time: string;
   name: string;
@@ -46,19 +50,45 @@ interface UiClass {
   cap: number;
 }
 
+function toVnDayKey(isoOrMs: string | number): string {
+  const ms = typeof isoOrMs === 'number' ? isoOrMs : new Date(isoOrMs).getTime();
+  const vn = new Date(ms + 7 * 3_600_000);
+  const y = vn.getUTCFullYear();
+  const m = String(vn.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(vn.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function toVnHour(iso: string): number {
+  const ms = new Date(iso).getTime();
+  return new Date(ms + 7 * 3_600_000).getUTCHours();
+}
+
 function fmtTime(iso: string): string {
   const d = new Date(iso);
-  return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return d.toLocaleTimeString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
 }
 
 function fmtDate(iso: string): string {
   const d = new Date(iso);
-  return d.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  return d.toLocaleDateString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+  });
 }
 
 export default function MemberClassesPage() {
   const queryClient = useQueryClient();
   const [cat, setCat] = useState('TẤT CẢ');
+  const [dayFilter, setDayFilter] = useState('ALL');
+  const [slotFilter, setSlotFilter] = useState<TimeSlotFilter>('ALL');
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -74,6 +104,8 @@ export default function MemberClassesPage() {
       return res.data.data.map<UiClass>((s) => ({
         id: s.id,
         cat: s.category.toUpperCase(),
+        dayKey: toVnDayKey(s.startsAt),
+        hourVn: toVnHour(s.startsAt),
         dateLabel: fmtDate(s.startsAt),
         time: `${fmtTime(s.startsAt)} – ${fmtTime(s.endsAt)}`,
         name: s.name,
@@ -115,18 +147,47 @@ export default function MemberClassesPage() {
     return Array.from(set);
   }, [sessions]);
 
+  const dayTabs = useMemo(() => {
+    const todayKey = toVnDayKey(Date.now());
+    const tomorrowKey = toVnDayKey(Date.now() + 86_400_000);
+    const seen = new Map<string, string>();
+    for (const s of sessions) {
+      if (!seen.has(s.dayKey)) {
+        const label =
+          s.dayKey === todayKey
+            ? 'HÔM NAY'
+            : s.dayKey === tomorrowKey
+              ? 'NGÀY MAI'
+              : s.dateLabel.toUpperCase();
+        seen.set(s.dayKey, label);
+      }
+    }
+    return [
+      { key: 'ALL', label: `7 NGÀY TỚI (${sessions.length})` },
+      ...Array.from(seen.entries())
+        .slice(0, 7)
+        .map(([key, label]) => ({ key, label })),
+    ];
+  }, [sessions]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return sessions.filter((c) => {
       const matchCat = cat === 'TẤT CẢ' || c.cat === cat;
+      const matchDay = dayFilter === 'ALL' || c.dayKey === dayFilter;
+      const matchSlot =
+        slotFilter === 'ALL' ||
+        (slotFilter === 'MORNING' && c.hourVn < 11) ||
+        (slotFilter === 'NOON' && c.hourVn >= 11 && c.hourVn < 15) ||
+        (slotFilter === 'EVENING' && c.hourVn >= 15);
       const matchSearch =
         !q ||
         c.name.toLowerCase().includes(q) ||
         c.trainer.toLowerCase().includes(q) ||
         c.room.toLowerCase().includes(q);
-      return matchCat && matchSearch;
+      return matchCat && matchDay && matchSlot && matchSearch;
     });
-  }, [sessions, cat, search]);
+  }, [sessions, cat, dayFilter, slotFilter, search]);
 
   const handleBookOrCancel = async (cls: UiClass) => {
     const existing = bookedMap[cls.id];
@@ -199,7 +260,7 @@ export default function MemberClassesPage() {
     <div className="flex flex-1 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
             MEMBER PORTAL / LỊCH LỚP HỌC
           </p>
           <h1 className="text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">LỊCH HỌC &amp; ĐẶT LỚP</h1>
@@ -238,43 +299,99 @@ export default function MemberClassesPage() {
           </p>
           <Link
             href="/member/profile"
-            className="shrink-0 bg-[#0A0A0A] px-3.5 py-2 text-[11px] font-extrabold uppercase text-white hover:bg-[#FF5500]"
+            className="shrink-0 bg-[#0A0A0A] px-3.5 py-2 text-[11px] font-extrabold uppercase text-white hover:bg-[#FF5500] hover:text-[#0A0A0A]"
           >
             MỞ THẺ QR TẬP TỰ DO →
           </Link>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
-            {categories.map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                data-active={cat === tab ? 'true' : undefined}
-                aria-pressed={cat === tab}
-                onClick={() => setCat(tab)}
-                className={`border px-4 py-2 transition ${
-                  cat === tab
-                    ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                    : 'border-[#E4E4E7] bg-white text-zinc-700 hover:border-[#0A0A0A]'
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
+        {/* Multi-layer Filter Bar: Category + Day + Time-of-Day */}
+        <div className="space-y-3 border border-[#E4E4E7] bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
+              {categories.map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  data-active={cat === tab ? 'true' : undefined}
+                  aria-pressed={cat === tab}
+                  onClick={() => setCat(tab)}
+                  className={`border px-3.5 py-2 transition ${
+                    cat === tab
+                      ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                      : 'border-[#E4E4E7] bg-white text-zinc-700 hover:border-[#0A0A0A]'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-zinc-600">
+              <span>
+                Hiển thị <strong className="text-[#0A0A0A]">{filtered.length}/{sessions.length}</strong> ca
+              </span>
+              <span>•</span>
+              <span>
+                Đang giữ chỗ: <strong className="text-[#0A0A0A]">{myBookings.length}</strong> lớp
+              </span>
+            </div>
           </div>
-          <span className="text-xs font-semibold text-zinc-500">
-            Đang giữ chỗ: <strong className="text-[#0A0A0A]">{myBookings.length}</strong> lớp
-          </span>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E4E4E7] pt-3">
+            <div className="flex flex-wrap gap-2 text-[11px] font-extrabold uppercase tracking-wider">
+              {dayTabs.map((d) => (
+                <button
+                  key={d.key}
+                  type="button"
+                  data-active={dayFilter === d.key ? 'true' : undefined}
+                  aria-pressed={dayFilter === d.key}
+                  onClick={() => setDayFilter(d.key)}
+                  className={`border px-3 py-1.5 transition ${
+                    dayFilter === d.key
+                      ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
+                      : 'border-[#E4E4E7] bg-[#F5F5F7] text-zinc-700 hover:border-[#0A0A0A]'
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-2 text-[11px] font-extrabold uppercase tracking-wider">
+              {(
+                [
+                  ['ALL', 'MỌI KHUNG GIỜ'],
+                  ['MORNING', 'SÁNG (05h–11h)'],
+                  ['NOON', 'TRƯA (11h–15h)'],
+                  ['EVENING', 'CHIỀU & TỐI (15h–22h)'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  data-active={slotFilter === key ? 'true' : undefined}
+                  aria-pressed={slotFilter === key}
+                  onClick={() => setSlotFilter(key)}
+                  className={`border px-3 py-1.5 transition ${
+                    slotFilter === key
+                      ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                      : 'border-[#E4E4E7] bg-white text-zinc-700 hover:border-[#0A0A0A]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="divide-y divide-[#E4E4E7] border border-[#E4E4E7] bg-white">
           {loadingSessions ? (
-            <div className="p-8 text-center text-xs font-bold uppercase tracking-widest text-zinc-400">
+            <div className="p-8 text-center text-xs font-bold uppercase tracking-widest text-zinc-600">
               ĐANG TẢI LỊCH LỚP HỌC...
             </div>
           ) : filtered.length === 0 ? (
-            <div className="p-8 text-center text-xs text-zinc-500">
+            <div className="p-8 text-center text-xs text-zinc-600">
               Không tìm thấy buổi học nào phù hợp với bộ lọc hiện tại.
             </div>
           ) : (
@@ -298,20 +415,20 @@ export default function MemberClassesPage() {
                       ) : null}
                       <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/85 via-black/25 to-transparent p-2">
                         <FitTag label={cls.cat} surface="dark" className="w-fit" />
-                        <span className="font-mono text-[10px] font-bold text-white">
+                        <span className="font-mono text-[11px] font-bold text-white">
                           {cls.dateLabel}
                         </span>
                       </div>
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-extrabold uppercase tracking-tight">
-                        <span className="font-mono text-[#FF5500]">{cls.time}</span> | {cls.name}
+                        <span className="font-mono text-[#B53800]">{cls.time}</span> | {cls.name}
                       </p>
                       <p className="mt-0.5 text-xs font-semibold text-zinc-700">
                         {cls.room} • HLV {cls.trainer} • Hủy miễn phí trước 4 tiếng
                       </p>
                       {cls.description && (
-                        <p className="mt-1 line-clamp-2 text-xs text-zinc-500">{cls.description}</p>
+                        <p className="mt-1 line-clamp-2 text-xs text-zinc-600">{cls.description}</p>
                       )}
                     </div>
                   </div>
@@ -330,12 +447,12 @@ export default function MemberClassesPage() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleBookOrCancel(cls)}
-                      className={`w-36 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition disabled:opacity-50 ${
+                      className={`w-36 py-2.5 text-xs font-extrabold uppercase tracking-wider transition disabled:opacity-50 ${
                         booking
-                          ? 'bg-[#16A34A] hover:bg-[#15803D]'
+                          ? 'bg-[#166534] text-white hover:bg-[#14532D]'
                           : isFull
-                            ? 'bg-[#0A0A0A] hover:bg-zinc-800'
-                            : 'bg-[#FF5500] hover:bg-[#E04B00]'
+                            ? 'bg-[#0A0A0A] text-white hover:bg-zinc-800'
+                            : 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
                       }`}
                     >
                       {isBusy
