@@ -96,25 +96,22 @@
   contain-intrinsic-size: auto 320px;
 }
 
+/* Hide all scrollbars globally (main page + all inner scroll containers) while keeping smooth scrolling active */
+html,
+body,
+*,
 .fitcore-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: #ff5500 #e4e4e7;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
 }
 
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar,
 .fitcore-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.fitcore-scroll::-webkit-scrollbar-track {
-  background: #e4e4e7;
-}
-
-.fitcore-scroll::-webkit-scrollbar-thumb {
-  background: #0a0a0a;
-}
-
-.fitcore-scroll::-webkit-scrollbar-thumb:hover {
-  background: #ff5500;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 /* Universal 0px Neo-Brutalist Outer-Only Hover / Active / Selected FX (ZERO inset, 4-Context Opposite-Contrast Matrix) */
