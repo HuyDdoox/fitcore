@@ -15,8 +15,8 @@ Nền tảng web thương mại quản trị phòng Gym, Yoga, Pilates & PT Stud
 
 | Thành viên | Vai trò chính | Phạm vi phụ trách | Tỷ trọng |
 |---|---|---|---|
-| **Đỗ Quang Huy** (`HuyDdoox`) | **Quản lý Dự án (PM) & Backend Lead** | Kiến trúc hệ thống, Thiết kế 25 bảng CSDL & Prisma/Supabase, Shared Contracts (`packages/shared`), 14 module Backend REST API (`apps/api`), Bảo mật JWT/RBAC, Google OAuth 2.0 + Gmail OTP 6 số + Kích hoạt 24h, Khóa mềm (`deletedAt`), 121 bài kiểm thử tích hợp Vitest, CI/CD & Triển khai **Render** | **50%** |
-| **Mai Thị Vỹ An** (`Vy-An`) | **Frontend & UI/UX Lead** | Thiết kế hệ thống giao diện `0px` Brutalist Athletic (`apps/web`), React `AuthContext` (`createContext`/`useContext`), Trang Public Lazy-Load & Popup Voucher 2 Tab, Checkout VietQR + In hóa đơn A4/K80, Member / Trainer / Admin / Reception / Finance Portals, 12 Web Unit Tests + 10 Playwright E2E Suites (`19` kịch bản) & Triển khai **Vercel** | **50%** |
+| **Đỗ Quang Huy** (`HuyDdoox`) | **Quản lý Dự án (PM) & Backend Lead** | Kiến trúc hệ thống, Thiết kế 25 bảng CSDL & Prisma/Supabase, Shared Contracts (`packages/shared`), 14 module Backend REST API (`apps/api`), Bảo mật JWT/RBAC, Google OAuth 2.0 + Gmail OTP 6 số + Kích hoạt 24h, Khóa mềm (`deletedAt`), 122 bài kiểm thử tích hợp Vitest, CI/CD & Triển khai **Render** | **50%** |
+| **Mai Thị Vỹ An** (`Vy-An`) | **Frontend & UI/UX Lead** | Thiết kế hệ thống giao diện `0px` Brutalist Athletic đồng bộ hiệu ứng Hover/Active trên mọi nút, menu điều hướng, link, `<label>` & `<select>` (`apps/web`), React `AuthContext`, Trang Public Lazy-Load & Popup Voucher 2 Tab, Checkout VietQR + In hóa đơn A4/K80, Member / Trainer / Admin / Reception / Finance Portals, 12 Web Unit Tests + 10 Playwright E2E Suites (`20` kịch bản) & Triển khai **Vercel** | **50%** |
 
 ---
 
@@ -27,7 +27,7 @@ Nền tảng web thương mại quản trị phòng Gym, Yoga, Pilates & PT Stud
 - **Backend (`apps/api`):** Node.js 20 (ESM), Express.js, TypeScript strict, Prisma ORM 5.22, Zod, JWT + Refresh Token (`SameSite=None; Secure` + Cross-domain fallback), Gmail SMTP Relay + Google OAuth 2.0, `TZ=Asia/Ho_Chi_Minh` — Triển khai trên **Render**
 - **Database:** **Supabase PostgreSQL** (`6` gói hội viên trả phí chủ lực chia 2 nhóm Gym/Studio & PT 1:1 + `1` Vé Tập Thử `0₫`, `9` HLV PT 1:1 ảnh `4:3`, `6` lớp nhóm, `6` bài viết cộng đồng, đánh giá kiểm duyệt & hệ tài khoản 6 vai trò)
 - **Shared (`packages/shared`):** Roles, Enums, DTOs, Zod Validation Schemas dùng chung giữa API & Web
-- **Testing & CI:** **133 Automated Unit/Integration Tests** (`121` API Vitest + Supertest chạy chuẩn `TZ=UTC` + `12` Web Vitest) + **10 bộ Playwright E2E (`19` kịch bản live)** + GitHub Actions CI
+- **Testing & CI:** **134 Automated Unit/Integration Tests** (`122` API Vitest + Supertest chạy chuẩn `TZ=UTC` + `12` Web Vitest) + **10 bộ Playwright E2E (`20` kịch bản live)** + GitHub Actions CI
 
 ---
 
@@ -55,7 +55,7 @@ npm install
 # 2. Build Production Backend (lệnh chạy trên Render)
 npm run build:api
 
-# 3. Kiểm thử Backend (Typecheck + 121 Integration Tests)
+# 3. Kiểm thử Backend (Typecheck + 122 Integration Tests)
 npm --prefix apps/api run typecheck
 npm --prefix apps/api run test
 
@@ -64,6 +64,6 @@ npm --prefix apps/web run typecheck
 npm --prefix apps/web run test
 npm --prefix apps/web run build
 
-# 5. Chạy 10 bộ Playwright E2E (19 kịch bản) trực tiếp lên môi trường Cloud
+# 5. Chạy 10 bộ Playwright E2E (20 kịch bản) trực tiếp lên môi trường Cloud
 npx --prefix apps/web playwright test
 ```

@@ -76,4 +76,24 @@ describe('Plans API Endpoints', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
   });
+
+  it('GET /api/plans?isActive=true - Excludes deactivated plans and restores when re-enabled', async () => {
+    const offRes = await request(app)
+      .put('/api/plans/seed-plan-01')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ isActive: false });
+    expect(offRes.status).toBe(200);
+
+    try {
+      const activeListRes = await request(app).get('/api/plans?isActive=true');
+      expect(activeListRes.status).toBe(200);
+      const ids = (activeListRes.body.data as Array<{ id: string }>).map((p) => p.id);
+      expect(ids).not.toContain('seed-plan-01');
+    } finally {
+      await request(app)
+        .put('/api/plans/seed-plan-01')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ isActive: true });
+    }
+  });
 });
