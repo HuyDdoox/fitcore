@@ -153,7 +153,7 @@ export default function TrainerLayout({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
+        <nav className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
           {TRAINER_NAV.map((item) => {
             const active = pathname === item.href;
             return (
@@ -257,7 +257,7 @@ export default function TrainerLayout({
                 )}
               </button>
             </div>
-            <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
+            <nav className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
               {TRAINER_NAV.map((item) => {
                 const active = pathname === item.href;
                 return (

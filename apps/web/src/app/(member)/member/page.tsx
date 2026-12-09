@@ -500,7 +500,7 @@ export default function MemberOverviewPage() {
               </span>
               <Link
                 href="/member/progress"
-                className="font-extrabold uppercase text-[#0A0A0A] hover:text-[#FF5500]"
+                className="px-2 py-1 font-extrabold uppercase text-[#0A0A0A] hover:text-[#FF5500]"
               >
                 + CẬP NHẬT
               </Link>
@@ -542,7 +542,7 @@ export default function MemberOverviewPage() {
 
                 <Link
                   href={scheduleTab === 'CLASSES' ? '/member/classes' : '/member/trainers'}
-                  className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase text-[#0A0A0A] hover:text-[#FF5500]"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-extrabold uppercase text-[#0A0A0A] hover:text-[#FF5500]"
                 >
                   {scheduleTab === 'CLASSES' ? 'Đặt thêm lớp' : 'Quản lý lịch PT'}{' '}
                   <ArrowRight className="h-3.5 w-3.5" />

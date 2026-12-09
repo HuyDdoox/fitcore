@@ -75,32 +75,69 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     expect(pageErrors).toEqual([]);
   });
 
-  test('Universal 0px Brutalist hover & bold active FX applies to Sidebar links, Header nav links, upload labels and dropdown selects', async ({
+  test('Universal 0px Brutalist outer-only FX & opposite-contrast colors apply cleanly with zero inner borders', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1366, height: 850 });
     await loginViaUi(page, 'trainer@gmail.com', '12345678', /\/trainer$/);
     await page.goto('/trainer/profile', { waitUntil: 'networkidle' });
 
+    // 1. Active sidebar link on dark aside -> Ember Orange outer ring + shadow, bold 900, ZERO inset
     const activeSidebarLink = page.locator('aside nav a', { hasText: 'Hồ sơ & Đánh giá' });
     await expect(activeSidebarLink).toHaveAttribute('data-active', 'true');
     const activeStyles = await activeSidebarLink.evaluate((el) => {
       const cs = window.getComputedStyle(el);
       return { boxShadow: cs.boxShadow, fontWeight: Number(cs.fontWeight) };
     });
-    expect(activeStyles.boxShadow).not.toBe('none');
+    expect(activeStyles.boxShadow).toContain('rgb(255, 85, 0)');
+    expect(activeStyles.boxShadow).not.toContain('inset');
     expect(activeStyles.fontWeight).toBeGreaterThanOrEqual(800);
 
+    // 2. Hovered inactive sidebar link on dark aside -> Pure White opposite-contrast outer border, ZERO inset
     const otherSidebarLink = page.locator('aside nav a', { hasText: 'Lớp học & Điểm danh' });
     await otherSidebarLink.hover();
     const hoverShadow = await otherSidebarLink.evaluate((el) => window.getComputedStyle(el).boxShadow);
-    expect(hoverShadow).not.toBe('none');
+    expect(hoverShadow).toContain('rgb(255, 255, 255)');
+    expect(hoverShadow).not.toContain('inset');
 
+    // 3. Orange upload label on white form -> Black #0A0A0A opposite-contrast outer border, ZERO inset
     const uploadLabel = page.locator('label', { hasText: 'TẢI ẢNH CHÂN DUNG' });
     await uploadLabel.hover();
     const labelShadow = await uploadLabel.evaluate((el) => window.getComputedStyle(el).boxShadow);
-    expect(labelShadow).not.toBe('none');
+    expect(labelShadow).toContain('rgb(10, 10, 10)');
+    expect(labelShadow).not.toContain('inset');
 
+    // 4. Solid Black submit button on white form -> Ember Orange #FF5500 opposite-contrast outer border, ZERO inset
+    const saveBtn = page.locator('button', { hasText: 'LƯU HỒ SƠ HLV' });
+    await saveBtn.scrollIntoViewIfNeeded();
+    await saveBtn.hover();
+    const saveShadow = await saveBtn.evaluate((el) => window.getComputedStyle(el).boxShadow);
+    expect(saveShadow).toContain('rgb(255, 85, 0)');
+    expect(saveShadow).not.toContain('inset');
+
+    // 5. /trainers card -> hovering portrait inside card produces ZERO inner border on photo link, ONLY outer card frame
+    await page.goto('/trainers', { waitUntil: 'networkidle' });
+    const firstTrainerCard = page.locator('article').first();
+    await expect(firstTrainerCard).toBeVisible();
+    const portraitLink = firstTrainerCard.locator('a.fc-no-brutal').first();
+    await portraitLink.hover();
+    const trainerCardFx = await firstTrainerCard.evaluate((el) => {
+      const cardShadow = window.getComputedStyle(el).boxShadow;
+      const innerLink = el.querySelector('a.fc-no-brutal');
+      const innerShadow = innerLink ? window.getComputedStyle(innerLink).boxShadow : 'missing';
+      return { cardShadow, innerShadow };
+    });
+    expect(trainerCardFx.innerShadow).toBe('none');
+    expect(trainerCardFx.cardShadow).toContain('rgb(255, 85, 0)');
+
+    // Orange CTA button inside dark trainer card -> Pure White opposite-contrast outer border, ZERO inset
+    const trainerCta = firstTrainerCard.locator('a', { hasText: 'XEM ĐÁNH GIÁ & BOOK PT' });
+    await trainerCta.hover();
+    const ctaShadow = await trainerCta.evaluate((el) => window.getComputedStyle(el).boxShadow);
+    expect(ctaShadow).toContain('rgb(255, 255, 255)');
+    expect(ctaShadow).not.toContain('inset');
+
+    // 6. /memberships PublicHeader -> active GÓI TẬP orange + bold 900; hovered HLV white; ZERO inset
     await page.goto('/memberships', { waitUntil: 'networkidle' });
     const activeHeaderLink = page.locator('header nav a', { hasText: 'GÓI TẬP' });
     await expect(activeHeaderLink).toHaveAttribute('data-active', 'true');
@@ -108,7 +145,14 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
       const cs = window.getComputedStyle(el);
       return { boxShadow: cs.boxShadow, fontWeight: Number(cs.fontWeight) };
     });
-    expect(headerStyles.boxShadow).not.toBe('none');
+    expect(headerStyles.boxShadow).toContain('rgb(255, 85, 0)');
+    expect(headerStyles.boxShadow).not.toContain('inset');
     expect(headerStyles.fontWeight).toBeGreaterThanOrEqual(800);
+
+    const hlvHeaderLink = page.locator('header nav a', { hasText: 'HLV' });
+    await hlvHeaderLink.hover();
+    const hlvShadow = await hlvHeaderLink.evaluate((el) => window.getComputedStyle(el).boxShadow);
+    expect(hlvShadow).toContain('rgb(255, 255, 255)');
+    expect(hlvShadow).not.toContain('inset');
   });
 });

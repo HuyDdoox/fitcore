@@ -249,7 +249,7 @@ export default function MemberBillingPage() {
                   <tr>
                     <td colSpan={8} className="px-5 py-8 text-center text-zinc-500">
                       Bạn chưa có hóa đơn nào.{' '}
-                      <Link href="/memberships" className="font-bold text-[#FF5500]">
+                      <Link href="/memberships" className="font-bold text-[#FF5500] hover:underline">
                         Chọn gói tập ngay →
                       </Link>
                     </td>

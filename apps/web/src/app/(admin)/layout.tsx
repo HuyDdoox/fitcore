@@ -193,7 +193,7 @@ export default function AdminLayout({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
+        <nav className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
           {visibleNav.map((item) => {
             const active = pathname === item.href;
             return (
@@ -215,7 +215,7 @@ export default function AdminLayout({
           })}
         </nav>
 
-        <div className="space-y-1.5 border-t border-[#262626] p-3">
+        <div className="space-y-2 border-t border-[#262626] p-3">
           <button
             type="button"
             onClick={() => setStaffModal({ open: true, tab: 'PROFILE' })}
@@ -302,7 +302,7 @@ export default function AdminLayout({
               </button>
             </div>
 
-            <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
+            <nav className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
               {visibleNav.map((item) => {
                 const active = pathname === item.href;
                 return (
@@ -325,7 +325,7 @@ export default function AdminLayout({
               })}
             </nav>
 
-            <div className="space-y-1.5 border-t border-[#262626] p-3">
+            <div className="space-y-2 border-t border-[#262626] p-3">
               <button
                 type="button"
                 onClick={() => {

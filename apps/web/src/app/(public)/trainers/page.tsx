@@ -201,13 +201,13 @@ export default function PublicTrainersDirectoryPage() {
               {visibleTrainers.map((t) => (
                 <article
                   key={t.id}
-                  className="cv-auto group flex flex-col justify-between border border-[#262626] bg-[#161616] transition hover:border-[#FF5500]"
+                  className="cv-auto group flex flex-col justify-between border border-[#262626] bg-[#161616] transition duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-[#FF5500] hover:shadow-[0_0_0_1.5px_#FF5500,4px_4px_0px_#FF5500]"
                 >
                   <div>
                     {/* Portrait Header — Fixed Height + object-top for clean Vietnamese PT framing */}
                     <Link
                       href={`/trainers/${t.id}`}
-                      className="relative flex h-64 items-end justify-between overflow-hidden bg-[#0A0A0A] p-4"
+                      className="fc-no-brutal relative flex h-64 items-end justify-between overflow-hidden bg-[#0A0A0A] p-4"
                     >
                       {t.avatarUrl ? (
                         <img
@@ -237,7 +237,7 @@ export default function PublicTrainersDirectoryPage() {
 
                   {/* Body — Pixel-Locked Horizontal Slots (zero vertical jumping across columns) */}
                   <div className="p-5">
-                    <Link href={`/trainers/${t.id}`}>
+                    <Link href={`/trainers/${t.id}`} className="fc-no-brutal">
                       <h2 className="h-7 truncate text-lg font-extrabold uppercase tracking-tight text-white transition group-hover:text-[#FF5500]">
                         {t.name}
                       </h2>

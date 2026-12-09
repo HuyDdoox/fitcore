@@ -104,7 +104,7 @@ export default function MemberLayout({
           </Link>
         </div>
 
-        <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
+        <nav className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
           {MEMBER_NAV.map((item) => {
             const active = pathname === item.href;
             return (
@@ -185,7 +185,7 @@ export default function MemberLayout({
               <p className="truncate font-extrabold uppercase text-white">{user.fullName}</p>
               <p className="truncate font-mono text-[11px] text-zinc-400">{user.email}</p>
             </div>
-            <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
+            <nav className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
               {MEMBER_NAV.map((item) => {
                 const active = pathname === item.href;
                 return (

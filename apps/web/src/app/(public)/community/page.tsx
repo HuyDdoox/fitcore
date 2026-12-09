@@ -354,7 +354,7 @@ export default function CommunityHubPage() {
                       <article
                         key={post.id}
                         onClick={() => setReadingPost(post)}
-                        className="cv-auto group flex cursor-pointer flex-col justify-between border border-[#E4E4E7] bg-white transition hover:border-[#0A0A0A]"
+                        className="cv-auto group flex cursor-pointer flex-col justify-between border border-[#E4E4E7] bg-white transition duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-[#0A0A0A] hover:shadow-[0_0_0_1px_#0A0A0A,4px_4px_0px_#0A0A0A]"
                       >
                         <div>
                           {/* Fixed 16:9 Editorial Cover Photo with Lazy Decoding */}
