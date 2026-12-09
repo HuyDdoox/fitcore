@@ -158,8 +158,8 @@ export default function PublicTrainersDirectoryPage() {
                 <FitTag key={tag} label={tag} surface="dark" />
               ))}
             </div>
-            <div className="flex h-5 items-center gap-1.5 overflow-hidden text-[11px] text-zinc-300">
-              <Dumbbell className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+            <div className="flex h-5 items-center gap-1.5 overflow-hidden text-xs text-zinc-300">
+              <Dumbbell className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
               <span className="shrink-0 font-semibold text-zinc-400">Bộ môn:</span>
               <span className="truncate">
                 {(t.classesTaught ?? []).length > 0
@@ -170,7 +170,7 @@ export default function PublicTrainersDirectoryPage() {
           </div>
 
           {/* Locked Exact-Height Real Trainee Review Snippet */}
-          <div className="mt-4 flex h-[108px] flex-col justify-between border-l-2 border-[#FF5500] bg-[#0A0A0A] p-3 text-[11px]">
+          <div className="mt-4 flex h-[118px] flex-col justify-between border-l-2 border-[#FF5500] bg-[#0A0A0A] p-3 text-xs">
             {t.latestReview ? (
               <>
                 <div>
@@ -184,7 +184,7 @@ export default function PublicTrainersDirectoryPage() {
                   </div>
                   <p className="mt-1 line-clamp-2 text-zinc-400">{t.latestReview.content}</p>
                 </div>
-                <p className="truncate font-semibold text-zinc-500">— {t.latestReview.memberName}</p>
+                <p className="truncate font-semibold text-zinc-400">— {t.latestReview.memberName}</p>
               </>
             ) : (
               <div className="flex h-full items-center text-zinc-400">
@@ -194,13 +194,13 @@ export default function PublicTrainersDirectoryPage() {
           </div>
 
           <div className="mt-4 flex h-9 items-center justify-between border-t border-[#262626] pt-3 text-xs">
-            <span className="inline-flex items-center gap-1 truncate font-mono text-[11px] text-zinc-400">
+            <span className="inline-flex items-center gap-1 truncate font-mono text-xs text-zinc-400">
               <Clock className="h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
               <span className="truncate">{t.nextSlot}</span>
             </span>
             <span className="shrink-0 font-extrabold tabular-nums text-white">
               {formatVnd(t.price)}
-              <span className="text-[10px] font-normal text-zinc-400"> / buổi</span>
+              <span className="text-xs font-normal text-zinc-400"> / buổi</span>
             </span>
           </div>
         </div>
@@ -209,7 +209,7 @@ export default function PublicTrainersDirectoryPage() {
       <div className="border-t border-[#262626] p-4">
         <Link
           href={`/trainers/${t.id}`}
-          className="flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+          className="flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
         >
           <span>XEM ĐÁNH GIÁ &amp; BOOK PT</span>
           <ArrowRight className="h-4 w-4" />
@@ -241,7 +241,7 @@ export default function PublicTrainersDirectoryPage() {
             </div>
             <Link
               href="/memberships"
-              className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+              className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
             >
               XEM GÓI PT 1:1 <ArrowRight className="h-4 w-4" />
             </Link>
@@ -259,7 +259,7 @@ export default function PublicTrainersDirectoryPage() {
                   onClick={() => setSelectedTag(tab)}
                   className={`border px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition ${
                     selectedTag === tab
-                      ? 'border-[#FF5500] bg-[#FF5500] text-white'
+                      ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
                       : 'border-[#262626] bg-[#161616] text-zinc-300 hover:border-white hover:text-white'
                   }`}
                 >
@@ -289,7 +289,7 @@ export default function PublicTrainersDirectoryPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Tìm tên HLV, bộ môn..."
-                  className="w-56 border border-[#262626] bg-[#161616] py-2.5 pl-9 pr-3 text-white placeholder:text-zinc-500 outline-none focus:border-[#FF5500]"
+                  className="w-56 border border-[#262626] bg-[#161616] py-2.5 pl-9 pr-3 text-white placeholder:text-zinc-400 outline-none focus:border-[#FF5500]"
                 />
               </div>
             </div>
@@ -320,7 +320,7 @@ export default function PublicTrainersDirectoryPage() {
                 setSelectedBranch('ALL');
                 setSearch('');
               }}
-              className="mt-4 border border-[#FF5500] px-4 py-2 text-xs font-extrabold uppercase text-[#FF5500] hover:bg-[#FF5500] hover:text-white"
+              className="mt-4 border border-[#FF5500] px-4 py-2 text-xs font-extrabold uppercase text-[#FF5500] hover:bg-[#FF5500] hover:text-[#0A0A0A]"
             >
               ĐẶT LẠI BỘ LỌC
             </button>

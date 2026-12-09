@@ -199,7 +199,7 @@ const DEFAULT_STATS = [
 const AUTO_SLIDE_MS = 5000;
 
 function renderIcon(iconKey: string, active: boolean) {
-  const cls = `h-5 w-5 shrink-0 transition ${active ? 'text-[#FF5500]' : 'text-zinc-500'}`;
+  const cls = `h-5 w-5 shrink-0 transition ${active ? 'text-[#FF5500]' : 'text-zinc-400'}`;
   switch (iconKey) {
     case 'dumbbell':
       return <Dumbbell className={cls} />;
@@ -318,7 +318,7 @@ export default function PublicHomePage() {
             <div className="mt-6 flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-wider sm:flex-nowrap">
               <Link
                 href={resolvedCtaHref}
-                className="inline-flex items-center gap-2 whitespace-nowrap bg-[#FF5500] px-5 py-3.5 text-white transition hover:bg-[#E04B00]"
+                className="inline-flex items-center gap-2 whitespace-nowrap bg-[#FF5500] px-5 py-3.5 text-[#0A0A0A] transition hover:bg-[#E04B00]"
               >
                 {activeBanner.ctaLabel} <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
@@ -363,7 +363,7 @@ export default function PublicHomePage() {
               <span className="bg-[#0A0A0A]/80 px-2.5 py-1 text-zinc-200 backdrop-blur-sm">
                 {activeBanner.studioTag}
               </span>
-              <span className="bg-[#FF5500] px-2.5 py-1 text-white">
+              <span className="bg-[#FF5500] px-2.5 py-1 text-[#0A0A0A]">
                 {activeBanner.badgeText}
               </span>
             </div>
@@ -447,45 +447,43 @@ export default function PublicHomePage() {
             </Link>
           </div>
           {(payload?.featuredReviews?.length ?? 0) > 0 ? (
-            <div className="animate-fitcore-marquee gap-4 px-4">
-              {[...(payload?.featuredReviews ?? []), ...(payload?.featuredReviews ?? [])].map(
-                (rev, idx) => (
-                  <Link
-                    key={`${rev.id}-${idx}`}
-                    href={rev.type === 'TRAINER' && rev.trainerId ? `/trainers/${rev.trainerId}` : '/community'}
-                    className="fc-no-brutal flex w-[340px] shrink-0 flex-col justify-between border border-[#262626] bg-[#161616] p-4 transition hover:border-[#FF5500]"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-0.5">
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <Star
-                              key={i}
-                              className={`h-3.5 w-3.5 ${
-                                i < rev.rating ? 'fill-[#FF5500] text-[#FF5500]' : 'text-zinc-700'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                        <FitTag
-                          label={rev.type === 'TRAINER' ? `PT: ${rev.trainerName ?? 'HLV'}` : 'DỊCH VỤ'}
-                          surface="dark"
-                        />
+            <div className="mx-auto flex max-w-7xl snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-1">
+              {(payload?.featuredReviews ?? []).map((rev) => (
+                <Link
+                  key={rev.id}
+                  href={rev.type === 'TRAINER' && rev.trainerId ? `/trainers/${rev.trainerId}` : '/community'}
+                  className="fc-no-brutal flex w-[340px] shrink-0 snap-start flex-col justify-between border border-[#262626] bg-[#161616] p-4 transition hover:border-[#FF5500]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-0.5">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <Star
+                            key={i}
+                            className={`h-3.5 w-3.5 ${
+                              i < rev.rating ? 'fill-[#FF5500] text-[#FF5500]' : 'text-zinc-700'
+                            }`}
+                          />
+                        ))}
                       </div>
-                      <p className="mt-2 line-clamp-1 text-xs font-extrabold uppercase text-white">
-                        {rev.title}
-                      </p>
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400">
-                        {rev.content}
-                      </p>
+                      <FitTag
+                        label={rev.type === 'TRAINER' ? `PT: ${rev.trainerName ?? 'HLV'}` : 'DỊCH VỤ'}
+                        surface="dark"
+                      />
                     </div>
-                    <div className="mt-3 flex items-center gap-1.5 text-[11px] font-bold text-zinc-300">
-                      <BadgeCheck className="h-3.5 w-3.5 text-[#16A34A]" />
-                      <span>{rev.memberName}</span>
-                    </div>
-                  </Link>
-                )
-              )}
+                    <p className="mt-2 line-clamp-1 text-xs font-extrabold uppercase text-white">
+                      {rev.title}
+                    </p>
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400">
+                      {rev.content}
+                    </p>
+                  </div>
+                  <div className="mt-3 flex items-center gap-1.5 text-xs font-bold text-zinc-300">
+                    <BadgeCheck className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>{rev.memberName}</span>
+                  </div>
+                </Link>
+              ))}
             </div>
           ) : (
             <div className="mx-auto max-w-7xl px-6">
@@ -588,7 +586,7 @@ export default function PublicHomePage() {
                                 <span className="text-sm font-extrabold uppercase text-white group-hover:text-[#FF5500]">
                                   {t.name}
                                 </span>
-                                <span className="border border-[#262626] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold text-zinc-300">
+                                <span className="border border-[#262626] bg-[#0A0A0A] px-2 py-0.5 font-mono text-[11px] font-bold text-zinc-300">
                                   {t.branchCode}
                                 </span>
                               </div>
@@ -602,7 +600,7 @@ export default function PublicHomePage() {
                                 {(t.classesTaught ?? []).slice(0, 3).map((cls) => (
                                   <span
                                     key={cls}
-                                    className="border border-[#262626] px-2 py-0.5 text-[10px] font-semibold text-zinc-300"
+                                    className="border border-[#262626] px-2 py-0.5 text-[11px] font-semibold text-zinc-300"
                                   >
                                     Môn: {cls}
                                   </span>
@@ -618,7 +616,7 @@ export default function PublicHomePage() {
                                 ? `${t.rating} (${t.reviewCount ?? 0} đánh giá)`
                                 : 'HLV mới'}
                             </span>
-                            <span className="font-mono text-[10px] text-zinc-400">
+                            <span className="font-mono text-[11px] text-zinc-400">
                               Nhận lịch {String(t.workStartHour ?? 5).padStart(2, '0')}:00–
                               {String(t.workEndHour ?? 22).padStart(2, '0')}:00
                             </span>
@@ -651,7 +649,7 @@ export default function PublicHomePage() {
                       <div className="flex items-center justify-between text-sm font-extrabold uppercase">
                         <span>{s.name}</span>
                         <div className="flex items-center gap-2 font-mono text-xs">
-                          <span className="bg-[#FF5500] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                          <span className="bg-[#FF5500] px-2 py-0.5 text-[11px] font-extrabold text-[#0A0A0A]">
                             {s.fillRatePct ?? 0}% ĐÃ ĐẶT
                           </span>
                           <span className="text-zinc-300">
@@ -683,7 +681,7 @@ export default function PublicHomePage() {
               </button>
               <Link
                 href={resolvedCtaHref}
-                className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00]"
+                className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#E04B00]"
               >
                 {activeBanner.dataSource === 'TRAINERS' ? 'XEM TẤT CẢ HLV' : 'XEM THÊM'}{' '}
                 <ArrowRight className="h-4 w-4" />

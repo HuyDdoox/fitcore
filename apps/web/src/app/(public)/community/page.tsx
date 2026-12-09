@@ -258,13 +258,13 @@ export default function CommunityHubPage() {
           <div className="flex flex-wrap items-center gap-3">
             <div className="border border-[#262626] bg-[#161616] px-4 py-3 text-center">
               <p className="font-mono text-xl font-extrabold text-white">{totalPosts}</p>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
                 BÀI CẨM NANG
               </p>
             </div>
             <div className="border border-[#262626] bg-[#161616] px-4 py-3 text-center">
               <p className="font-mono text-xl font-extrabold text-[#FF5500]">{avgRating} / 5.0</p>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
                 {overallReviewsCount} ĐÁNH GIÁ • {distinctMembersCount} HỘI VIÊN
               </p>
             </div>
@@ -274,7 +274,7 @@ export default function CommunityHubPage() {
                 setShowForm(true);
                 document.getElementById('member-reviews')?.scrollIntoView({ behavior: 'smooth' });
               }}
-              className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-4 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+              className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-4 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
             >
               <MessageSquarePlus className="h-4 w-4" /> VIẾT ĐÁNH GIÁ
             </button>
@@ -292,19 +292,19 @@ export default function CommunityHubPage() {
             <div className="space-y-3 border-b border-[#0A0A0A] pb-4">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
+                  <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
                     <BookOpen className="h-3.5 w-3.5" /> 01 / BÀI VIẾT CHÍNH THỨC FITCORE
                   </p>
                   <h2 className="mt-1 text-xl font-extrabold uppercase tracking-tight sm:text-2xl">
                     CẨM NANG TẬP LUYỆN &amp; DINH DƯỠNG
                   </h2>
                 </div>
-                <span className="font-mono text-[11px] font-bold uppercase text-zinc-500">
+                <span className="font-mono text-[11px] font-bold uppercase text-zinc-600">
                   {posts.length}/{totalPosts} BÀI
                 </span>
               </div>
 
-              <div className="flex flex-wrap gap-2 text-[10px] font-extrabold uppercase">
+              <div className="flex flex-wrap gap-2 text-[11px] font-extrabold uppercase">
                 {(
                   [
                     ['ALL', 'TẤT CẢ'],
@@ -318,9 +318,9 @@ export default function CommunityHubPage() {
                     key={key}
                     type="button"
                     onClick={() => setPostFilter(key)}
-                    className={`flex-1 border border-[#0A0A0A] px-2.5 py-2 tracking-wider transition ${
+                    className={`flex-1 whitespace-nowrap border border-[#0A0A0A] px-2.5 py-2 tracking-wider transition ${
                       postFilter === key
-                        ? 'bg-[#FF5500] text-white'
+                        ? 'bg-[#FF5500] text-[#0A0A0A]'
                         : 'bg-white text-zinc-700 hover:bg-[#F5F5F7]'
                     }`}
                   >
@@ -347,7 +347,7 @@ export default function CommunityHubPage() {
                 ))}
               </div>
             ) : posts.length === 0 ? (
-              <div className="border border-[#E4E4E7] bg-white p-10 text-center text-xs text-zinc-500">
+              <div className="border border-[#E4E4E7] bg-white p-10 text-center text-xs text-zinc-600">
                 Chưa có bài viết nào trong chuyên mục này.
               </div>
             ) : (
@@ -375,28 +375,28 @@ export default function CommunityHubPage() {
                             ) : null}
                             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
                             <span
-                              className={`absolute left-3 top-3 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${catMeta.badgeCls}`}
+                              className={`absolute left-3 top-3 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${catMeta.badgeCls}`}
                             >
                               {catMeta.label}
                             </span>
                             {post.isFeatured && (
-                              <span className="absolute right-3 top-3 inline-flex items-center gap-1 bg-white/95 px-2 py-0.5 text-[9px] font-extrabold uppercase text-[#0A0A0A]">
-                                <Flame className="h-3 w-3 text-[#FF5500]" /> NỔI BẬT
+                              <span className="absolute right-3 top-3 inline-flex items-center gap-1 bg-white/95 px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#0A0A0A]">
+                                <Flame className="h-3 w-3 text-[#B53800]" /> NỔI BẬT
                               </span>
                             )}
                           </div>
 
                           {/* Pixel-Locked Body Slots so pairs align cleanly */}
                           <div className="p-4">
-                            <div className="flex h-5 items-center justify-between font-mono text-[11px] text-zinc-500">
+                            <div className="flex h-5 items-center justify-between font-mono text-xs text-zinc-600">
                               <span className="inline-flex items-center gap-1">
-                                <Clock className="h-3.5 w-3.5 text-[#FF5500]" />
+                                <Clock className="h-3.5 w-3.5 text-[#B53800]" />
                                 {post.readTimeMin} phút đọc
                               </span>
                               <span>{new Date(post.createdAt).toLocaleDateString('vi-VN')}</span>
                             </div>
 
-                            <h3 className="mt-2 h-12 line-clamp-2 text-sm font-extrabold uppercase leading-6 tracking-tight text-[#0A0A0A] transition group-hover:text-[#FF5500]">
+                            <h3 className="mt-2 h-12 line-clamp-2 text-sm font-extrabold uppercase leading-6 tracking-tight text-[#0A0A0A] transition group-hover:text-[#B53800]">
                               {post.title}
                             </h3>
 
@@ -409,10 +409,10 @@ export default function CommunityHubPage() {
                         {/* Locked Author & Read Footer */}
                         <div className="flex h-11 items-center justify-between border-t border-[#E4E4E7] bg-[#F5F5F7]/60 px-4 text-xs">
                           <span className="inline-flex items-center gap-1.5 truncate font-bold text-[#0A0A0A]">
-                            <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
+                            <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#B53800]" />
                             <span className="truncate">{post.authorName}</span>
                           </span>
-                          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold uppercase text-[#FF5500]">
+                          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold uppercase text-[#B53800]">
                             ĐỌC NGAY <ArrowRight className="h-3.5 w-3.5" />
                           </span>
                         </div>
@@ -424,8 +424,8 @@ export default function CommunityHubPage() {
                 {/* Lazy Load Sentinel for Articles */}
                 <div ref={postSentinelRef} className="pt-2 text-center">
                   {fetchingMorePosts ? (
-                    <span className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase text-zinc-500">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FF5500]" />
+                    <span className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase text-zinc-600">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#B53800]" />
                       ĐANG TẢI THÊM BÀI VIẾT...
                     </span>
                   ) : hasMorePosts ? (
@@ -437,7 +437,7 @@ export default function CommunityHubPage() {
                       TẢI THÊM BÀI VIẾT ({posts.length}/{totalPosts})
                     </button>
                   ) : (
-                    <p className="font-mono text-[11px] uppercase text-zinc-400">
+                    <p className="font-mono text-[11px] uppercase text-zinc-600">
                       • ĐÃ HIỂN THỊ TOÀN BỘ {totalPosts} BÀI CẨM NANG •
                     </p>
                   )}
@@ -454,20 +454,20 @@ export default function CommunityHubPage() {
             <div className="space-y-3 border-b border-[#0A0A0A] pb-4">
               <div className="flex items-end justify-between gap-2">
                 <div>
-                  <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
                     02 / ĐÁNH GIÁ TỪ {distinctMembersCount} HỘI VIÊN
                   </p>
                   <h2 className="mt-1 text-xl font-extrabold uppercase tracking-tight sm:text-2xl">
                     NHẬN XÉT THỰC TẾ
                   </h2>
                 </div>
-                <span className="font-mono text-[11px] font-bold uppercase text-zinc-500">
+                <span className="font-mono text-[11px] font-bold uppercase text-zinc-600">
                   {reviews.length}/{totalFilteredReviews}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex flex-wrap gap-2 text-[10px] font-extrabold uppercase">
+                <div className="inline-flex flex-wrap gap-2 text-[11px] font-extrabold uppercase">
                   {(
                     [
                       ['ALL', 'TẤT CẢ'],
@@ -496,7 +496,7 @@ export default function CommunityHubPage() {
                 <button
                   type="button"
                   onClick={() => setShowForm((v) => !v)}
-                  className="inline-flex items-center gap-1.5 bg-[#FF5500] px-3.5 py-2 text-[10px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+                  className="inline-flex items-center gap-1.5 bg-[#FF5500] px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
                 >
                   <MessageSquarePlus className="h-3.5 w-3.5" />
                   {showForm ? 'ĐÓNG FORM' : 'VIẾT ĐÁNH GIÁ'}
@@ -610,7 +610,7 @@ export default function CommunityHubPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="flex-1 bg-[#FF5500] py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00] disabled:opacity-50"
+                    className="flex-1 bg-[#FF5500] py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#E04B00] disabled:opacity-50"
                   >
                     {submitting ? 'ĐANG GỬI DUYỆT...' : 'ĐĂNG BÀI ĐÁNH GIÁ'}
                   </button>
@@ -642,7 +642,7 @@ export default function CommunityHubPage() {
                   </div>
                 ))
               ) : reviews.length === 0 ? (
-                <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs text-zinc-500">
+                <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs text-zinc-600">
                   Chưa có đánh giá nào trong bộ lọc này.
                 </div>
               ) : (
@@ -681,16 +681,16 @@ export default function CommunityHubPage() {
                       </h3>
                       <p className="mt-1.5 text-xs leading-relaxed text-zinc-600">{rev.content}</p>
 
-                      <div className="mt-3 flex items-center justify-between border-t border-[#E4E4E7] pt-2.5 text-[11px]">
+                      <div className="mt-3 flex items-center justify-between border-t border-[#E4E4E7] pt-2.5 text-xs">
                         <div className="flex min-w-0 items-center gap-1.5 font-bold text-[#0A0A0A]">
                           <span className="truncate">{rev.memberName}</span>
                           {rev.verifiedBuyer && (
-                            <span className="inline-flex shrink-0 items-center gap-0.5 bg-[#16A34A]/10 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#16A34A]">
+                            <span className="inline-flex shrink-0 items-center gap-0.5 bg-[#16A34A]/10 px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#166534]">
                               <BadgeCheck className="h-3 w-3" /> ĐÃ MUA GÓI
                             </span>
                           )}
                         </div>
-                        <span className="shrink-0 font-mono text-[10px] text-zinc-400">
+                        <span className="shrink-0 font-mono text-[11px] text-zinc-600">
                           {new Date(rev.createdAt).toLocaleDateString('vi-VN')}
                         </span>
                       </div>
@@ -700,8 +700,8 @@ export default function CommunityHubPage() {
                   {/* Infinite Scroll Sentinel inside Review Panel */}
                   <div ref={reviewSentinelRef} className="py-3 text-center">
                     {fetchingMoreReviews ? (
-                      <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase text-zinc-500">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FF5500]" />
+                      <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase text-zinc-600">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#B53800]" />
                         ĐANG TẢI THÊM ĐÁNH GIÁ...
                       </span>
                     ) : hasMoreReviews ? (
@@ -713,7 +713,7 @@ export default function CommunityHubPage() {
                         CUỘN HOẶC BẤM ĐỂ XEM THÊM ({reviews.length}/{totalFilteredReviews})
                       </button>
                     ) : (
-                      <p className="font-mono text-[10px] uppercase text-zinc-400">
+                      <p className="font-mono text-[11px] uppercase text-zinc-600">
                         • ĐÃ HIỂN THỊ ĐỦ {totalFilteredReviews} ĐÁNH GIÁ XÁC THỰC •
                       </p>
                     )}
@@ -745,7 +745,7 @@ export default function CommunityHubPage() {
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 href="/memberships"
-                className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+                className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
               >
                 XEM GÓI TẬP &amp; TẬP THỬ 0₫ <ArrowRight className="h-4 w-4" />
               </Link>

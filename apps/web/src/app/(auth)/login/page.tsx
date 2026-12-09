@@ -673,7 +673,7 @@ export default function LoginPage() {
             </div>
           </div>
         ) : (
-          <div className="border-t border-[#262626] pt-6 text-[11px] font-bold uppercase tracking-widest text-zinc-500">
+          <div className="border-t border-[#262626] pt-6 text-[11px] font-bold uppercase tracking-widest text-zinc-400">
             FITCORE ARCHITECTURAL FITNESS • HỆ THỐNG QUẢN TRỊ ĐA CHI NHÁNH
           </div>
         )}
@@ -690,7 +690,7 @@ export default function LoginPage() {
               onClick={() => switchMode('LOGIN')}
               className={`border py-3 text-xs font-extrabold uppercase tracking-wider transition ${
                 mode === 'LOGIN'
-                  ? 'border-[#FF5500] bg-[#FF5500] text-white'
+                  ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
                   : 'border-[#262626] bg-[#161616] text-zinc-400 hover:text-white'
               }`}
             >
@@ -702,7 +702,7 @@ export default function LoginPage() {
               onClick={() => switchMode('REGISTER')}
               className={`border py-3 text-xs font-extrabold uppercase tracking-wider transition ${
                 mode === 'REGISTER'
-                  ? 'border-[#FF5500] bg-[#FF5500] text-white'
+                  ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
                   : 'border-[#262626] bg-[#161616] text-zinc-400 hover:text-white'
               }`}
             >
@@ -733,7 +733,7 @@ export default function LoginPage() {
               <div className="flex items-start gap-2.5 border-b border-[#DC2626]/40 pb-3">
                 <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#FF5500]" />
                 <div>
-                  <p className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#FF5500]">
+                  <p className="font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#FF5500]">
                     TÀI KHOẢN HIỆN ĐANG TẠM KHÓA / NGƯNG KÍCH HOẠT
                   </p>
                   <p className="mt-0.5 text-[11px] text-zinc-300">
@@ -744,14 +744,14 @@ export default function LoginPage() {
 
               <div className="mt-3 space-y-2.5 leading-relaxed">
                 <div className="border-l-2 border-[#DC2626] bg-[#261111] px-3 py-2">
-                  <p className="font-mono text-[10px] font-bold uppercase text-red-400">
+                  <p className="font-mono text-[11px] font-bold uppercase text-red-400">
                     ① NGUYÊN NHÂN / LÝ DO
                   </p>
                   <p className="mt-0.5 font-bold text-white">{lockedAccountInfo.reason}</p>
                 </div>
 
                 <div className="border-l-2 border-[#FF5500] bg-[#161616] px-3 py-2">
-                  <p className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase text-[#FF5500]">
+                  <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-[#FF5500]">
                     <PhoneCall className="h-3 w-3" /> ② LIÊN HỆ AI ĐỂ MỞ KHÓA
                   </p>
                   <p className="mt-0.5 font-semibold text-zinc-100">
@@ -764,7 +764,7 @@ export default function LoginPage() {
                 </div>
 
                 <div className="border-l-2 border-emerald-500 bg-[#0F1F17] px-3 py-2">
-                  <p className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase text-emerald-400">
+                  <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-emerald-400">
                     <AlertTriangle className="h-3 w-3" /> ③ CÁCH GIẢI QUYẾT / XỬ LÝ
                   </p>
                   <p className="mt-0.5 text-emerald-100">{lockedAccountInfo.resolution}</p>
@@ -781,7 +781,7 @@ export default function LoginPage() {
               <div className="flex items-start gap-3 border-b border-[#262626] pb-4">
                 <MailCheck className="mt-0.5 h-6 w-6 shrink-0 text-[#FF5500]" />
                 <div>
-                  <p className="font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#FF5500]">
+                  <p className="font-mono text-[11px] font-extrabold uppercase tracking-widest text-[#FF5500]">
                     CHỜ KÍCH HOẠT TÀI KHOẢN QUA EMAIL
                   </p>
                   <h3 className="mt-1 text-base font-extrabold uppercase text-white">
@@ -812,7 +812,7 @@ export default function LoginPage() {
                   data-testid="resend-activation-btn"
                   disabled={resendActivationBusy || resendActivationCooldown > 0}
                   onClick={() => void handleResendActivation()}
-                  className="inline-flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00] disabled:opacity-50"
                 >
                   <MailCheck className="h-4 w-4" />
                   <span>
@@ -853,7 +853,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={forgotBusy}
-                    className="inline-flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
+                    className="inline-flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00] disabled:opacity-50"
                   >
                     {forgotBusy ? 'ĐANG XỬ LÝ...' : 'NHẬN MÃ KHÔI PHỤC'}
                     <ArrowRight className="h-4 w-4" />
@@ -914,7 +914,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={forgotBusy}
-                    className="inline-flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
+                    className="inline-flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00] disabled:opacity-50"
                   >
                     {forgotBusy ? 'ĐANG CẬP NHẬT...' : 'ĐẶT LẠI MẬT KHẨU'}
                     <ArrowRight className="h-4 w-4" />
@@ -968,7 +968,7 @@ export default function LoginPage() {
                 </span>
               </button>
 
-              <div className="mt-4 flex items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+              <div className="mt-4 flex items-center gap-3 text-[11px] font-bold uppercase tracking-widest text-zinc-400">
                 <span className="h-px flex-1 bg-[#262626]" />
                 <span>HOẶC DÙNG EMAIL &amp; MẬT KHẨU</span>
                 <span className="h-px flex-1 bg-[#262626]" />
@@ -1012,7 +1012,7 @@ export default function LoginPage() {
                     data-testid="send-register-otp-btn"
                     disabled={registerOtpBusy || registerOtpCooldown > 0}
                     onClick={() => void handleSendRegisterOtp()}
-                    className="inline-flex shrink-0 items-center gap-1.5 border border-[#FF5500] bg-[#161616] px-3 py-2 text-[11px] font-extrabold uppercase text-[#FF5500] transition hover:bg-[#FF5500] hover:text-white disabled:opacity-50"
+                    className="inline-flex shrink-0 items-center gap-1.5 border border-[#FF5500] bg-[#161616] px-3 py-2 text-[11px] font-extrabold uppercase text-[#FF5500] transition hover:bg-[#FF5500] hover:text-[#0A0A0A] disabled:opacity-50"
                   >
                     <MailCheck className="h-3.5 w-3.5" />
                     <span>
@@ -1135,7 +1135,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00] disabled:opacity-50"
             >
               {isSubmitting
                 ? 'ĐANG XỬ LÝ...'

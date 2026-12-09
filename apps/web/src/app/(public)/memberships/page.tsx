@@ -374,7 +374,7 @@ export default function MembershipsPage() {
             onClick={() => setPlanTab('GYM')}
             className={`inline-flex items-center justify-center gap-2 border-2 px-6 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
               planTab === 'GYM'
-                ? 'border-[#FF5500] bg-[#FF5500] text-white'
+                ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
                 : 'border-[#262626] bg-[#161616] text-zinc-300 hover:bg-[#262626] hover:text-white'
             }`}
           >
@@ -389,7 +389,7 @@ export default function MembershipsPage() {
             onClick={() => setPlanTab('PT')}
             className={`inline-flex items-center justify-center gap-2 border-2 px-6 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
               planTab === 'PT'
-                ? 'border-[#FF5500] bg-[#FF5500] text-white'
+                ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
                 : 'border-[#262626] bg-[#161616] text-zinc-300 hover:bg-[#262626] hover:text-white'
             }`}
           >
@@ -402,8 +402,8 @@ export default function MembershipsPage() {
       {/* Free-Gym vs PT 1:1 Clarity Strip */}
       <section className="border-b border-[#E4E4E7] bg-white px-6 py-4">
         <div className="mx-auto grid max-w-7xl gap-4 text-xs sm:grid-cols-2">
-          <div className="flex items-start gap-3 border-l-[3px] border-[#16A34A] bg-[#F5F5F7] p-3.5">
-            <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-[#16A34A]" />
+          <div className="flex items-start gap-3 border-l-[3px] border-[#166534] bg-[#F5F5F7] p-3.5">
+            <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-[#166534]" />
             <div>
               <p className="font-extrabold uppercase text-[#0A0A0A]">
                 MUA GÓI XONG KHÔNG ĐĂNG KÝ LỚP VẪN TẬP TỰ DO BÌNH THƯỜNG
@@ -414,15 +414,15 @@ export default function MembershipsPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-start gap-3 border-l-[3px] border-[#FF5500] bg-[#F5F5F7] p-3.5">
-            <Dumbbell className="mt-0.5 h-4 w-4 shrink-0 text-[#FF5500]" />
+          <div className="flex items-start gap-3 border-l-[3px] border-[#B53800] bg-[#F5F5F7] p-3.5">
+            <Dumbbell className="mt-0.5 h-4 w-4 shrink-0 text-[#B53800]" />
             <div>
               <p className="font-extrabold uppercase text-[#0A0A0A]">
                 QUY TRÌNH HUẤN LUYỆN CÁ NHÂN PT 1:1 MINH BẠCH
               </p>
               <p className="mt-0.5 text-zinc-600">
                 Chọn gói PT 1:1 linh hoạt <strong>1 Buổi • 3 Buổi • 12 Buổi</strong> → Chọn HLV tại{' '}
-                <Link href="/trainers" className="font-bold text-[#FF5500] underline">
+                <Link href="/trainers" className="font-bold text-[#B53800] underline">
                   Đội ngũ HLV
                 </Link>{' '}
                 → Chỉ trừ buổi khi HLV hoàn thành ca dạy &amp; cập nhật giáo án.
@@ -444,7 +444,7 @@ export default function MembershipsPage() {
             ))}
           </div>
         ) : activePlans.length === 0 ? (
-          <div className="border border-[#E4E4E7] bg-white p-10 text-center text-sm text-zinc-500">
+          <div className="border border-[#E4E4E7] bg-white p-10 text-center text-sm text-zinc-600">
             Chưa có gói tập nào thuộc nhóm này.
           </div>
         ) : (
@@ -500,14 +500,18 @@ export default function MembershipsPage() {
                 >
                   {badgeText && (
                     <div className="absolute left-0 right-0 top-0 flex justify-end border-t-[3px] border-[#FF5500]">
-                      <span className="bg-[#FF5500] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                      <span className="bg-[#FF5500] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A]">
                         {badgeText}
                       </span>
                     </div>
                   )}
 
                   <div>
-                    <p className="h-4 font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
+                    <p
+                      className={`h-4 font-mono text-[11px] font-bold uppercase tracking-widest ${
+                        featured ? 'text-[#FF5500]' : 'text-[#B53800]'
+                      }`}
+                    >
                       0{idx + 1} / {PLAN_TYPE_LABELS[plan.type] ?? plan.type}
                     </p>
                     <h2 className="mt-2 h-14 line-clamp-2 text-lg font-extrabold uppercase leading-7 tracking-tight">
@@ -515,7 +519,7 @@ export default function MembershipsPage() {
                     </h2>
                     <p
                       className={`mt-1 h-10 line-clamp-2 text-xs leading-5 ${
-                        featured ? 'text-zinc-400' : 'text-zinc-500'
+                        featured ? 'text-zinc-400' : 'text-zinc-600'
                       }`}
                     >
                       {plan.description ?? 'Gói hội viên tiêu chuẩn FitCore'}
@@ -530,7 +534,11 @@ export default function MembershipsPage() {
                     <ul className="mt-5 h-[168px] space-y-2.5 overflow-hidden text-xs leading-5">
                       {features.map((feat) => (
                         <li key={feat} className="flex items-start gap-2">
-                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
+                          <Check
+                            className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                              featured ? 'text-[#FF5500]' : 'text-[#B53800]'
+                            }`}
+                          />
                           <span className={featured ? 'text-zinc-200' : 'text-zinc-700'}>
                             {feat}
                           </span>
@@ -543,7 +551,7 @@ export default function MembershipsPage() {
                     href={`/checkout?planId=${encodeURIComponent(plan.id)}`}
                     className={`mt-6 block w-full py-3.5 text-center text-xs font-extrabold uppercase tracking-wider transition ${
                       featured
-                        ? 'bg-[#FF5500] text-white hover:bg-[#E04B00]'
+                        ? 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
                         : 'border-2 border-[#0A0A0A] bg-white text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white'
                     }`}
                   >
@@ -576,7 +584,7 @@ export default function MembershipsPage() {
             {/* Compact Header Bar */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-[#0A0A0A] px-6 py-4 text-white">
               <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
                   ƯU ĐÃI GIẢM GIÁ TRỰC TIẾP TẠI CHECKOUT
                 </p>
                 <h2 className="mt-0.5 flex items-center gap-2 text-lg font-extrabold uppercase tracking-tight">
@@ -590,7 +598,7 @@ export default function MembershipsPage() {
                   type="button"
                   data-testid="open-voucher-popup-btn"
                   onClick={() => openVoucherPopup('PUBLIC')}
-                  className="inline-flex items-center gap-1.5 bg-[#FF5500] px-4 py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00]"
+                  className="inline-flex items-center gap-1.5 bg-[#FF5500] px-4 py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#E04B00]"
                 >
                   <Maximize2 className="h-3.5 w-3.5" />
                   <span>XEM FULL VOUCHER (2 TAB)</span>
@@ -607,11 +615,11 @@ export default function MembershipsPage() {
             {/* Compact Inner Scroll Container */}
             <div className="max-h-[240px] divide-y divide-[#E4E4E7] overflow-y-auto fitcore-scroll bg-[#F5F5F7]">
               {vouchersLoading ? (
-                <div className="p-8 text-center font-mono text-xs font-bold uppercase text-zinc-400">
+                <div className="p-8 text-center font-mono text-xs font-bold uppercase text-zinc-600">
                   ĐANG TẢI KHO VOUCHER ƯU ĐÃI...
                 </div>
               ) : vouchers.length === 0 ? (
-                <div className="p-8 text-center text-xs text-zinc-500">
+                <div className="p-8 text-center text-xs text-zinc-600">
                   Hiện chưa có mã ưu đãi nào khả dụng.
                 </div>
               ) : (
@@ -628,7 +636,7 @@ export default function MembershipsPage() {
                         className="fc-no-brutal min-w-0 flex-1 text-left"
                       >
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="bg-[#FF5500] px-2 py-0.5 font-mono text-[10px] font-extrabold text-white">
+                          <span className="bg-[#FF5500] px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#0A0A0A]">
                             {v.discountType === 'PERCENT'
                               ? `GIẢM ${v.discountValue}%`
                               : `GIẢM ${formatVnd(v.discountValue)}`}
@@ -637,10 +645,10 @@ export default function MembershipsPage() {
                             {v.code}
                           </span>
                           <span
-                            className={`px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${
+                            className={`px-2 py-0.5 text-[11px] font-extrabold uppercase ${
                               isMemberOnly
                                 ? 'bg-[#0A0A0A] text-[#FF5500]'
-                                : 'bg-emerald-50 text-[#16A34A]'
+                                : 'bg-emerald-50 text-[#166534]'
                             }`}
                           >
                             {isMemberOnly ? 'CHO HỘI VIÊN' : 'CHO KHÁCH'}
@@ -649,7 +657,7 @@ export default function MembershipsPage() {
                             {v.campaignName}
                           </span>
                         </div>
-                        <p className="mt-1 truncate text-[11px] text-zinc-500">
+                        <p className="mt-1 truncate text-xs text-zinc-600">
                           {v.description ??
                             `Đơn tối thiểu ${formatVnd(v.minOrderAmount)} • HSD: ${new Date(v.validTo).toLocaleDateString('vi-VN')}`}
                         </p>
@@ -659,10 +667,10 @@ export default function MembershipsPage() {
                         type="button"
                         disabled={claimingCode === v.code}
                         onClick={() => void handleClaimVoucher(v)}
-                        className={`shrink-0 px-3.5 py-2 text-[10px] font-extrabold uppercase tracking-wider text-white disabled:opacity-50 ${
+                        className={`shrink-0 px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider disabled:opacity-50 ${
                           isMemberOnly
-                            ? 'bg-[#FF5500] hover:bg-[#E04B00]'
-                            : 'bg-[#0A0A0A] hover:bg-[#FF5500]'
+                            ? 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
+                            : 'bg-[#0A0A0A] text-white hover:bg-[#FF5500] hover:text-[#0A0A0A]'
                         }`}
                       >
                         {claimingCode === v.code
@@ -677,14 +685,14 @@ export default function MembershipsPage() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E4E7] bg-[#F5F5F7] px-5 py-2.5 text-[11px] text-zinc-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E4E7] bg-[#F5F5F7] px-5 py-2.5 text-xs text-zinc-600">
               <span>
                 Cuộn lên/xuống ngay trong khung này để lướt nhanh tất cả <strong>{vouchers.length}</strong> mã ưu đãi.
               </span>
               <button
                 type="button"
                 onClick={() => openVoucherPopup('PUBLIC')}
-                className="font-mono text-[11px] font-extrabold uppercase text-[#FF5500] hover:underline fc-no-brutal"
+                className="font-mono text-xs font-extrabold uppercase text-[#B53800] hover:underline fc-no-brutal"
               >
                 Mở cửa sổ xem đầy đủ (Khách / Hội viên) →
               </button>
@@ -706,14 +714,14 @@ export default function MembershipsPage() {
           <div className="mx-auto max-w-7xl">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-[#E4E4E7] pb-4">
               <div>
-                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
                   CHƯA SẴN SÀNG CHỌN GÓI NGAY? TRẢI NGHIỆM THỰC TẾ TRƯỚC
                 </p>
                 <h2 className="mt-1 text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">
                   ƯU ĐÃI TẬP THỬ &amp; LỚP HỌC THỬ 0₫ (3 NGÀY)
                 </h2>
               </div>
-              <span className="border border-[#0A0A0A] bg-white px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[#0A0A0A]">
+              <span className="border border-[#0A0A0A] bg-white px-3 py-1 font-mono text-[11px] font-extrabold uppercase text-[#0A0A0A]">
                 GIỚI HẠN 01 LẦN / TÀI KHOẢN
               </span>
             </div>
@@ -723,10 +731,10 @@ export default function MembershipsPage() {
               <div className="flex flex-col justify-between border border-[#0A0A0A] border-t-[3px] border-t-[#FF5500] bg-[#0A0A0A] p-7 text-white lg:col-span-5">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 bg-[#FF5500] px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-white">
+                    <span className="inline-flex items-center gap-1 bg-[#FF5500] px-2.5 py-1 font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A]">
                       <Sparkles className="h-3 w-3" /> ƯU ĐÃI TRẢI NGHIỆM 0₫
                     </span>
-                    <span className="border border-[#262626] px-2 py-1 font-mono text-[10px] font-bold uppercase text-zinc-400">
+                    <span className="border border-[#262626] px-2 py-1 font-mono text-[11px] font-bold uppercase text-zinc-400">
                       KÍCH HOẠT TỨC THÌ
                     </span>
                   </div>
@@ -741,8 +749,8 @@ export default function MembershipsPage() {
 
                   <div className="mt-5 flex items-baseline gap-3 border-y border-[#262626] py-3">
                     <span className="text-3xl font-extrabold tabular-nums text-[#FF5500]">0 ₫</span>
-                    <span className="text-sm font-bold text-zinc-500 line-through">180.000 ₫</span>
-                    <span className="ml-auto font-mono text-[11px] font-bold uppercase text-[#16A34A]">
+                    <span className="text-sm font-bold text-zinc-400 line-through">180.000 ₫</span>
+                    <span className="ml-auto font-mono text-[11px] font-bold uppercase text-emerald-400">
                       MIỄN PHÍ 100%
                     </span>
                   </div>
@@ -767,7 +775,7 @@ export default function MembershipsPage() {
                   {trialActivated ? (
                     <Link
                       href="/member"
-                      className="flex w-full items-center justify-center gap-2 bg-[#16A34A] py-3.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#15803D]"
+                      className="flex w-full items-center justify-center gap-2 bg-[#166534] py-3.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#14532D]"
                     >
                       ĐÃ KÍCH HOẠT — MỞ THẺ QR TẬP NGAY <ArrowRight className="h-4 w-4" />
                     </Link>
@@ -776,7 +784,7 @@ export default function MembershipsPage() {
                       type="button"
                       disabled={claimingTrial || !trialPlan}
                       onClick={() => void handleClaimFreeTrial()}
-                      className="flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
+                      className="flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00] disabled:opacity-50"
                     >
                       {claimingTrial ? 'ĐANG KÍCH HOẠT VÉ 0₫...' : 'NHẬN VÉ TẬP THỬ 0₫ NGAY'}{' '}
                       <ArrowRight className="h-4 w-4" />
@@ -790,7 +798,7 @@ export default function MembershipsPage() {
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-4">
                     <div>
-                      <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
+                      <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
                         LỊCH STUDIO QUẬN 1 • ĐĂNG KÝ HỌC THỬ TRỰC TIẾP
                       </p>
                       <h3 className="mt-1 text-lg font-extrabold uppercase tracking-tight">
@@ -799,18 +807,18 @@ export default function MembershipsPage() {
                     </div>
                     <Link
                       href="/member/classes"
-                      className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase text-[#FF5500] hover:underline"
+                      className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase text-[#B53800] hover:underline"
                     >
                       XEM TOÀN BỘ LỊCH <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
 
                   {trialLoading ? (
-                    <p className="py-10 text-center font-mono text-xs font-bold uppercase text-zinc-400">
+                    <p className="py-10 text-center font-mono text-xs font-bold uppercase text-zinc-600">
                       ĐANG TẢI LỊCH LỚP HỌC THỬ...
                     </p>
                   ) : trialSessions.length === 0 ? (
-                    <p className="py-10 text-center text-xs text-zinc-500">
+                    <p className="py-10 text-center text-xs text-zinc-600">
                       Lịch lớp học thử tuần mới đang được cập nhật. Bạn vẫn có thể nhận Vé Tập Thử
                       0₫ bên cạnh để tập tự do ngay!
                     </p>
@@ -838,14 +846,14 @@ export default function MembershipsPage() {
                                   {s.name}
                                 </span>
                               </div>
-                              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
+                              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-zinc-600">
                                 <span className="inline-flex items-center gap-1 font-mono font-semibold text-zinc-700">
-                                  <Clock className="h-3 w-3 text-[#FF5500]" /> {timeLabel}
+                                  <Clock className="h-3 w-3 text-[#B53800]" /> {timeLabel}
                                 </span>
                                 <span className="inline-flex items-center gap-1">
                                   <Calendar className="h-3 w-3" /> {s.room} • HLV {s.trainerName}
                                 </span>
-                                <span className="inline-flex items-center gap-1 font-bold text-[#16A34A]">
+                                <span className="inline-flex items-center gap-1 font-bold text-[#166534]">
                                   <Users className="h-3 w-3" /> Còn {spotsLeft}/{s.capacity} chỗ
                                 </span>
                               </div>
@@ -854,7 +862,7 @@ export default function MembershipsPage() {
                             {isBooked ? (
                               <Link
                                 href="/member/classes"
-                                className="shrink-0 border border-[#16A34A] bg-[#16A34A]/10 px-3.5 py-2 text-[10px] font-extrabold uppercase tracking-wider text-[#16A34A]"
+                                className="shrink-0 border border-[#166534] bg-[#16A34A]/10 px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#166534]"
                               >
                                 ĐÃ ĐẶT CHỖ ✓
                               </Link>
@@ -863,7 +871,7 @@ export default function MembershipsPage() {
                                 type="button"
                                 disabled={bookingSessionId === s.id}
                                 onClick={() => void handleBookTrialClass(s)}
-                                className="shrink-0 border border-[#0A0A0A] bg-white px-3.5 py-2 text-[10px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white disabled:opacity-50"
+                                className="shrink-0 border border-[#0A0A0A] bg-white px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white disabled:opacity-50"
                               >
                                 {bookingSessionId === s.id
                                   ? 'ĐANG GIỮ CHỖ...'
@@ -881,10 +889,10 @@ export default function MembershipsPage() {
 
                 <p
                   data-testid="trial-tip"
-                  className="mt-4 border-t border-[#E4E4E7] pt-3 text-[11px] leading-relaxed text-zinc-500"
+                  className="mt-4 border-t border-[#E4E4E7] pt-3 text-xs leading-relaxed text-zinc-600"
                 >
-                  Mẹo: Nhận <strong>Vé Tập Thử{'\u00A0'}0₫</strong> bên trái rồi bấm{' '}
-                  <strong>ĐẶT HỌC{'\u00A0'}THỬ</strong> — tên bạn sẽ cập nhật ngay trên danh sách điểm{'\u00A0'}danh{'\u00A0'}Studio.
+                  Mẹo: Nhận <strong>Vé Tập Thử{'\u00A0'}0₫</strong> rồi bấm{' '}
+                  <strong>ĐẶT HỌC{'\u00A0'}THỬ</strong> để lên danh sách điểm{'\u00A0'}danh{'\u00A0'}Studio.
                 </p>
               </div>
             </div>
@@ -908,7 +916,7 @@ export default function MembershipsPage() {
           >
             <div className="flex items-center justify-between border-b border-[#262626] bg-[#0A0A0A] px-5 py-4 text-white">
               <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
                   CHƯƠNG TRÌNH KHUYẾN MÃI 2 TẦNG • FITCORE
                 </p>
                 <h3 className="mt-0.5 text-base font-extrabold uppercase">
@@ -966,7 +974,7 @@ export default function MembershipsPage() {
             {/* Scrollable Tab Body */}
             <div className="flex-1 space-y-3 overflow-y-auto fitcore-scroll bg-[#F5F5F7] p-5">
               {popupVouchers.length === 0 ? (
-                <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs text-zinc-500">
+                <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs text-zinc-600">
                   Hiện chưa có mã ưu đãi nào trong nhóm này.
                 </div>
               ) : (
@@ -983,7 +991,7 @@ export default function MembershipsPage() {
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="bg-[#FF5500] px-2 py-0.5 font-mono text-[10px] font-extrabold text-white">
+                          <span className="bg-[#FF5500] px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#0A0A0A]">
                             {v.discountType === 'PERCENT'
                               ? `GIẢM ${v.discountValue}%`
                               : `GIẢM ${formatVnd(v.discountValue)}`}
@@ -998,19 +1006,19 @@ export default function MembershipsPage() {
                             {v.code}
                           </span>
                           {isMemberOnly ? (
-                            <span className="inline-flex items-center gap-1 border border-[#FF5500]/60 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#FF5500]">
-                              <Tag className="h-2.5 w-2.5" /> ĐẶC QUYỀN HỘI VIÊN
+                            <span className="inline-flex items-center gap-1 border border-[#FF5500]/60 px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#FF5500]">
+                              <Tag className="h-3 w-3" /> ĐẶC QUYỀN HỘI VIÊN
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold uppercase text-[#16A34A]">
+                            <span className="text-[11px] font-bold uppercase text-[#166534]">
                               ÁP DỤNG MỌI KHÁCH HÀNG
                             </span>
                           )}
                         </div>
                         <p className="mt-1.5 text-xs font-bold">{v.campaignName}</p>
                         <p
-                          className={`mt-0.5 text-[11px] ${
-                            isMemberOnly ? 'text-zinc-400' : 'text-zinc-500'
+                          className={`mt-0.5 text-xs ${
+                            isMemberOnly ? 'text-zinc-400' : 'text-zinc-600'
                           }`}
                         >
                           {v.description ??
@@ -1022,10 +1030,10 @@ export default function MembershipsPage() {
                         type="button"
                         disabled={claimingCode === v.code}
                         onClick={() => void handleClaimVoucher(v)}
-                        className={`shrink-0 px-4 py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-white disabled:opacity-50 ${
+                        className={`shrink-0 px-4 py-2.5 text-[11px] font-extrabold uppercase tracking-wider disabled:opacity-50 ${
                           isMemberOnly
-                            ? 'bg-[#FF5500] hover:bg-[#E04B00]'
-                            : 'bg-[#0A0A0A] hover:bg-[#FF5500]'
+                            ? 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
+                            : 'bg-[#0A0A0A] text-white hover:bg-[#FF5500] hover:text-[#0A0A0A]'
                         }`}
                       >
                         {claimingCode === v.code
