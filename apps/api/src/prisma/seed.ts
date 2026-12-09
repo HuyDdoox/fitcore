@@ -567,71 +567,92 @@ async function main(): Promise<void> {
     });
   }
 
-  // 8. Class Categories, GymClasses & Upcoming ClassSessions
+  // 8. Class Categories, GymClasses (6 Disciplines) & Multi-Slot 7-Day Rolling ClassSessions
   const trainerProfile = await prisma.trainer.findUnique({ where: { userId: trainerUserId } });
-  const existingSessions = await prisma.classSession.count();
-  if (existingSessions === 0 && trainerProfile) {
-    const catYoga = await prisma.classCategory.upsert({
-      where: { name: 'YOGA' },
+  const allTrainers = await prisma.trainer.findMany({
+    where: { branchId: branchMain.id, isActive: true },
+    include: { user: { select: { fullName: true, email: true } } },
+  });
+  const classCatalogSpecs = [
+    { category: 'YOGA', desc: 'Yoga Flow & Phục hồi', name: 'YOGA FLOW', cap: 16, dur: 60, img: '/images/classes/yoga-flow.jpg' },
+    { category: 'PILATES', desc: 'Pilates & Cốt lõi', name: 'PILATES CORE', cap: 14, dur: 60, img: '/images/classes/pilates-core.jpg' },
+    { category: 'HIIT', desc: 'Đốt mỡ cường độ cao', name: 'HIIT BLAST', cap: 20, dur: 45, img: '/images/classes/hiit-blast.jpg' },
+    { category: 'BOXING', desc: 'Boxing & Thể lực', name: 'BOXING CORE', cap: 18, dur: 60, img: '/images/classes/boxing-core.jpg' },
+    { category: 'STRENGTH', desc: 'Sức mạnh & Thể hình', name: 'STRENGTH CIRCUIT', cap: 16, dur: 60, img: '/images/classes/strength-circuit.jpg' },
+    { category: 'CYCLING', desc: 'Đạp xe trong nhà & Tim mạch', name: 'INDOOR CYCLING', cap: 20, dur: 45, img: '/images/classes/indoor-cycling.jpg' },
+  ];
+  const classMap = new Map<string, string>();
+  for (const spec of classCatalogSpecs) {
+    const cat = await prisma.classCategory.upsert({
+      where: { name: spec.category },
       update: {},
-      create: { name: 'YOGA', description: 'Yoga Flow & Phục hồi' },
+      create: { name: spec.category, description: spec.desc },
     });
-    const catHiit = await prisma.classCategory.upsert({
-      where: { name: 'HIIT' },
-      update: {},
-      create: { name: 'HIIT', description: 'Đốt mỡ cường độ cao' },
+    const existingCls = await prisma.gymClass.findFirst({
+      where: { branchId: branchMain.id, categoryId: cat.id, deletedAt: null },
     });
-    const catBoxing = await prisma.classCategory.upsert({
-      where: { name: 'BOXING' },
-      update: {},
-      create: { name: 'BOXING', description: 'Boxing & Thể lực' },
+    const cls = existingCls ?? await prisma.gymClass.create({
+      data: {
+        branchId: branchMain.id,
+        categoryId: cat.id,
+        name: spec.name,
+        imageUrl: spec.img,
+        capacity: spec.cap,
+        durationMin: spec.dur,
+      },
     });
+    classMap.set(spec.category, cls.id);
+  }
 
-    const clsYoga = await prisma.gymClass.create({
-      data: { branchId: branchMain.id, categoryId: catYoga.id, name: 'YOGA FLOW', capacity: 16, durationMin: 60 },
-    });
-    const clsHiit = await prisma.gymClass.create({
-      data: { branchId: branchMain.id, categoryId: catHiit.id, name: 'HIIT BLAST', capacity: 20, durationMin: 45 },
-    });
-    const clsBoxing = await prisma.gymClass.create({
-      data: { branchId: branchQ7.id, categoryId: catBoxing.id, name: 'BOXING CORE', capacity: 18, durationMin: 60 },
-    });
-
-    const hour = 3_600_000;
-    await prisma.classSession.createMany({
-      data: [
-        {
+  const upcomingSessionsCount = await prisma.classSession.count({
+    where: { branchId: branchMain.id, status: 'SCHEDULED', startsAt: { gte: now } },
+  });
+  if (upcomingSessionsCount < 20 && allTrainers.length > 0) {
+    const seedSlots = [
+      { category: 'YOGA', time: '06:30', dur: 60, cap: 16, room: 'Zen Yoga Studio' },
+      { category: 'PILATES', time: '08:30', dur: 60, cap: 14, room: 'Pilates Reformer Room' },
+      { category: 'HIIT', time: '12:00', dur: 45, cap: 20, room: 'HIIT Performance Arena' },
+      { category: 'BOXING', time: '17:30', dur: 60, cap: 18, room: 'Boxing Ring Studio' },
+      { category: 'CYCLING', time: '17:45', dur: 45, cap: 20, room: 'Cycling Theater' },
+      { category: 'YOGA', time: '19:00', dur: 60, cap: 16, room: 'Zen Yoga Studio' },
+      { category: 'HIIT', time: '19:00', dur: 45, cap: 20, room: 'HIIT Performance Arena' },
+      { category: 'STRENGTH', time: '20:15', dur: 60, cap: 16, room: 'Strength & Turf Zone' },
+    ];
+    const toSeed: Array<{
+      branchId: string;
+      classId: string;
+      trainerId: string;
+      room: string;
+      startsAt: Date;
+      endsAt: Date;
+      capacity: number;
+      bookedCount: number;
+    }> = [];
+    const vnBase = now.getTime() + 7 * 3_600_000;
+    for (let d = 0; d < 7; d++) {
+      const dayVn = new Date(vnBase + d * 86_400_000);
+      const ds = `${dayVn.getUTCFullYear()}-${String(dayVn.getUTCMonth() + 1).padStart(2, '0')}-${String(dayVn.getUTCDate()).padStart(2, '0')}`;
+      for (let i = 0; i < seedSlots.length; i++) {
+        const s = seedSlots[i];
+        const clsId = classMap.get(s.category);
+        if (!clsId) continue;
+        const startsAt = new Date(`${ds}T${s.time}:00+07:00`);
+        if (startsAt.getTime() <= now.getTime() + 30 * 60_000) continue;
+        toSeed.push({
           branchId: branchMain.id,
-          classId: clsYoga.id,
-          trainerId: trainerProfile.id,
-          room: 'Studio 02 — Q1',
-          startsAt: new Date(now.getTime() + 6 * hour),
-          endsAt: new Date(now.getTime() + 7 * hour),
-          capacity: 16,
-          bookedCount: 6,
-        },
-        {
-          branchId: branchMain.id,
-          classId: clsHiit.id,
-          trainerId: trainerProfile.id,
-          room: 'Studio 01 — Q1',
-          startsAt: new Date(now.getTime() + 24 * hour),
-          endsAt: new Date(now.getTime() + 25 * hour),
-          capacity: 20,
-          bookedCount: 11,
-        },
-        {
-          branchId: branchQ7.id,
-          classId: clsBoxing.id,
-          trainerId: trainerProfile.id,
-          room: 'Boxing Ring — Q7',
-          startsAt: new Date(now.getTime() + 28 * hour),
-          endsAt: new Date(now.getTime() + 29 * hour),
-          capacity: 18,
-          bookedCount: 8,
-        },
-      ],
-    });
+          classId: clsId,
+          trainerId: allTrainers[(d + i) % allTrainers.length].id,
+          room: s.room,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + s.dur * 60_000),
+          capacity: s.cap,
+          bookedCount: 0,
+        });
+      }
+    }
+    if (toSeed.length > 0) {
+      await prisma.classSession.createMany({ data: toSeed });
+    }
   }
 
   // 9. Sample Check-in, Notification & InBody Progress Logs

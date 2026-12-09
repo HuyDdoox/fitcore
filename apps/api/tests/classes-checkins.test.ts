@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
+import { buildDailyScheduleBlueprint } from '../src/modules/classes/class.service.js';
 
 async function loginAs(email: string): Promise<string> {
   const res = await request(app).post('/api/auth/login').send({
@@ -120,5 +121,47 @@ describe('Sprint 3A Strict QA: Classes, FIFO Waitlist, 4h Cancel, QR Check-in & 
       .send({ weightKg: 68.0, bodyFatPct: 15.9, muscleMassKg: 35.1, note: 'Đo tháng 12' });
     expect(progRes.status).toBe(201);
     expect(progRes.body.data.weightKg).toBe(68.0);
+  });
+
+  it('5. Auto-Rolling 7-Day Multi-Slot Blueprint covers all 6 disciplines with multiple time slots and zero room conflicts', () => {
+    const allCategories = new Set<string>();
+    let totalWeeklySlots = 0;
+
+    for (let dow = 0; dow < 7; dow++) {
+      const slots = buildDailyScheduleBlueprint(dow);
+      expect(slots.length).toBeGreaterThanOrEqual(10);
+      totalWeeklySlots += slots.length;
+
+      // Verify same discipline (e.g. YOGA) has multiple distinct time slots in a single day
+      const yogaTimes = slots.filter((s) => s.category === 'YOGA').map((s) => s.time);
+      expect(new Set(yogaTimes).size).toBeGreaterThanOrEqual(2);
+
+      // Verify Studio 01 stays reserved for manual/E2E scheduling and zero room overlap occurs
+      const roomWindows = new Map<string, Array<{ start: number; end: number }>>();
+      for (const slot of slots) {
+        allCategories.add(slot.category);
+        expect(slot.room.toLowerCase()).not.toBe('studio 01');
+        const [hh, mm] = slot.time.split(':').map(Number);
+        const startMin = hh * 60 + mm;
+        const endMin = startMin + slot.durationMin;
+        const key = slot.room.toLowerCase();
+        const list = roomWindows.get(key) ?? [];
+        for (const prev of list) {
+          expect(startMin < prev.end && endMin > prev.start).toBe(false);
+        }
+        list.push({ start: startMin, end: endMin });
+        roomWindows.set(key, list);
+      }
+    }
+
+    expect(totalWeeklySlots).toBeGreaterThanOrEqual(70);
+    expect(Array.from(allCategories).sort()).toEqual([
+      'BOXING',
+      'CYCLING',
+      'HIIT',
+      'PILATES',
+      'STRENGTH',
+      'YOGA',
+    ]);
   });
 });

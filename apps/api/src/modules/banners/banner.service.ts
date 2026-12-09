@@ -2,6 +2,7 @@ import { AuditOutcome } from '@gympilot/shared';
 import { prisma } from '../../prisma/client.js';
 import { isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
+import { ensureRollingWeeklySchedule } from '../classes/class.service.js';
 import { reviewService } from '../reviews/review.service.js';
 import { normalizeSoftDeleteReason } from '../../utils/user-notice.js';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware.js';
@@ -188,6 +189,7 @@ export class BannerService {
 
   async getHomePayload() {
     if (await isDatabaseReachable()) {
+      await ensureRollingWeeklySchedule();
       const [banners, branches, plans, trainers, trainerReviews, sessions, memberCount, featuredReviews] = await Promise.all([
         prisma.homeBanner.findMany({
           where: { isActive: true, deletedAt: null },
@@ -234,13 +236,16 @@ export class BannerService {
           take: 100,
         }),
         prisma.classSession.findMany({
-          where: { status: 'SCHEDULED' },
+          where: {
+            status: 'SCHEDULED',
+            startsAt: { gte: new Date(Date.now() - 30 * 60_000) },
+          },
           include: {
             gymClass: { select: { name: true } },
             trainer: { include: { user: { select: { fullName: true } } } },
           },
           orderBy: { startsAt: 'asc' },
-          take: 6,
+          take: 12,
         }),
         prisma.member.count({ where: { deletedAt: null } }),
         reviewService.listFeaturedForHome(),

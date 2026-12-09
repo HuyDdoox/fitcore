@@ -127,6 +127,480 @@ export const classSessionStore = new Map<string, ClassSessionRecord>([
 
 export const bookingStore = new Map<string, BookingRecord>();
 
+export interface RollingSlotBlueprint {
+  category: 'YOGA' | 'PILATES' | 'HIIT' | 'BOXING' | 'STRENGTH' | 'CYCLING';
+  className: string;
+  time: string;
+  durationMin: number;
+  capacity: number;
+  room: string;
+}
+
+const CORE_CLASS_CATALOG: Array<{
+  category: RollingSlotBlueprint['category'];
+  categoryDesc: string;
+  name: string;
+  description: string;
+  imageUrl: string;
+  capacity: number;
+  durationMin: number;
+}> = [
+  {
+    category: 'YOGA',
+    categoryDesc: 'Yoga Flow & Phục hồi',
+    name: 'YOGA FLOW',
+    description:
+      'Chuỗi chuyển động Vinyasa kết hợp hơi thở sâu giúp kéo giãn cột sống và phục hồi toàn thân.',
+    imageUrl: '/images/classes/yoga-flow.jpg',
+    capacity: 16,
+    durationMin: 60,
+  },
+  {
+    category: 'PILATES',
+    categoryDesc: 'Pilates & Cốt lõi',
+    name: 'PILATES CORE',
+    description:
+      'Kích hoạt cơ lõi sâu, cải thiện tư thế và độ dẻo dai khớp cột sống với giáo án chuyên biệt.',
+    imageUrl: '/images/classes/pilates-core.jpg',
+    capacity: 14,
+    durationMin: 60,
+  },
+  {
+    category: 'HIIT',
+    categoryDesc: 'Đốt mỡ cường độ cao',
+    name: 'HIIT BLAST',
+    description:
+      'Huấn luyện ngắt quãng cường độ cao 45 phút giúp tối ưu đốt mỡ và nâng ngưỡng tim mạch.',
+    imageUrl: '/images/classes/hiit-blast.jpg',
+    capacity: 20,
+    durationMin: 45,
+  },
+  {
+    category: 'BOXING',
+    categoryDesc: 'Boxing & Thể lực',
+    name: 'BOXING CORE',
+    description:
+      'Kỹ thuật đấm kết hợp Footwork và bài tập Core cường độ cao giải tỏa căng thẳng cực nhanh.',
+    imageUrl: '/images/classes/boxing-core.jpg',
+    capacity: 18,
+    durationMin: 60,
+  },
+  {
+    category: 'STRENGTH',
+    categoryDesc: 'Sức mạnh & Thể hình',
+    name: 'STRENGTH CIRCUIT',
+    description:
+      'Tập xoay vòng toàn thân với tạ đơn, Kettlebell và bài tập kháng lực tăng cơ săn chắc.',
+    imageUrl: '/images/classes/strength-circuit.jpg',
+    capacity: 16,
+    durationMin: 60,
+  },
+  {
+    category: 'CYCLING',
+    categoryDesc: 'Đạp xe trong nhà & Tim mạch',
+    name: 'INDOOR CYCLING',
+    description:
+      'Đạp xe theo nhịp nhạc năng lượng cao, đốt cháy 600+ kcal và tăng sức bền thân dưới.',
+    imageUrl: '/images/classes/indoor-cycling.jpg',
+    capacity: 20,
+    durationMin: 45,
+  },
+];
+
+export function buildDailyScheduleBlueprint(dayOfWeek: number): RollingSlotBlueprint[] {
+  const isEven = dayOfWeek % 2 === 0;
+  const slots: RollingSlotBlueprint[] = [
+    isEven
+      ? {
+          category: 'YOGA',
+          className: 'YOGA FLOW',
+          time: '06:30',
+          durationMin: 60,
+          capacity: 16,
+          room: 'Zen Yoga Studio',
+        }
+      : {
+          category: 'CYCLING',
+          className: 'INDOOR CYCLING',
+          time: '06:30',
+          durationMin: 45,
+          capacity: 20,
+          room: 'Cycling Theater',
+        },
+    isEven
+      ? {
+          category: 'HIIT',
+          className: 'HIIT BLAST',
+          time: '06:45',
+          durationMin: 45,
+          capacity: 20,
+          room: 'HIIT Performance Arena',
+        }
+      : {
+          category: 'YOGA',
+          className: 'YOGA FLOW',
+          time: '06:45',
+          durationMin: 60,
+          capacity: 16,
+          room: 'Zen Yoga Studio',
+        },
+    {
+      category: 'PILATES',
+      className: 'PILATES CORE',
+      time: '08:30',
+      durationMin: 60,
+      capacity: 14,
+      room: 'Pilates Reformer Room',
+    },
+    isEven
+      ? {
+          category: 'STRENGTH',
+          className: 'STRENGTH CIRCUIT',
+          time: '10:00',
+          durationMin: 60,
+          capacity: 16,
+          room: 'Strength & Turf Zone',
+        }
+      : {
+          category: 'BOXING',
+          className: 'BOXING CORE',
+          time: '10:00',
+          durationMin: 60,
+          capacity: 18,
+          room: 'Boxing Ring Studio',
+        },
+    isEven
+      ? {
+          category: 'HIIT',
+          className: 'HIIT BLAST',
+          time: '12:00',
+          durationMin: 45,
+          capacity: 20,
+          room: 'HIIT Performance Arena',
+        }
+      : {
+          category: 'PILATES',
+          className: 'PILATES CORE',
+          time: '12:00',
+          durationMin: 60,
+          capacity: 14,
+          room: 'Pilates Reformer Room',
+        },
+    {
+      category: 'BOXING',
+      className: 'BOXING CORE',
+      time: '17:30',
+      durationMin: 60,
+      capacity: 18,
+      room: 'Boxing Ring Studio',
+    },
+    {
+      category: 'CYCLING',
+      className: 'INDOOR CYCLING',
+      time: '17:45',
+      durationMin: 45,
+      capacity: 20,
+      room: 'Cycling Theater',
+    },
+    {
+      category: 'YOGA',
+      className: 'YOGA FLOW',
+      time: '19:00',
+      durationMin: 60,
+      capacity: 16,
+      room: 'Zen Yoga Studio',
+    },
+    {
+      category: 'HIIT',
+      className: 'HIIT BLAST',
+      time: '19:00',
+      durationMin: 45,
+      capacity: 20,
+      room: 'HIIT Performance Arena',
+    },
+    {
+      category: 'STRENGTH',
+      className: 'STRENGTH CIRCUIT',
+      time: '20:15',
+      durationMin: 60,
+      capacity: 16,
+      room: 'Strength & Turf Zone',
+    },
+  ];
+
+  if (isEven) {
+    slots.push({
+      category: 'PILATES',
+      className: 'PILATES CORE',
+      time: '20:15',
+      durationMin: 60,
+      capacity: 14,
+      room: 'Pilates Reformer Room',
+    });
+  }
+
+  return slots;
+}
+
+const ROLLING_THROTTLE_MS = 15 * 60_000;
+let lastRollingEnsureAt = 0;
+let lastRollingVnDay = '';
+let rollingEnsureInFlight: Promise<void> | null = null;
+
+function currentVnDateKey(nowMs: number): string {
+  const vn = new Date(nowMs + 7 * 3_600_000);
+  const y = vn.getUTCFullYear();
+  const m = String(vn.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(vn.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function resolveTrainerPoolForCategory(
+  category: RollingSlotBlueprint['category'],
+  trainers: Array<{ id: string; specialty: string | null; user: { fullName: string; email: string } }>
+): Array<{ id: string; specialty: string | null; user: { fullName: string; email: string } }> {
+  const patternByCategory: Record<RollingSlotBlueprint['category'], RegExp> = {
+    YOGA: /yoga|pilates|phục hồi|trị liệu|glutes/i,
+    PILATES: /pilates|yoga|glutes|phục hồi/i,
+    HIIT: /hiit|cardio|cycling|kickboxing|giảm mỡ/i,
+    BOXING: /boxing|kickboxing|đối kháng/i,
+    STRENGTH: /tăng cơ|powerlifting|strength|thể lực|vóc dáng/i,
+    CYCLING: /cycling|cardio|hiit|giảm mỡ/i,
+  };
+  const rx = patternByCategory[category];
+  const matched = trainers.filter((t) => rx.test(`${t.specialty ?? ''} ${t.user.fullName}`));
+
+  // Prioritize demo trainer account (trainer@gmail.com) for STRENGTH so Trainer Portal always shows upcoming classes
+  if (category === 'STRENGTH') {
+    matched.sort((a, b) => {
+      const aDemo = a.user.email.toLowerCase() === 'trainer@gmail.com' ? 0 : 1;
+      const bDemo = b.user.email.toLowerCase() === 'trainer@gmail.com' ? 0 : 1;
+      return aDemo - bDemo;
+    });
+  }
+
+  return matched.length > 0 ? matched : trainers;
+}
+
+async function runEnsureRollingWeeklySchedule(): Promise<void> {
+  if (!(await isDatabaseReachable())) return;
+
+  const activeBranch =
+    (await prisma.branch.findFirst({ where: { status: 'ACTIVE', deletedAt: null }, orderBy: { code: 'asc' } })) ??
+    (await prisma.branch.findFirst({ where: { deletedAt: null }, orderBy: { code: 'asc' } }));
+  if (!activeBranch) return;
+
+  const existingClasses = await prisma.gymClass.findMany({
+    where: { branchId: activeBranch.id, deletedAt: null, isActive: true },
+    include: { category: true },
+  });
+
+  const classByCategory = new Map<string, { id: string; name: string; capacity: number; durationMin: number }>();
+  for (const gc of existingClasses) {
+    const catKey = (gc.category?.name ?? '').toUpperCase();
+    if (catKey && !classByCategory.has(catKey)) {
+      classByCategory.set(catKey, {
+        id: gc.id,
+        name: gc.name,
+        capacity: gc.capacity,
+        durationMin: gc.durationMin,
+      });
+    }
+  }
+
+  for (const spec of CORE_CLASS_CATALOG) {
+    if (classByCategory.has(spec.category)) continue;
+    const cat = await prisma.classCategory.upsert({
+      where: { name: spec.category },
+      update: {},
+      create: { name: spec.category, description: spec.categoryDesc },
+    });
+    const createdClass = await prisma.gymClass.create({
+      data: {
+        branchId: activeBranch.id,
+        categoryId: cat.id,
+        name: spec.name,
+        description: spec.description,
+        imageUrl: spec.imageUrl,
+        capacity: spec.capacity,
+        durationMin: spec.durationMin,
+        isActive: true,
+      },
+    });
+    classByCategory.set(spec.category, {
+      id: createdClass.id,
+      name: createdClass.name,
+      capacity: createdClass.capacity,
+      durationMin: createdClass.durationMin,
+    });
+  }
+
+  const rawTrainers = await prisma.trainer.findMany({
+    where: { branchId: activeBranch.id, isActive: true, deletedAt: null },
+    include: { user: { select: { fullName: true, email: true, isActive: true, deletedAt: true } } },
+    orderBy: { createdAt: 'asc' },
+  });
+  const eligibleTrainers = rawTrainers.filter(
+    (t) =>
+      t.user.isActive &&
+      !t.user.deletedAt &&
+      !/^(HLV\s+E2E|Test\s+Trainer)/i.test(t.user.fullName.trim())
+  );
+
+  const nowMs = Date.now();
+  const windowEnd = new Date(nowMs + 8 * 86_400_000);
+  const [existingSessions, confirmedPtBookings] = await Promise.all([
+    prisma.classSession.findMany({
+      where: {
+        branchId: activeBranch.id,
+        status: 'SCHEDULED',
+        startsAt: { gte: new Date(nowMs - 2 * 3_600_000), lte: windowEnd },
+      },
+      select: { classId: true, trainerId: true, room: true, startsAt: true, endsAt: true },
+    }),
+    prisma.ptBooking.findMany({
+      where: {
+        branchId: activeBranch.id,
+        status: 'CONFIRMED',
+        scheduledAt: { gte: new Date(nowMs - 2 * 3_600_000), lte: windowEnd },
+      },
+      select: { trainerId: true, scheduledAt: true, durationMin: true },
+    }),
+  ]);
+
+  const occupiedSessions: Array<{
+    classId: string;
+    trainerId: string | null;
+    roomNorm: string;
+    startMs: number;
+    endMs: number;
+  }> = existingSessions.map((s) => ({
+    classId: s.classId,
+    trainerId: s.trainerId,
+    roomNorm: (s.room ?? '').trim().toLowerCase(),
+    startMs: s.startsAt.getTime(),
+    endMs: s.endsAt.getTime(),
+  }));
+
+  const ptBusyWindows = confirmedPtBookings.map((p) => ({
+    trainerId: p.trainerId,
+    startMs: p.scheduledAt.getTime(),
+    endMs: p.scheduledAt.getTime() + (p.durationMin || 60) * 60_000,
+  }));
+
+  const toCreate: Array<{
+    branchId: string;
+    classId: string;
+    trainerId: string | null;
+    room: string;
+    startsAt: Date;
+    endsAt: Date;
+    capacity: number;
+    bookedCount: number;
+    status: 'SCHEDULED';
+  }> = [];
+
+  const vnNowBaseMs = nowMs + 7 * 3_600_000;
+  for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+    const dayVn = new Date(vnNowBaseMs + dayOffset * 86_400_000);
+    const yyyy = dayVn.getUTCFullYear();
+    const mm = String(dayVn.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(dayVn.getUTCDate()).padStart(2, '0');
+    const vnDateStr = `${yyyy}-${mm}-${dd}`;
+    const dow = dayVn.getUTCDay();
+
+    const daySlots = buildDailyScheduleBlueprint(dow);
+    for (let slotIdx = 0; slotIdx < daySlots.length; slotIdx++) {
+      const slot = daySlots[slotIdx];
+      const gymClass = classByCategory.get(slot.category);
+      if (!gymClass) continue;
+
+      const startsAt = new Date(`${vnDateStr}T${slot.time}:00+07:00`);
+      const startMs = startsAt.getTime();
+      if (startMs <= nowMs + 20 * 60_000) continue;
+
+      const durationMin = slot.durationMin || gymClass.durationMin || 60;
+      const endsAt = new Date(startMs + durationMin * 60_000);
+      const endMs = endsAt.getTime();
+      const roomNorm = slot.room.trim().toLowerCase();
+
+      const hasDuplicateOrRoomConflict = occupiedSessions.some(
+        (o) =>
+          (o.classId === gymClass.id && Math.abs(o.startMs - startMs) < 15 * 60_000) ||
+          (o.roomNorm === roomNorm && o.startMs < endMs && o.endMs > startMs)
+      );
+      if (hasDuplicateOrRoomConflict) continue;
+
+      const specialistPool = resolveTrainerPoolForCategory(slot.category, eligibleTrainers);
+      const orderedCandidates = [
+        ...specialistPool.slice((dayOffset + slotIdx) % Math.max(specialistPool.length, 1)),
+        ...specialistPool.slice(0, (dayOffset + slotIdx) % Math.max(specialistPool.length, 1)),
+        ...eligibleTrainers.filter((t) => !specialistPool.some((sp) => sp.id === t.id)),
+      ];
+
+      let chosenTrainerId: string | null = null;
+      for (const cand of orderedCandidates) {
+        const classBusy = occupiedSessions.some(
+          (o) => o.trainerId === cand.id && o.startMs < endMs && o.endMs > startMs
+        );
+        if (classBusy) continue;
+        const ptBusy = ptBusyWindows.some(
+          (p) => p.trainerId === cand.id && p.startMs < endMs && p.endMs > startMs
+        );
+        if (ptBusy) continue;
+        chosenTrainerId = cand.id;
+        break;
+      }
+
+      toCreate.push({
+        branchId: activeBranch.id,
+        classId: gymClass.id,
+        trainerId: chosenTrainerId,
+        room: slot.room,
+        startsAt,
+        endsAt,
+        capacity: gymClass.capacity || slot.capacity,
+        bookedCount: 0,
+        status: 'SCHEDULED',
+      });
+
+      occupiedSessions.push({
+        classId: gymClass.id,
+        trainerId: chosenTrainerId,
+        roomNorm,
+        startMs,
+        endMs,
+      });
+    }
+  }
+
+  if (toCreate.length > 0) {
+    await prisma.classSession.createMany({ data: toCreate });
+  }
+}
+
+export async function ensureRollingWeeklySchedule(): Promise<void> {
+  const nowMs = Date.now();
+  const vnDay = currentVnDateKey(nowMs);
+  if (vnDay === lastRollingVnDay && nowMs - lastRollingEnsureAt < ROLLING_THROTTLE_MS) {
+    return;
+  }
+  if (!rollingEnsureInFlight) {
+    rollingEnsureInFlight = runEnsureRollingWeeklySchedule()
+      .then(() => {
+        lastRollingEnsureAt = Date.now();
+        lastRollingVnDay = currentVnDateKey(lastRollingEnsureAt);
+      })
+      .catch(() => {
+        // Non-fatal: do not block read endpoints if rolling schedule top-up fails transiently
+      })
+      .finally(() => {
+        rollingEnsureInFlight = null;
+      });
+  }
+  await rollingEnsureInFlight;
+}
+
 async function resolveOrCreateMemberId(userId: string, branchId: string): Promise<string> {
   const existing = await prisma.member.findFirst({
     where: { OR: [{ userId }, { id: userId }] },
@@ -143,6 +617,7 @@ async function resolveOrCreateMemberId(userId: string, branchId: string): Promis
 export class ClassService {
   async listSessions(branchId?: string | null, category?: string): Promise<ClassSessionRecord[]> {
     if (await isDatabaseReachable()) {
+      await ensureRollingWeeklySchedule();
       const rows = await prisma.classSession.findMany({
         where: {
           status: 'SCHEDULED',

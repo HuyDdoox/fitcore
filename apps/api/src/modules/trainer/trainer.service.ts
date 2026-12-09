@@ -10,7 +10,7 @@ import {
 import { prisma } from '../../prisma/client.js';
 import { inMemoryUsers, isDatabaseReachable } from '../auth/auth.service.js';
 import { auditService } from '../audit-logs/audit.service.js';
-import { bookingStore, classSessionStore } from '../classes/class.service.js';
+import { bookingStore, classSessionStore, ensureRollingWeeklySchedule } from '../classes/class.service.js';
 import { notificationService } from '../notifications/notification.routes.js';
 import { integrationsService } from '../integrations/integrations.service.js';
 import { membershipStore, PLAN_CATALOG } from '../payments/payment.service.js';
@@ -74,6 +74,7 @@ export class TrainerService {
 
   async getOverview(actor: AuthenticatedUser) {
     if (await isDatabaseReachable()) {
+      await ensureRollingWeeklySchedule();
       const trainer = await this.resolveTrainerDb(actor);
       if (!trainer) {
         return {
@@ -93,7 +94,11 @@ export class TrainerService {
 
       const [sessions, ptBookings, ratingAgg] = await Promise.all([
         prisma.classSession.findMany({
-          where: { trainerId: trainer.id, status: 'SCHEDULED' },
+          where: {
+            trainerId: trainer.id,
+            status: 'SCHEDULED',
+            startsAt: { gte: new Date(Date.now() - 30 * 60_000) },
+          },
           include: {
             gymClass: { include: { category: true } },
             _count: { select: { bookings: { where: { status: { in: ['BOOKED', 'ATTENDED'] } } } } },
@@ -212,6 +217,7 @@ export class TrainerService {
 
   async listAssignedSessions(actor: AuthenticatedUser) {
     if (await isDatabaseReachable()) {
+      await ensureRollingWeeklySchedule();
       const trainer = await this.resolveTrainerDb(actor);
       const whereClause =
         actor.role === Role.TRAINER && trainer
