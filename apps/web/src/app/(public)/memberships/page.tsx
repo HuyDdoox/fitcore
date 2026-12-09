@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  BookOpen,
   Calendar,
   Check,
   Clock,
@@ -19,6 +20,10 @@ import {
   X,
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import {
+  ClassSessionDetailModal,
+  type ClassSyllabusStage,
+} from '@/components/classes/ClassSessionDetailModal';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { FitTag } from '@/components/ui/FitTag';
 import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
@@ -59,12 +64,23 @@ interface TrialClassSession {
   id: string;
   category: string;
   name: string;
+  description?: string | null;
+  imageUrl?: string | null;
   room: string;
   trainerName: string;
+  trainerAvatar?: string | null;
+  trainerSpecialty?: string | null;
+  trainerBio?: string | null;
   startsAt: string;
   endsAt: string;
+  durationMin?: number | null;
   capacity: number;
   bookedCount: number;
+  level?: string | null;
+  caloriesBurn?: string | null;
+  equipmentNote?: string | null;
+  focusSummary?: string | null;
+  syllabus?: ClassSyllabusStage[] | null;
 }
 
 const PLAN_TYPE_LABELS: Record<string, string> = {
@@ -113,6 +129,7 @@ export default function MembershipsPage() {
   const [claimingTrial, setClaimingTrial] = useState(false);
   const [trialActivated, setTrialActivated] = useState(false);
   const [bookingSessionId, setBookingSessionId] = useState<string | null>(null);
+  const [selectedTrialSession, setSelectedTrialSession] = useState<TrialClassSession | null>(null);
   const trialLoadedRef = useRef(false);
 
   const fetchPlans = useCallback((bypassCache = false) => {
@@ -870,9 +887,13 @@ export default function MembershipsPage() {
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <FitTag label={s.category} surface="light" />
-                                <span className="text-xs font-extrabold uppercase text-[#0A0A0A]">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedTrialSession(s)}
+                                  className="text-left text-xs font-extrabold uppercase text-[#0A0A0A] hover:text-[#B53800]"
+                                >
                                   {s.name}
-                                </span>
+                                </button>
                               </div>
                               <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-zinc-600">
                                 <span className="inline-flex items-center gap-1 font-mono font-semibold text-zinc-700">
@@ -887,27 +908,39 @@ export default function MembershipsPage() {
                               </div>
                             </div>
 
-                            {isBooked ? (
-                              <Link
-                                href="/member/classes"
-                                className="shrink-0 border border-[#166534] bg-[#16A34A]/10 px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#166534]"
-                              >
-                                ĐÃ ĐẶT CHỖ ✓
-                              </Link>
-                            ) : (
+                            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
                               <button
                                 type="button"
-                                disabled={bookingSessionId === s.id}
-                                onClick={() => void handleBookTrialClass(s)}
-                                className="shrink-0 border border-[#0A0A0A] bg-white px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white disabled:opacity-50"
+                                data-testid="trial-session-detail-btn"
+                                onClick={() => setSelectedTrialSession(s)}
+                                className="inline-flex items-center gap-1 border border-zinc-400 bg-[#F5F5F7] px-3 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:border-[#0A0A0A] hover:bg-white"
                               >
-                                {bookingSessionId === s.id
-                                  ? 'ĐANG GIỮ CHỖ...'
-                                  : spotsLeft > 0
-                                    ? 'ĐẶT HỌC THỬ'
-                                    : 'VÀO HÀNG CHỜ'}
+                                <BookOpen className="h-3 w-3" />
+                                XEM BÀI TẬP
                               </button>
-                            )}
+
+                              {isBooked ? (
+                                <Link
+                                  href="/member/classes"
+                                  className="shrink-0 border border-[#166534] bg-[#16A34A]/10 px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#166534]"
+                                >
+                                  ĐÃ ĐẶT CHỖ ✓
+                                </Link>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={bookingSessionId === s.id}
+                                  onClick={() => void handleBookTrialClass(s)}
+                                  className="shrink-0 border border-[#0A0A0A] bg-white px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white disabled:opacity-50"
+                                >
+                                  {bookingSessionId === s.id
+                                    ? 'ĐANG GIỮ CHỖ...'
+                                    : spotsLeft > 0
+                                      ? 'ĐẶT HỌC THỬ'
+                                      : 'VÀO HÀNG CHỜ'}
+                                </button>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
@@ -1079,6 +1112,22 @@ export default function MembershipsPage() {
           </div>
         </div>
       )}
+
+      {/* Shared Class Session Detail Modal for Trial Sessions */}
+      <ClassSessionDetailModal
+        session={selectedTrialSession}
+        onClose={() => setSelectedTrialSession(null)}
+        mode="TRIAL"
+        isTrialBooked={
+          selectedTrialSession ? bookedSessionIds.includes(selectedTrialSession.id) : false
+        }
+        isBusy={
+          selectedTrialSession ? bookingSessionId === selectedTrialSession.id : false
+        }
+        onPrimaryAction={() => {
+          if (selectedTrialSession) void handleBookTrialClass(selectedTrialSession);
+        }}
+      />
     </div>
   );
 }

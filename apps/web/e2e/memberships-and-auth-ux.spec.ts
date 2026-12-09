@@ -86,6 +86,17 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     });
     expect(tipMetrics.lineCount).toBe(1);
 
+    // 4. Click "XEM BÀI TẬP" on a trial session -> opens ClassSessionDetailModal with trainer & 3-stage syllabus
+    const trialDetailBtn = trialSection.getByTestId('trial-session-detail-btn').first();
+    await expect(trialDetailBtn).toBeVisible();
+    await trialDetailBtn.click();
+    const detailModal = page.getByTestId('class-session-detail-modal');
+    await expect(detailModal).toBeVisible();
+    await expect(detailModal.getByTestId('modal-trainer-card')).toContainText(/HLV /);
+    await expect(detailModal.getByTestId('modal-syllabus-list')).toContainText('01 •');
+    await page.getByRole('button', { name: 'Đóng chi tiết buổi học' }).click();
+    await expect(detailModal).toHaveCount(0);
+
     expect(pageErrors).toEqual([]);
   });
 
