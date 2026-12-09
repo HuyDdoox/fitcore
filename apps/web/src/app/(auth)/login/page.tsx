@@ -683,13 +683,15 @@ export default function LoginPage() {
       <div className="flex items-center justify-center p-8 lg:col-span-6 lg:p-14">
         <div className="w-full max-w-md">
           {/* Top 0px Mode Switcher */}
-          <div className="grid grid-cols-2 border border-[#262626]">
+          <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
               data-active={mode === 'LOGIN' ? 'true' : undefined}
               onClick={() => switchMode('LOGIN')}
-              className={`py-3 text-xs font-extrabold uppercase tracking-wider transition ${
-                mode === 'LOGIN' ? 'bg-[#FF5500] text-white' : 'bg-[#161616] text-zinc-400'
+              className={`border py-3 text-xs font-extrabold uppercase tracking-wider transition ${
+                mode === 'LOGIN'
+                  ? 'border-[#FF5500] bg-[#FF5500] text-white'
+                  : 'border-[#262626] bg-[#161616] text-zinc-400 hover:text-white'
               }`}
             >
               ĐĂNG NHẬP
@@ -698,8 +700,10 @@ export default function LoginPage() {
               type="button"
               data-active={mode === 'REGISTER' ? 'true' : undefined}
               onClick={() => switchMode('REGISTER')}
-              className={`py-3 text-xs font-extrabold uppercase tracking-wider transition ${
-                mode === 'REGISTER' ? 'bg-[#FF5500] text-white' : 'bg-[#161616] text-zinc-400'
+              className={`border py-3 text-xs font-extrabold uppercase tracking-wider transition ${
+                mode === 'REGISTER'
+                  ? 'border-[#FF5500] bg-[#FF5500] text-white'
+                  : 'border-[#262626] bg-[#161616] text-zinc-400 hover:text-white'
               }`}
             >
               ĐĂNG KÝ

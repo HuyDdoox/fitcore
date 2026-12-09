@@ -7,6 +7,7 @@ import { CalendarClock, Search, Star, User, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { FitTag } from '@/components/ui/FitTag';
 import {
   buildRecurringPtSlots,
   getPtTierLabel,
@@ -436,14 +437,9 @@ export default function MemberTrainersPage() {
                     <p className="mt-2 h-10 line-clamp-2 text-xs leading-5 text-zinc-600">
                       {t.bio || 'Huấn luyện viên cá nhân FitCore đạt chứng chỉ quốc tế.'}
                     </p>
-                    <div className="mt-3 flex h-6 items-center gap-1.5 overflow-hidden">
+                    <div className="mt-3 flex h-7 items-center gap-2 overflow-hidden">
                       {t.tags.slice(0, 4).map((tag) => (
-                        <span
-                          key={tag}
-                          className="shrink-0 bg-[#F5F5F7] px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-700"
-                        >
-                          {tag}
-                        </span>
+                        <FitTag key={tag} label={tag} surface="light" />
                       ))}
                     </div>
                     <p className="mt-2 h-5 truncate text-[11px] text-zinc-600">
@@ -600,7 +596,7 @@ export default function MemberTrainersPage() {
                 <label className="mb-1.5 block font-bold uppercase text-zinc-600">
                   Chế độ đặt lịch
                 </label>
-                <div className="grid grid-cols-3 border border-[#E4E4E7] bg-[#F5F5F7]">
+                <div className="grid grid-cols-3 gap-2.5">
                   {(
                     [
                       { id: 'SINGLE', label: 'THEO NGÀY', sub: '1 buổi lẻ' },
@@ -615,10 +611,10 @@ export default function MemberTrainersPage() {
                         setBookingMode(tab.id);
                         setFitToQuota(false);
                       }}
-                      className={`border-r border-[#E4E4E7] px-2 py-2 text-center transition last:border-r-0 ${
+                      className={`border border-[#CBD5E1] px-2 py-2 text-center transition ${
                         bookingMode === tab.id
-                          ? 'bg-[#0A0A0A] text-white'
-                          : 'text-zinc-700 hover:bg-white'
+                          ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                          : 'bg-[#F5F5F7] text-zinc-700 hover:bg-white'
                       }`}
                     >
                       <p className="text-[11px] font-extrabold uppercase">{tab.label}</p>

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { ApiResponse, BranchDto } from '@gympilot/shared';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { FitTag } from '@/components/ui/FitTag';
 import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { formatVnd } from '@/lib/utils';
@@ -152,14 +153,9 @@ export default function PublicTrainersDirectoryPage() {
 
           {/* Locked Single-Row Specialty Tags + Locked Single-Row Classes Taught */}
           <div className="mt-4 space-y-2">
-            <div className="flex h-6 items-center gap-1.5 overflow-hidden">
+            <div className="flex h-7 items-center gap-2 overflow-hidden">
               {t.tags.slice(0, 4).map((tag) => (
-                <span
-                  key={tag}
-                  className="shrink-0 bg-[#0A0A0A] px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#FF5500]"
-                >
-                  {tag}
-                </span>
+                <FitTag key={tag} label={tag} surface="dark" />
               ))}
             </div>
             <div className="flex h-5 items-center gap-1.5 overflow-hidden text-[11px] text-zinc-300">

@@ -172,12 +172,12 @@ export function InvoiceDetailModal({
           </div>
           <div className="flex items-center gap-2 print:hidden">
             {detail && (
-              <div className="inline-flex border border-[#262626] bg-[#161616] text-[10px] font-extrabold uppercase">
+              <div className="inline-flex gap-2 text-[10px] font-extrabold uppercase">
                 <button
                   type="button"
                   onClick={() => setPrintMode('A4')}
-                  className={`px-2.5 py-1.5 ${
-                    !isThermal ? 'bg-[#FF5500] text-white' : 'text-zinc-400 hover:text-white'
+                  className={`border border-[#262626] px-2.5 py-1.5 ${
+                    !isThermal ? 'border-[#FF5500] bg-[#FF5500] text-white' : 'bg-[#161616] text-zinc-400 hover:text-white'
                   }`}
                 >
                   A4 / PDF
@@ -185,8 +185,8 @@ export function InvoiceDetailModal({
                 <button
                   type="button"
                   onClick={() => setPrintMode('K80')}
-                  className={`px-2.5 py-1.5 ${
-                    isThermal ? 'bg-[#FF5500] text-white' : 'text-zinc-400 hover:text-white'
+                  className={`border border-[#262626] px-2.5 py-1.5 ${
+                    isThermal ? 'border-[#FF5500] bg-[#FF5500] text-white' : 'bg-[#161616] text-zinc-400 hover:text-white'
                   }`}
                 >
                   BILL K80

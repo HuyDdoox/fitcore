@@ -159,12 +159,12 @@ export function StaffProfileModal({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 border-b border-slate-200 bg-[#F1F5F9] text-xs font-extrabold uppercase">
+        <div className="grid grid-cols-2 gap-3 border-b border-slate-200 bg-[#F1F5F9] p-2.5 text-xs font-extrabold uppercase">
           <button
             type="button"
             onClick={() => setTab('PROFILE')}
-            className={`flex items-center justify-center gap-2 py-3 transition ${
-              tab === 'PROFILE' ? 'bg-white text-[#0A0A0A] border-b-2 border-b-[#FF5500]' : 'text-slate-600'
+            className={`flex items-center justify-center gap-2 border border-slate-300 py-2.5 transition ${
+              tab === 'PROFILE' ? 'bg-white text-[#0A0A0A] border-b-2 border-b-[#FF5500]' : 'bg-slate-100 text-slate-600'
             }`}
           >
             <UserCheck className="h-3.5 w-3.5 text-[#FF5500]" /> HỒ SƠ CÁ NHÂN
@@ -172,8 +172,8 @@ export function StaffProfileModal({
           <button
             type="button"
             onClick={() => setTab('SECURITY')}
-            className={`flex items-center justify-center gap-2 py-3 transition ${
-              tab === 'SECURITY' ? 'bg-white text-[#0A0A0A] border-b-2 border-b-[#FF5500]' : 'text-slate-600'
+            className={`flex items-center justify-center gap-2 border border-slate-300 py-2.5 transition ${
+              tab === 'SECURITY' ? 'bg-white text-[#0A0A0A] border-b-2 border-b-[#FF5500]' : 'bg-slate-100 text-slate-600'
             }`}
           >
             <KeyRound className="h-3.5 w-3.5 text-[#2563EB]" /> ĐỔI MẬT KHẨU

@@ -8,6 +8,7 @@ import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 import { ExpandableText } from '@/components/ui/ExpandableText';
+import { FitTag } from '@/components/ui/FitTag';
 import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 interface GymClassCatalogItem {
@@ -414,14 +415,14 @@ export default function AdminClassesPage() {
 
       <main className="space-y-5 p-6">
         {/* 2-Tab Switcher: View Classes Catalog vs View Schedule (Prevents long vertical stacking) */}
-        <div className="grid grid-cols-1 border-2 border-[#0A0A0A] bg-white sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             type="button"
             data-testid="tab-classes-catalog"
             data-active={viewTab === 'CATALOG' ? 'true' : undefined}
             aria-pressed={viewTab === 'CATALOG'}
             onClick={() => setViewTab('CATALOG')}
-            className={`flex items-center justify-center gap-2.5 px-5 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
+            className={`flex items-center justify-center gap-2.5 border-2 border-[#0A0A0A] px-5 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
               viewTab === 'CATALOG'
                 ? 'bg-[#0A0A0A] text-white'
                 : 'bg-white text-zinc-600 hover:bg-[#F5F5F7] hover:text-[#0A0A0A]'
@@ -438,7 +439,7 @@ export default function AdminClassesPage() {
             data-active={viewTab === 'SCHEDULE' ? 'true' : undefined}
             aria-pressed={viewTab === 'SCHEDULE'}
             onClick={() => setViewTab('SCHEDULE')}
-            className={`flex items-center justify-center gap-2.5 border-t border-[#E4E4E7] px-5 py-3.5 text-xs font-extrabold uppercase tracking-wider transition sm:border-l sm:border-t-0 ${
+            className={`flex items-center justify-center gap-2.5 border-2 border-[#0A0A0A] px-5 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
               viewTab === 'SCHEDULE'
                 ? 'bg-[#0A0A0A] text-white'
                 : 'bg-white text-zinc-600 hover:bg-[#F5F5F7] hover:text-[#0A0A0A]'
@@ -477,9 +478,7 @@ export default function AdminClassesPage() {
                     <div className="flex flex-1 flex-col justify-between p-3.5">
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="whitespace-nowrap bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
-                            {c.categoryName}
-                          </span>
+                          <FitTag label={c.categoryName} surface="light" />
                           <span className="whitespace-nowrap font-mono text-[10px] font-bold text-zinc-500">
                             {c.durationMin}P • {c.capacity} CHỖ
                           </span>

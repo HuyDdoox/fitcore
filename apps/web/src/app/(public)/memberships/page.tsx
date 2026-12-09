@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { FitTag } from '@/components/ui/FitTag';
 import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
@@ -364,17 +365,17 @@ export default function MembershipsPage() {
         </p>
 
         {/* 2-Tab Primary Pricing Switcher */}
-        <div className="mx-auto mt-7 inline-grid max-w-xl grid-cols-1 border-2 border-[#262626] bg-[#161616] sm:grid-cols-2">
+        <div className="mx-auto mt-7 inline-grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             type="button"
             data-testid="tab-plans-gym"
             data-active={planTab === 'GYM' ? 'true' : undefined}
             aria-pressed={planTab === 'GYM'}
             onClick={() => setPlanTab('GYM')}
-            className={`inline-flex items-center justify-center gap-2 px-6 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
+            className={`inline-flex items-center justify-center gap-2 border-2 px-6 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
               planTab === 'GYM'
-                ? 'bg-[#FF5500] text-white'
-                : 'bg-[#161616] text-zinc-300 hover:bg-[#262626] hover:text-white'
+                ? 'border-[#FF5500] bg-[#FF5500] text-white'
+                : 'border-[#262626] bg-[#161616] text-zinc-300 hover:bg-[#262626] hover:text-white'
             }`}
           >
             <QrCode className="h-4 w-4 shrink-0" />
@@ -386,10 +387,10 @@ export default function MembershipsPage() {
             data-active={planTab === 'PT' ? 'true' : undefined}
             aria-pressed={planTab === 'PT'}
             onClick={() => setPlanTab('PT')}
-            className={`inline-flex items-center justify-center gap-2 border-t border-[#262626] px-6 py-3.5 text-xs font-extrabold uppercase tracking-wider transition sm:border-l sm:border-t-0 ${
+            className={`inline-flex items-center justify-center gap-2 border-2 px-6 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
               planTab === 'PT'
-                ? 'bg-[#FF5500] text-white'
-                : 'bg-[#161616] text-zinc-300 hover:bg-[#262626] hover:text-white'
+                ? 'border-[#FF5500] bg-[#FF5500] text-white'
+                : 'border-[#262626] bg-[#161616] text-zinc-300 hover:bg-[#262626] hover:text-white'
             }`}
           >
             <Dumbbell className="h-4 w-4 shrink-0" />
@@ -832,9 +833,7 @@ export default function MembershipsPage() {
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase text-[#FF5500]">
-                                  {s.category}
-                                </span>
+                                <FitTag label={s.category} surface="light" />
                                 <span className="text-xs font-extrabold uppercase text-[#0A0A0A]">
                                   {s.name}
                                 </span>
@@ -880,11 +879,13 @@ export default function MembershipsPage() {
                   )}
                 </div>
 
-                <div className="mt-4 border-t border-[#E4E4E7] pt-3 text-[11px] text-zinc-500">
-                  Mẹo: Nhận <strong>Vé Tập Thử 0₫</strong> bên trái rồi bấm{' '}
-                  <strong>ĐẶT HỌC THỬ</strong> — Lễ tân &amp; HLV sẽ thấy tên bạn ngay trên danh
-                  sách điểm danh Studio.
-                </div>
+                <p
+                  data-testid="trial-tip"
+                  className="mt-4 border-t border-[#E4E4E7] pt-3 text-[11px] leading-relaxed text-zinc-500"
+                >
+                  Mẹo: Nhận <strong>Vé Tập Thử{'\u00A0'}0₫</strong> bên trái rồi bấm{' '}
+                  <strong>ĐẶT HỌC{'\u00A0'}THỬ</strong> — tên bạn sẽ cập nhật ngay trên danh sách điểm{'\u00A0'}danh{'\u00A0'}Studio.
+                </p>
               </div>
             </div>
           </div>
@@ -925,14 +926,14 @@ export default function MembershipsPage() {
             </div>
 
             {/* 2-Tab Switcher inside Popup */}
-            <div className="grid grid-cols-2 border-b-2 border-[#0A0A0A] bg-[#F5F5F7]">
+            <div className="grid grid-cols-2 gap-3 border-b-2 border-[#0A0A0A] bg-[#F5F5F7] p-3">
               <button
                 type="button"
                 data-testid="popup-tab-public"
                 data-active={voucherPopupTab === 'PUBLIC' ? 'true' : undefined}
                 aria-pressed={voucherPopupTab === 'PUBLIC'}
                 onClick={() => setVoucherPopupTab('PUBLIC')}
-                className={`inline-flex items-center justify-center gap-2 px-4 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
+                className={`inline-flex items-center justify-center gap-2 border border-[#0A0A0A] px-4 py-3 text-xs font-extrabold uppercase tracking-wider transition ${
                   voucherPopupTab === 'PUBLIC'
                     ? 'bg-[#0A0A0A] text-white'
                     : 'bg-white text-zinc-600 hover:text-[#0A0A0A]'
@@ -949,7 +950,7 @@ export default function MembershipsPage() {
                 data-active={voucherPopupTab === 'MEMBER_ONLY' ? 'true' : undefined}
                 aria-pressed={voucherPopupTab === 'MEMBER_ONLY'}
                 onClick={() => setVoucherPopupTab('MEMBER_ONLY')}
-                className={`inline-flex items-center justify-center gap-2 border-l border-[#E4E4E7] px-4 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
+                className={`inline-flex items-center justify-center gap-2 border border-[#0A0A0A] px-4 py-3 text-xs font-extrabold uppercase tracking-wider transition ${
                   voucherPopupTab === 'MEMBER_ONLY'
                     ? 'bg-[#0A0A0A] text-white'
                     : 'bg-white text-zinc-600 hover:text-[#0A0A0A]'

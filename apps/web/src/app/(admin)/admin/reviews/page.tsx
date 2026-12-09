@@ -336,12 +336,12 @@ export default function AdminCommunityPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex border border-[#0A0A0A] bg-white text-[11px] font-extrabold uppercase">
+          <div className="inline-flex flex-wrap gap-2.5 text-[11px] font-extrabold uppercase">
             <button
               type="button"
               onClick={() => setSection('REVIEWS')}
-              className={`inline-flex items-center gap-1.5 px-4 py-2.5 transition ${
-                section === 'REVIEWS' ? 'bg-[#0A0A0A] text-white' : 'text-zinc-600 hover:bg-[#F5F5F7]'
+              className={`inline-flex items-center gap-1.5 border border-[#0A0A0A] px-4 py-2.5 transition ${
+                section === 'REVIEWS' ? 'bg-[#0A0A0A] text-white' : 'bg-white text-zinc-600 hover:bg-[#F5F5F7]'
               }`}
             >
               <MessageSquareQuote className="h-3.5 w-3.5 text-[#FF5500]" />
@@ -355,8 +355,8 @@ export default function AdminCommunityPage() {
             <button
               type="button"
               onClick={() => setSection('POSTS')}
-              className={`inline-flex items-center gap-1.5 px-4 py-2.5 transition ${
-                section === 'POSTS' ? 'bg-[#0A0A0A] text-white' : 'text-zinc-600 hover:bg-[#F5F5F7]'
+              className={`inline-flex items-center gap-1.5 border border-[#0A0A0A] px-4 py-2.5 transition ${
+                section === 'POSTS' ? 'bg-[#0A0A0A] text-white' : 'bg-white text-zinc-600 hover:bg-[#F5F5F7]'
               }`}
             >
               <BookOpen className="h-3.5 w-3.5 text-[#FF5500]" />

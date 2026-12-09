@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, BadgeCheck, Dumbbell, Layers, Settings, Star, Users, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { FitTag } from '@/components/ui/FitTag';
 import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { useRealtimeListener } from '@/lib/realtime-sync';
@@ -466,9 +467,10 @@ export default function PublicHomePage() {
                             />
                           ))}
                         </div>
-                        <span className="bg-[#0A0A0A] px-2 py-0.5 text-[10px] font-extrabold uppercase text-zinc-300">
-                          {rev.type === 'TRAINER' ? `PT: ${rev.trainerName ?? 'HLV'}` : 'DỊCH VỤ'}
-                        </span>
+                        <FitTag
+                          label={rev.type === 'TRAINER' ? `PT: ${rev.trainerName ?? 'HLV'}` : 'DỊCH VỤ'}
+                          surface="dark"
+                        />
                       </div>
                       <p className="mt-2 line-clamp-1 text-xs font-extrabold uppercase text-white">
                         {rev.title}
@@ -595,12 +597,7 @@ export default function PublicHomePage() {
                               </p>
                               <div className="mt-2 flex flex-wrap gap-1.5">
                                 {(t.tags ?? []).map((tag) => (
-                                  <span
-                                    key={tag}
-                                    className="bg-[#0A0A0A] px-2 py-0.5 text-[10px] font-bold uppercase text-[#FF5500]"
-                                  >
-                                    {tag}
-                                  </span>
+                                  <FitTag key={tag} label={tag} surface="dark" />
                                 ))}
                                 {(t.classesTaught ?? []).slice(0, 3).map((cls) => (
                                   <span

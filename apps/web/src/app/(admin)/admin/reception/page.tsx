@@ -616,7 +616,7 @@ export default function ReceptionDeskPage() {
                 <QrCode className="h-4 w-4 text-[#FF5500]" />
                 <span>01. TRẠM CHECK-IN HỘI VIÊN</span>
               </div>
-              <div className="grid grid-cols-2 border border-[#0A0A0A] text-[11px] font-extrabold uppercase">
+              <div className="grid grid-cols-2 gap-2.5 text-[11px] font-extrabold uppercase">
                 <button
                   type="button"
                   data-active={checkInTab === 'QR' ? 'true' : undefined}
@@ -625,7 +625,7 @@ export default function ReceptionDeskPage() {
                     setCheckInTab('QR');
                     setBanner(null);
                   }}
-                  className={`px-3 py-1.5 transition ${
+                  className={`border border-[#0A0A0A] px-3 py-1.5 transition ${
                     checkInTab === 'QR' ? 'bg-[#0A0A0A] text-white' : 'bg-white text-zinc-600'
                   }`}
                 >
@@ -639,7 +639,7 @@ export default function ReceptionDeskPage() {
                     setCheckInTab('MANUAL');
                     setBanner(null);
                   }}
-                  className={`px-3 py-1.5 transition ${
+                  className={`border border-[#0A0A0A] px-3 py-1.5 transition ${
                     checkInTab === 'MANUAL' ? 'bg-[#FF5500] text-white' : 'bg-white text-zinc-600'
                   }`}
                 >

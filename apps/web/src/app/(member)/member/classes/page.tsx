@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { FitTag } from '@/components/ui/FitTag';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
 
@@ -296,9 +297,7 @@ export default function MemberClassesPage() {
                         />
                       ) : null}
                       <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/85 via-black/25 to-transparent p-2">
-                        <span className="w-fit bg-[#FF5500] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-white">
-                          {cls.cat}
-                        </span>
+                        <FitTag label={cls.cat} surface="dark" className="w-fit" />
                         <span className="font-mono text-[10px] font-bold text-white">
                           {cls.dateLabel}
                         </span>

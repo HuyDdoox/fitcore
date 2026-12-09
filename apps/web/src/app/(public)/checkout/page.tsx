@@ -19,6 +19,7 @@ import {
 import type { ApiResponse } from '@gympilot/shared';
 import { InvoiceDetailModal } from '@/components/invoices/InvoiceDetailModal';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { FitTag } from '@/components/ui/FitTag';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { useRealtimeListener } from '@/lib/realtime-sync';
@@ -667,13 +668,16 @@ export default function CheckoutPage() {
                     <p className="text-xs font-extrabold uppercase text-[#0A0A0A]">
                       QUÉT MÃ QR NGÂN HÀNG TỰ ĐỘNG 24/7
                     </p>
-                    <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FF5500]">
-                      {bankCfg.activeGateway === 'SANDBOX'
-                        ? 'NGÂN HÀNG ẢO SANDBOX'
-                        : bankCfg.activeGateway === 'PAYOS'
-                          ? 'PAYOS VIETQR'
-                          : 'SEPAY VIETQR'}
-                    </span>
+                    <FitTag
+                      label={
+                        bankCfg.activeGateway === 'SANDBOX'
+                          ? 'NGÂN HÀNG ẢO SANDBOX'
+                          : bankCfg.activeGateway === 'PAYOS'
+                            ? 'PAYOS VIETQR'
+                            : 'SEPAY VIETQR'
+                      }
+                      surface="light"
+                    />
                   </div>
                   <p className="mt-1.5 text-xs text-zinc-600">
                     {bankCfg.activeGateway === 'SANDBOX'

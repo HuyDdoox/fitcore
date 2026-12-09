@@ -18,6 +18,13 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(gymTab).toHaveAttribute('data-active', 'true');
     await expect(page.getByTestId('plan-card')).toHaveCount(3);
 
+    // Verify 2-tab pricing buttons have clean spacing (>= 8px gap, never flush!)
+    const gymBox = await gymTab.boundingBox();
+    const ptBox = await ptTab.boundingBox();
+    expect(gymBox).not.toBeNull();
+    expect(ptBox).not.toBeNull();
+    expect(ptBox!.x - (gymBox!.x + gymBox!.width)).toBeGreaterThanOrEqual(8);
+
     // Bottom 0đ trial section MUST NOT be mounted before scrolling down
     await expect(page.getByTestId('bottom-trial-section')).toHaveCount(0);
 
@@ -28,7 +35,7 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.getByTestId('plans-grid')).toContainText('PT 1:1');
 
     // 2. Scroll down to Stage 2 -> Compact Scrollable Voucher Box reveals & opens 2-Tab Popup
-    await page.evaluate(() => window.scrollTo(0, 750));
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const compactVoucherBox = page.getByTestId('compact-voucher-box');
     await expect(compactVoucherBox).toBeVisible();
 
@@ -52,6 +59,32 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(trialSection).toBeVisible();
     await expect(trialSection).toContainText('0 ₫');
     await expect(trialSection).toContainText('NHẬN VÉ TẬP THỬ 0₫ NGAY');
+
+    // Verify new FitTag mid-tone design (border-left 3px, NOT #0A0A0A) & zero single-word orphan in tip
+    const fitTagCount = await trialSection.locator('[data-fit-tag="true"]').count();
+    if (fitTagCount > 0) {
+      const tagStyle = await trialSection.locator('[data-fit-tag="true"]').first().evaluate((el) => {
+        const cs = window.getComputedStyle(el);
+        return { bg: cs.backgroundColor, blw: cs.borderLeftWidth };
+      });
+      expect(tagStyle.blw).toBe('3px');
+      expect(tagStyle.bg).not.toBe('rgb(10, 10, 10)');
+    }
+
+    const tipMetrics = await page.getByTestId('trial-tip').evaluate((el) => {
+      const cs = window.getComputedStyle(el);
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = Array.from(range.getClientRects());
+      const lastTop = rects.length > 0 ? rects[rects.length - 1].top : 0;
+      const lineCount = new Set(rects.map((r) => Math.round(r.top))).size;
+      return {
+        textWrap: (cs as unknown as { textWrap?: string }).textWrap ?? 'pretty',
+        lineCount,
+        lastTop: Math.round(lastTop),
+      };
+    });
+    expect(tipMetrics.lineCount).toBe(1);
 
     expect(pageErrors).toEqual([]);
   });

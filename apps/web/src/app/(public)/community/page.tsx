@@ -22,6 +22,7 @@ import {
   type PostCategory,
 } from '@/components/community/ArticleReaderModal';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { FitTag } from '@/components/ui/FitTag';
 import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
@@ -303,7 +304,7 @@ export default function CommunityHubPage() {
                 </span>
               </div>
 
-              <div className="flex flex-wrap border border-[#0A0A0A] bg-white text-[10px] font-extrabold uppercase">
+              <div className="flex flex-wrap gap-2 text-[10px] font-extrabold uppercase">
                 {(
                   [
                     ['ALL', 'TẤT CẢ'],
@@ -317,10 +318,10 @@ export default function CommunityHubPage() {
                     key={key}
                     type="button"
                     onClick={() => setPostFilter(key)}
-                    className={`flex-1 px-2.5 py-2 tracking-wider transition ${
+                    className={`flex-1 border border-[#0A0A0A] px-2.5 py-2 tracking-wider transition ${
                       postFilter === key
                         ? 'bg-[#FF5500] text-white'
-                        : 'text-zinc-700 hover:bg-[#F5F5F7]'
+                        : 'bg-white text-zinc-700 hover:bg-[#F5F5F7]'
                     }`}
                   >
                     {label}
@@ -466,7 +467,7 @@ export default function CommunityHubPage() {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex border border-[#0A0A0A] bg-white text-[10px] font-extrabold uppercase">
+                <div className="inline-flex flex-wrap gap-2 text-[10px] font-extrabold uppercase">
                   {(
                     [
                       ['ALL', 'TẤT CẢ'],
@@ -481,10 +482,10 @@ export default function CommunityHubPage() {
                         setReviewFilter(key);
                         reviewScrollRef.current?.scrollTo({ top: 0 });
                       }}
-                      className={`px-3 py-2 tracking-wider transition ${
+                      className={`border border-[#0A0A0A] px-3 py-2 tracking-wider transition ${
                         reviewFilter === key
                           ? 'bg-[#0A0A0A] text-white'
-                          : 'text-zinc-600 hover:bg-[#F5F5F7]'
+                          : 'bg-white text-zinc-600 hover:bg-[#F5F5F7]'
                       }`}
                     >
                       {label}
@@ -510,9 +511,7 @@ export default function CommunityHubPage() {
                   <h3 className="font-extrabold uppercase tracking-tight">
                     ĐĂNG ĐÁNH GIÁ (HỘI VIÊN ĐÃ MUA GÓI)
                   </h3>
-                  <span className="bg-[#0A0A0A] px-2 py-0.5 text-[9px] font-bold uppercase text-white">
-                    FITCORE VERIFIED
-                  </span>
+                  <FitTag label="FITCORE VERIFIED" surface="light" />
                 </div>
 
                 <div className="mt-3 space-y-3">
@@ -666,11 +665,15 @@ export default function CommunityHubPage() {
                             />
                           ))}
                         </div>
-                        <span className="max-w-[60%] truncate bg-[#0A0A0A] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
-                          {rev.type === 'TRAINER'
-                            ? `PT • ${rev.trainerName ?? 'HLV'}`
-                            : 'DỊCH VỤ & STUDIO'}
-                        </span>
+                        <FitTag
+                          label={
+                            rev.type === 'TRAINER'
+                              ? `PT • ${rev.trainerName ?? 'HLV'}`
+                              : 'DỊCH VỤ & STUDIO'
+                          }
+                          surface="light"
+                          className="max-w-[60%] truncate"
+                        />
                       </div>
 
                       <h3 className="mt-2.5 text-sm font-extrabold uppercase leading-snug tracking-tight text-[#0A0A0A]">

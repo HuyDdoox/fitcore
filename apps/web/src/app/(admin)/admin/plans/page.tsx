@@ -9,6 +9,7 @@ import { PLAN_TYPE_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
 import { ExpandableText } from '@/components/ui/ExpandableText';
+import { FitTag } from '@/components/ui/FitTag';
 import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 
 type PlanTypeValue =
@@ -333,9 +334,7 @@ export default function AdminPlansPage() {
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5 align-top">
                       {!p.branchId ? (
-                        <span className="inline-block whitespace-nowrap bg-[#0A0A0A] px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase text-[#FF5500]">
-                          ALL-ACCESS
-                        </span>
+                        <FitTag label="ALL-ACCESS" surface="light" />
                       ) : (
                         <span className="inline-block whitespace-nowrap border border-[#E4E4E7] bg-[#F5F5F7] px-2.5 py-1 text-[10px] font-bold text-zinc-700">
                           {branchNameMap.get(p.branchId) ?? p.branchId}

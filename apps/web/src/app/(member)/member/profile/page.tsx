@@ -653,7 +653,7 @@ export default function MemberProfilePage() {
             {/* RIGHT COLUMN: 4-Tab Personal Management Workspace */}
             <div className="space-y-5 lg:col-span-7">
               {/* 4 Sharp 0px Tabs */}
-              <div className="grid grid-cols-2 border-2 border-[#0A0A0A] bg-white text-[11px] font-extrabold uppercase sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 text-[11px] font-extrabold uppercase sm:grid-cols-4">
                 {(
                   [
                     { id: 'PROFILE', label: 'HỒ SƠ & THỂ CHẤT', icon: UserCheck },
@@ -666,10 +666,10 @@ export default function MemberProfilePage() {
                     key={t.id}
                     type="button"
                     onClick={() => setActiveTab(t.id)}
-                    className={`flex items-center justify-center gap-1.5 border-b border-r border-slate-200 px-2.5 py-3.5 text-center transition last:border-r-0 sm:border-b-0 ${
+                    className={`flex items-center justify-center gap-1.5 border-2 border-[#0A0A0A] px-2.5 py-3 text-center transition ${
                       activeTab === t.id
                         ? 'bg-[#0A0A0A] text-white'
-                        : 'text-slate-700 hover:bg-[#F1F5F9]'
+                        : 'bg-white text-slate-700 hover:bg-[#F1F5F9]'
                     }`}
                   >
                     <t.icon

@@ -513,14 +513,14 @@ export default function MemberOverviewPage() {
           <section className="fc-card flex flex-col justify-between border-t-[4px] border-t-[#2563EB] p-6 lg:col-span-7">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
-                <div className="inline-flex border border-[#0A0A0A] bg-[#F1F5F9] text-[11px] font-extrabold uppercase">
+                <div className="inline-flex flex-wrap gap-2.5 text-[11px] font-extrabold uppercase">
                   <button
                     type="button"
                     onClick={() => setScheduleTab('CLASSES')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 transition ${
+                    className={`inline-flex items-center gap-1.5 border border-[#0A0A0A] px-3.5 py-2 transition ${
                       scheduleTab === 'CLASSES'
                         ? 'bg-[#2563EB] text-white'
-                        : 'text-slate-700 hover:bg-white'
+                        : 'bg-white text-slate-700 hover:bg-[#F1F5F9]'
                     }`}
                   >
                     <CalendarCheck2 className="h-3.5 w-3.5" />
@@ -529,10 +529,10 @@ export default function MemberOverviewPage() {
                   <button
                     type="button"
                     onClick={() => setScheduleTab('PT')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 transition ${
+                    className={`inline-flex items-center gap-1.5 border border-[#0A0A0A] px-3.5 py-2 transition ${
                       scheduleTab === 'PT'
                         ? 'bg-[#FF5500] text-white'
-                        : 'text-slate-700 hover:bg-white'
+                        : 'bg-white text-slate-700 hover:bg-[#F1F5F9]'
                     }`}
                   >
                     <CalendarClock className="h-3.5 w-3.5" />

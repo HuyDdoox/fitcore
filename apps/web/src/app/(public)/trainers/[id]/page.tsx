@@ -706,7 +706,7 @@ export default function PublicTrainerDetailPage() {
                     <label className="mb-1.5 block font-bold uppercase text-zinc-400">
                       Hình thức đặt lịch PT 1:1
                     </label>
-                    <div className="grid grid-cols-3 border border-[#262626] bg-[#0A0A0A]">
+                    <div className="grid grid-cols-3 gap-2.5">
                       {(
                         [
                           { id: 'SINGLE', label: 'THEO NGÀY', sub: '1 buổi lẻ' },
@@ -721,10 +721,10 @@ export default function PublicTrainerDetailPage() {
                             setBookingMode(tab.id);
                             setFitToQuota(false);
                           }}
-                          className={`border-r border-[#262626] px-2 py-2 text-center transition last:border-r-0 ${
+                          className={`border border-[#262626] px-2 py-2 text-center transition ${
                             bookingMode === tab.id
-                              ? 'bg-[#FF5500] text-white'
-                              : 'text-zinc-300 hover:bg-[#1E1E1E] hover:text-white'
+                              ? 'border-[#FF5500] bg-[#FF5500] text-white'
+                              : 'bg-[#0A0A0A] text-zinc-300 hover:bg-[#1E1E1E] hover:text-white'
                           }`}
                         >
                           <p className="text-[11px] font-extrabold uppercase">{tab.label}</p>
