@@ -249,5 +249,18 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.getByTestId('trainer-row-2')).toBeVisible();
     const finalCardCount = await page.locator('article').count();
     expect(finalCardCount).toBeGreaterThanOrEqual(9);
+
+    // 4. /community: Scrollbars are hidden globally while vertical scrolling remains active
+    await page.goto('/community', { waitUntil: 'networkidle' });
+    await page.evaluate(() => window.scrollTo(0, 260));
+    const scrollCheck = await page.evaluate(() => {
+      const rootSb = window.getComputedStyle(document.documentElement).scrollbarWidth;
+      const innerEl = document.querySelector('.fitcore-scroll');
+      const innerSb = innerEl ? window.getComputedStyle(innerEl).scrollbarWidth : 'none';
+      return { rootSb, innerSb, scrollY: window.scrollY };
+    });
+    expect(scrollCheck.rootSb).toBe('none');
+    expect(scrollCheck.innerSb).toBe('none');
+    expect(scrollCheck.scrollY).toBeGreaterThan(0);
   });
 });
