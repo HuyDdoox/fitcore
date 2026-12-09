@@ -47,6 +47,21 @@
   body {
     @apply antialiased selection:bg-[#FF5500] selection:text-white;
   }
+
+  p,
+  li,
+  dd,
+  blockquote,
+  figcaption {
+    text-wrap: pretty;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
 }
 
 .fc-card {

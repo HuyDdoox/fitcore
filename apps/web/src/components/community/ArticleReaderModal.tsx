@@ -22,10 +22,22 @@ export interface CommunityPostItem {
 }
 
 export const POST_CATEGORY_META: Record<PostCategory, { label: string; badgeCls: string }> = {
-  WORKOUT_GUIDE: { label: 'HƯỚNG DẪN TẬP', badgeCls: 'bg-[#FF5500] text-white' },
-  NUTRITION: { label: 'CHẾ ĐỘ ĂN', badgeCls: 'bg-[#16A34A] text-white' },
-  BEGINNER: { label: 'NGƯỜI MỚI BẮT ĐẦU', badgeCls: 'bg-[#0A0A0A] text-white' },
-  MOTIVATION: { label: 'TRUYỀN CẢM HỨNG', badgeCls: 'bg-[#D97706] text-white' },
+  WORKOUT_GUIDE: {
+    label: 'HƯỚNG DẪN TẬP',
+    badgeCls: 'border border-rose-300 border-l-[3px] border-l-rose-600 bg-rose-50 text-rose-800',
+  },
+  NUTRITION: {
+    label: 'CHẾ ĐỘ ĂN',
+    badgeCls: 'border border-teal-300 border-l-[3px] border-l-teal-600 bg-teal-50 text-teal-800',
+  },
+  BEGINNER: {
+    label: 'NGƯỜI MỚI BẮT ĐẦU',
+    badgeCls: 'border border-sky-300 border-l-[3px] border-l-blue-600 bg-sky-50 text-blue-800',
+  },
+  MOTIVATION: {
+    label: 'TRUYỀN CẢM HỨNG',
+    badgeCls: 'border border-indigo-300 border-l-[3px] border-l-indigo-600 bg-indigo-50 text-indigo-900',
+  },
 };
 
 export function ArticleReaderModal({
