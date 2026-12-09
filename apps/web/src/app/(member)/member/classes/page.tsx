@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -23,6 +24,7 @@ import {
 } from '@/components/classes/ClassSessionDetailModal';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { FitTag } from '@/components/ui/FitTag';
+import { ClassRowSkeletonList } from '@/components/ui/FitCoreSkeletons';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
 
@@ -76,6 +78,7 @@ interface UiClass extends ClassSessionDetailData {
 }
 
 const WEEKDAY_HEADERS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
+const LIST_BATCH_SIZE = 10;
 
 function toVnDayKey(isoOrMs: string | number): string {
   const ms = typeof isoOrMs === 'number' ? isoOrMs : new Date(isoOrMs).getTime();
@@ -164,6 +167,8 @@ export default function MemberClassesPage() {
   const [selectedCalendarDay, setSelectedCalendarDay] = useState<string>(() =>
     toVnDayKey(Date.now())
   );
+  const [visibleCount, setVisibleCount] = useState(LIST_BATCH_SIZE);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const {
     data: sessions = [],
@@ -302,6 +307,33 @@ export default function MemberClassesPage() {
     if (dayFilter === 'ALL') return baseFiltered;
     return baseFiltered.filter((c) => c.dayKey === dayFilter);
   }, [baseFiltered, dayFilter]);
+
+  useEffect(() => {
+    setVisibleCount(LIST_BATCH_SIZE);
+  }, [cat, dayFilter, slotFilter, search]);
+
+  const visibleSessions = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount]
+  );
+  const hasMoreSessions = visibleCount < filtered.length;
+
+  useEffect(() => {
+    if (viewMode !== 'LIST' || !hasMoreSessions) return;
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
+    const node = loadMoreRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCount((prev) => Math.min(filtered.length, prev + LIST_BATCH_SIZE));
+        }
+      },
+      { rootMargin: '0px 0px -16px 0px', threshold: 0.05 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [viewMode, hasMoreSessions, filtered.length]);
 
   const sessionsByDayKey = useMemo(() => {
     const map = new Map<string, UiClass[]>();
@@ -750,8 +782,8 @@ export default function MemberClassesPage() {
               </div>
 
               {loadingSessions ? (
-                <div className="py-10 text-center text-xs font-bold uppercase tracking-widest text-zinc-600">
-                  ĐANG TẢI LỊCH NGÀY...
+                <div className="pt-4">
+                  <ClassRowSkeletonList rows={3} />
                 </div>
               ) : selectedDayGroups.length === 0 ? (
                 <div className="py-10 text-center text-xs text-zinc-600">
@@ -888,111 +920,143 @@ export default function MemberClassesPage() {
             </div>
           </div>
         ) : (
-          /* VIEW 2: LIST VIEW (Default) */
-          <div className="divide-y divide-[#E4E4E7] border border-[#E4E4E7] bg-white">
-            {loadingSessions ? (
-              <div className="p-8 text-center text-xs font-bold uppercase tracking-widest text-zinc-600">
-                ĐANG TẢI LỊCH LỚP HỌC...
-              </div>
-            ) : filtered.length === 0 ? (
-              <div className="p-8 text-center text-xs text-zinc-600">
-                Không tìm thấy buổi học nào phù hợp với bộ lọc hiện tại.
-              </div>
-            ) : (
-              filtered.map((cls) => {
-                const booking = bookedMap[cls.id];
-                const isFull = cls.left === 0 && !booking;
-                const fillPct = Math.round(((cls.cap - cls.left) / Math.max(cls.cap, 1)) * 100);
-                const isBusy = busyId === cls.id;
-                return (
-                  <div key={cls.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
-                    <div className="flex min-w-0 flex-1 items-center gap-4">
-                      <button
-                        type="button"
-                        aria-label={`Xem chi tiết buổi học ${cls.name}`}
-                        onClick={() => setSelectedSessionId(cls.id)}
-                        className="relative h-20 w-32 shrink-0 overflow-hidden border border-[#0A0A0A] bg-[#0A0A0A] text-left"
-                      >
-                        {cls.imageUrl ? (
-                          <img
-                            src={cls.imageUrl}
-                            alt={cls.name}
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full object-cover opacity-85"
-                          />
-                        ) : null}
-                        <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/85 via-black/25 to-transparent p-2">
-                          <FitTag label={cls.cat} surface="dark" className="w-fit" />
-                          <span className="font-mono text-[11px] font-bold text-white">
-                            {cls.dateLabel}
-                          </span>
-                        </div>
-                      </button>
-                      <div className="min-w-0 flex-1">
+          /* VIEW 2: LIST VIEW (Default — Progressive Scroll-to-Load 10/batch) */
+          <div className="space-y-4">
+            <div className="divide-y divide-[#E4E4E7] border border-[#E4E4E7] bg-white">
+              {loadingSessions ? (
+                <ClassRowSkeletonList rows={5} />
+              ) : filtered.length === 0 ? (
+                <div className="p-8 text-center text-xs text-zinc-600">
+                  Không tìm thấy buổi học nào phù hợp với bộ lọc hiện tại.
+                </div>
+              ) : (
+                visibleSessions.map((cls) => {
+                  const booking = bookedMap[cls.id];
+                  const isFull = cls.left === 0 && !booking;
+                  const fillPct = Math.round(((cls.cap - cls.left) / Math.max(cls.cap, 1)) * 100);
+                  const isBusy = busyId === cls.id;
+                  return (
+                    <div key={cls.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
+                      <div className="flex min-w-0 flex-1 items-center gap-4">
                         <button
                           type="button"
+                          aria-label={`Xem chi tiết buổi học ${cls.name}`}
                           onClick={() => setSelectedSessionId(cls.id)}
-                          className="block text-left text-sm font-extrabold uppercase tracking-tight text-[#0A0A0A] hover:text-[#B53800]"
+                          className="relative h-20 w-32 shrink-0 overflow-hidden border border-[#0A0A0A] bg-[#0A0A0A] text-left"
                         >
-                          <span className="font-mono text-[#B53800]">{cls.time}</span> | {cls.name}
+                          {cls.imageUrl ? (
+                            <img
+                              src={cls.imageUrl}
+                              alt={cls.name}
+                              loading="lazy"
+                              decoding="async"
+                              className="h-full w-full object-cover opacity-85"
+                            />
+                          ) : null}
+                          <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/85 via-black/25 to-transparent p-2">
+                            <FitTag label={cls.cat} surface="dark" className="w-fit" />
+                            <span className="font-mono text-[11px] font-bold text-white">
+                              {cls.dateLabel}
+                            </span>
+                          </div>
                         </button>
-                        <p className="mt-0.5 text-xs font-semibold text-zinc-700">
-                          {cls.room} • HLV {cls.trainer} • Hủy miễn phí trước 4 tiếng
-                        </p>
-                        <p className="mt-1 line-clamp-1 text-xs text-zinc-600">
-                          <strong className="text-[#0A0A0A]">Trọng tâm:</strong>{' '}
-                          {cls.resolvedFocusSummary}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3">
-                      <div className="mr-1 w-32 text-right">
-                        <p className="text-xs font-semibold tabular-nums text-zinc-600">
-                          {isFull ? 'Hết chỗ — Hàng chờ' : `Còn ${cls.left}/${cls.cap} chỗ`}
-                        </p>
-                        <div className="mt-1.5 h-1.5 w-full bg-[#E4E4E7]">
-                          <div style={{ width: `${fillPct}%` }} className="h-full bg-[#FF5500]" />
+                        <div className="min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedSessionId(cls.id)}
+                            className="block text-left text-sm font-extrabold uppercase tracking-tight text-[#0A0A0A] hover:text-[#B53800]"
+                          >
+                            <span className="font-mono text-[#B53800]">{cls.time}</span> | {cls.name}
+                          </button>
+                          <p className="mt-0.5 text-xs font-semibold text-zinc-700">
+                            {cls.room} • HLV {cls.trainer} • Hủy miễn phí trước 4 tiếng
+                          </p>
+                          <p className="mt-1 line-clamp-1 text-xs text-zinc-600">
+                            <strong className="text-[#0A0A0A]">Trọng tâm:</strong>{' '}
+                            {cls.resolvedFocusSummary}
+                          </p>
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        data-testid="btn-session-detail"
-                        onClick={() => setSelectedSessionId(cls.id)}
-                        className="inline-flex items-center gap-1.5 border border-[#0A0A0A] bg-white px-3.5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
-                      >
-                        <BookOpen className="h-3.5 w-3.5" />
-                        CHI TIẾT BÀI TẬP
-                      </button>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="mr-1 w-32 text-right">
+                          <p className="text-xs font-semibold tabular-nums text-zinc-600">
+                            {isFull ? 'Hết chỗ — Hàng chờ' : `Còn ${cls.left}/${cls.cap} chỗ`}
+                          </p>
+                          <div className="mt-1.5 h-1.5 w-full bg-[#E4E4E7]">
+                            <div style={{ width: `${fillPct}%` }} className="h-full bg-[#FF5500]" />
+                          </div>
+                        </div>
 
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleBookOrCancel(cls)}
-                        className={`w-36 py-2.5 text-xs font-extrabold uppercase tracking-wider transition disabled:opacity-50 ${
-                          booking
-                            ? 'bg-[#166534] text-white hover:bg-[#14532D]'
-                            : isFull
-                              ? 'bg-[#0A0A0A] text-white hover:bg-zinc-800'
-                              : 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
-                        }`}
-                      >
-                        {isBusy
-                          ? 'ĐANG XỬ LÝ...'
-                          : booking
-                            ? booking.status === 'WAITLISTED'
-                              ? `CHỜ #${booking.waitlistPosition ?? 1} (HỦY)`
-                              : 'ĐÃ ĐẶT (HỦY)'
-                            : isFull
-                              ? 'VÀO WAITLIST'
-                              : 'ĐẶT LỊCH'}
-                      </button>
+                        <button
+                          type="button"
+                          data-testid="btn-session-detail"
+                          onClick={() => setSelectedSessionId(cls.id)}
+                          className="inline-flex items-center gap-1.5 border border-[#0A0A0A] bg-white px-3.5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                        >
+                          <BookOpen className="h-3.5 w-3.5" />
+                          CHI TIẾT BÀI TẬP
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleBookOrCancel(cls)}
+                          className={`w-36 py-2.5 text-xs font-extrabold uppercase tracking-wider transition disabled:opacity-50 ${
+                            booking
+                              ? 'bg-[#166534] text-white hover:bg-[#14532D]'
+                              : isFull
+                                ? 'bg-[#0A0A0A] text-white hover:bg-zinc-800'
+                                : 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
+                          }`}
+                        >
+                          {isBusy
+                            ? 'ĐANG XỬ LÝ...'
+                            : booking
+                              ? booking.status === 'WAITLISTED'
+                                ? `CHỜ #${booking.waitlistPosition ?? 1} (HỦY)`
+                                : 'ĐÃ ĐẶT (HỦY)'
+                              : isFull
+                                ? 'VÀO WAITLIST'
+                                : 'ĐẶT LỊCH'}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })
+                  );
+                })
+              )}
+            </div>
+
+            {!loadingSessions && hasMoreSessions && (
+              <div
+                ref={loadMoreRef}
+                data-testid="member-classes-scroll-gate"
+                className="flex flex-wrap items-center justify-between gap-4 border border-[#CBD5E1] border-t-2 border-t-[#FF5500] bg-white px-5 py-4"
+              >
+                <div className="flex items-center gap-3 text-xs font-bold text-zinc-700">
+                  <span className="h-2.5 w-2.5 shrink-0 animate-pulse bg-[#FF5500]" />
+                  <span>
+                    ĐANG HIỂN THỊ{' '}
+                    <strong className="font-mono text-[#0A0A0A]">
+                      {visibleSessions.length}/{filtered.length}
+                    </strong>{' '}
+                    LỚP HỌC • CUỘN XUỐNG ĐỂ TẢI TIẾP
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVisibleCount((prev) => Math.min(filtered.length, prev + LIST_BATCH_SIZE))
+                  }
+                  className="inline-flex items-center gap-2 border border-[#0A0A0A] bg-[#F5F5F7] px-4 py-2 font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                >
+                  <span>
+                    TẢI THÊM {Math.min(LIST_BATCH_SIZE, filtered.length - visibleSessions.length)}{' '}
+                    LỚP TIẾP THEO
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 text-[#FF5500]" />
+                </button>
+              </div>
             )}
           </div>
         )}

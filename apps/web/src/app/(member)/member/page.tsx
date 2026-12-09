@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 
@@ -104,6 +105,8 @@ function getTodayVnDay(): number {
 
 export default function MemberOverviewPage() {
   const [me, setMe] = useState<PortalMeData | null>(null);
+  const [meLoading, setMeLoading] = useState(true);
+  const [row2Revealed, setRow2Revealed] = useState(false);
   const [scheduleTab, setScheduleTab] = useState<'CLASSES' | 'PT'>('CLASSES');
 
   useEffect(() => {
@@ -112,7 +115,8 @@ export default function MemberOverviewPage() {
       .then((res) => {
         if (res.data.success) setMe(res.data.data);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setMeLoading(false));
   }, []);
 
   useRealtimeListener(
@@ -157,7 +161,7 @@ export default function MemberOverviewPage() {
     <div className="flex flex-1 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#0A0A0A] bg-white px-6 py-4">
         <div>
-          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
             MEMBER PORTAL / TỔNG QUAN TẬP LUYỆN
           </p>
           <h1 className="text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">
@@ -186,34 +190,47 @@ export default function MemberOverviewPage() {
                 <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                   GÓI HIỆN TẠI
                 </p>
-                <span className="flex h-7 w-7 items-center justify-center bg-[#FF5500] text-white">
+                <span className="flex h-7 w-7 items-center justify-center bg-[#FF5500] text-[#0A0A0A]">
                   <Flame className="h-4 w-4" />
                 </span>
               </div>
-              <p className="mt-2 text-xl font-extrabold uppercase tracking-tight text-white">
-                {active ? active.planName : 'CHƯA KÍCH HOẠT'}
-              </p>
-              {active && (
-                <div className="mt-2.5">
-                  <div className="h-1.5 w-full bg-[#262626]">
-                    <div
-                      className="h-full bg-[#10B981] transition-all"
-                      style={{ width: `${remainPct}%` }}
-                    />
-                  </div>
+              {meLoading ? (
+                <div className="mt-3 space-y-2.5">
+                  <div className="h-6 w-40 animate-pulse bg-[#262626]" />
+                  <div className="h-1.5 w-full animate-pulse bg-[#262626]" />
                 </div>
+              ) : (
+                <>
+                  <p className="mt-2 text-xl font-extrabold uppercase tracking-tight text-white">
+                    {active ? active.planName : 'CHƯA KÍCH HOẠT'}
+                  </p>
+                  {active && (
+                    <div className="mt-2.5">
+                      <div className="h-1.5 w-full bg-[#262626]">
+                        <div
+                          className="h-full bg-[#10B981] transition-all"
+                          style={{ width: `${remainPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
 
             <div className="mt-3 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="bg-[#10B981] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#0A0A0A]">
-                  {active?.daysLeft !== null && active?.daysLeft !== undefined
-                    ? `CÒN ${active.daysLeft} NGÀY`
-                    : active
-                      ? 'ĐANG HOẠT ĐỘNG'
-                      : 'ĐĂNG KÝ NGAY'}
-                </span>
+                {meLoading ? (
+                  <div className="h-5 w-24 animate-pulse bg-[#262626]" />
+                ) : (
+                  <span className="bg-[#10B981] px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#0A0A0A]">
+                    {active?.daysLeft !== null && active?.daysLeft !== undefined
+                      ? `CÒN ${active.daysLeft} NGÀY`
+                      : active
+                        ? 'ĐANG HOẠT ĐỘNG'
+                        : 'ĐĂNG KÝ NGAY'}
+                  </span>
+                )}
                 <Link
                   href="/checkout"
                   className="text-xs font-extrabold uppercase text-[#FF5500] hover:underline"
@@ -222,7 +239,7 @@ export default function MemberOverviewPage() {
                 </Link>
               </div>
               {activePt && (
-                <div className="flex items-center justify-between border border-[#262626] bg-[#161616] px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-white">
+                <div className="flex items-center justify-between border border-[#262626] bg-[#161616] px-2.5 py-1.5 text-[11px] font-extrabold uppercase text-white">
                   <span className="truncate text-zinc-300">{activePt.planName}</span>
                   <span className="shrink-0 font-mono text-[#FF5500]">
                     PT 1:1: CÒN {activePt.sessionsLeft} BUỔI
@@ -299,7 +316,7 @@ export default function MemberOverviewPage() {
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
                 MÃ QR CHECK-IN
               </p>
-              <span className="bg-[#059669]/12 px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#059669]">
+              <span className="bg-[#166534]/10 px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#166534]">
                 PHÓNG TO →
               </span>
             </div>
@@ -316,8 +333,8 @@ export default function MemberOverviewPage() {
                 <QrCode className="h-14 w-14 shrink-0 text-[#0A0A0A]" />
               )}
               <div className="overflow-hidden text-left text-xs">
-                <p className="inline-flex items-center gap-1.5 font-mono font-extrabold text-[#059669]">
-                  <span className="h-2 w-2 bg-[#059669]" />
+                <p className="inline-flex items-center gap-1.5 font-mono font-extrabold text-[#166534]">
+                  <span className="h-2 w-2 bg-[#166534]" />
                   {me?.dynamicQrToken ? 'QR ĐỘNG 60S' : me?.qrToken ?? '—'}
                 </p>
                 <p className="mt-0.5 truncate font-semibold text-slate-600">
@@ -328,13 +345,18 @@ export default function MemberOverviewPage() {
           </Link>
         </div>
 
-        {/* Row 2: Weekly Workout Streak (T2 -> CN) & Latest InBody Snapshot */}
+        {/* Row 2 (Scroll-to-Load): Weekly Workout Streak (T2 -> CN) & Latest InBody Snapshot */}
+        <ScrollRevealSection
+          surface="light"
+          gateLabel="CUỘN XUỐNG ĐỂ XEM CHUỖI TẬP TUẦN & CHỈ SỐ INBODY"
+          onReveal={() => setRow2Revealed(true)}
+        >
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Left: Weekly Check-in Streak */}
-          <section className="fc-card border-t-[4px] border-t-[#059669] p-5 lg:col-span-7">
+          <section className="fc-card border-t-[4px] border-t-[#166534] p-5 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#059669]">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#166534]">
                   WEEKLY MOMENTUM / MỤC TIÊU TUẦN NÀY
                 </p>
                 <h2 className="mt-0.5 text-base font-extrabold uppercase tracking-tight text-[#0A0A0A]">
@@ -507,8 +529,14 @@ export default function MemberOverviewPage() {
             </div>
           </section>
         </div>
+        </ScrollRevealSection>
 
-        {/* Row 3: Dual Timeline (Studio Classes + PT 1:1 Bookings) & VIP Shortcuts */}
+        {/* Row 3 (Chained Scroll-to-Load): Dual Timeline (Studio Classes + PT 1:1 Bookings) & VIP Shortcuts */}
+        <ScrollRevealSection
+          surface="light"
+          enabled={row2Revealed}
+          gateLabel="CUỘN TIẾP ĐỂ XEM LỊCH ĐẶT CHỖ & ĐẶC QUYỀN HỘI VIÊN"
+        >
         <div className="grid gap-6 lg:grid-cols-12">
           <section className="fc-card flex flex-col justify-between border-t-[4px] border-t-[#2563EB] p-6 lg:col-span-7">
             <div>
@@ -531,7 +559,7 @@ export default function MemberOverviewPage() {
                     onClick={() => setScheduleTab('PT')}
                     className={`inline-flex items-center gap-1.5 border border-[#0A0A0A] px-3.5 py-2 transition ${
                       scheduleTab === 'PT'
-                        ? 'bg-[#FF5500] text-white'
+                        ? 'bg-[#FF5500] text-[#0A0A0A]'
                         : 'bg-white text-slate-700 hover:bg-[#F1F5F9]'
                     }`}
                   >
@@ -581,8 +609,8 @@ export default function MemberOverviewPage() {
                           </p>
                         </div>
                         <span
-                          className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
-                            b.status === 'BOOKED' ? 'bg-[#059669]' : 'bg-[#D97706]'
+                          className={`px-2.5 py-1 text-[11px] font-extrabold uppercase text-white ${
+                            b.status === 'BOOKED' ? 'bg-[#166534]' : 'bg-[#B53800]'
                           }`}
                         >
                           {b.status === 'BOOKED' ? 'ĐÃ GIỮ CHỖ' : b.status}
@@ -600,7 +628,7 @@ export default function MemberOverviewPage() {
                       </p>
                       <Link
                         href="/member/trainers"
-                        className="mt-3 inline-flex items-center gap-1.5 bg-[#FF5500] px-4 py-2 text-[11px] font-extrabold uppercase text-white transition hover:bg-[#E04B00]"
+                        className="mt-3 inline-flex items-center gap-1.5 bg-[#FF5500] px-4 py-2 text-[11px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#E04B00]"
                       >
                         ĐẶT LỊCH PT 1:1 NGAY <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
@@ -623,8 +651,10 @@ export default function MemberOverviewPage() {
                           </p>
                         </div>
                         <span
-                          className={`px-2.5 py-1 text-[10px] font-extrabold uppercase text-white ${
-                            pt.status === 'CONFIRMED' ? 'bg-[#059669]' : 'bg-[#FF5500]'
+                          className={`px-2.5 py-1 text-[11px] font-extrabold uppercase ${
+                            pt.status === 'CONFIRMED'
+                              ? 'bg-[#166534] text-white'
+                              : 'bg-[#FF5500] text-[#0A0A0A]'
                           }`}
                         >
                           {pt.status === 'CONFIRMED' ? 'ĐÃ XÁC NHẬN' : 'CHỜ HLV DUYỆT'}
@@ -640,7 +670,7 @@ export default function MemberOverviewPage() {
           {/* Right: VIP Promo & Colorful Quick Shortcuts */}
           <section className="flex flex-col justify-between gap-4 lg:col-span-5">
             <div className="border-2 border-[#0A0A0A] bg-[#0A0A0A] p-5 text-white shadow-[5px_5px_0px_#FF5500]">
-              <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-widest text-[#F59E0B]">
+              <div className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-widest text-[#F59E0B]">
                 <Sparkles className="h-3.5 w-3.5" /> ĐẶC QUYỀN HỘI VIÊN FITCORE
               </div>
               <p className="mt-2 text-lg font-extrabold uppercase tracking-tight">
@@ -651,7 +681,7 @@ export default function MemberOverviewPage() {
               </p>
               <Link
                 href="/member/vouchers"
-                className="mt-4 inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+                className="mt-4 inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
               >
                 MỞ VÍ VOUCHER NGAY <ArrowRight className="h-3.5 w-3.5" />
               </Link>
@@ -662,7 +692,7 @@ export default function MemberOverviewPage() {
                 href="/member/trainers"
                 className="fc-card flex flex-col justify-between border-t-[3px] border-t-[#FF5500] p-3.5"
               >
-                <span className="flex h-8 w-8 items-center justify-center bg-[#FF5500] text-white">
+                <span className="flex h-8 w-8 items-center justify-center bg-[#FF5500] text-[#0A0A0A]">
                   <Dumbbell className="h-4 w-4" />
                 </span>
                 <p className="mt-3 text-[11px] font-extrabold uppercase leading-tight text-[#0A0A0A]">
@@ -696,6 +726,7 @@ export default function MemberOverviewPage() {
             </div>
           </section>
         </div>
+        </ScrollRevealSection>
       </main>
     </div>
   );

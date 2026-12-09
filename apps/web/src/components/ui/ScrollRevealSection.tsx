@@ -11,6 +11,7 @@ interface ScrollRevealSectionProps {
   placeholderHeightClass?: string;
   enabled?: boolean;
   forceReveal?: boolean;
+  surface?: 'dark' | 'light';
   gateLabel?: string;
   onReveal?: () => void;
 }
@@ -22,6 +23,7 @@ export function ScrollRevealSection({
   placeholderHeightClass = '',
   enabled = true,
   forceReveal = false,
+  surface = 'dark',
   gateLabel = 'CUỘN XUỐNG ĐỂ TẢI PHẦN TIẾP THEO',
   onReveal,
 }: ScrollRevealSectionProps) {
@@ -78,20 +80,46 @@ export function ScrollRevealSection({
       return null;
     }
 
+    const isLight = surface === 'light';
+
     return (
       <div
         id={id}
         ref={sentinelRef}
-        className={`flex min-h-[56px] items-center justify-center px-6 py-3 ${placeholderHeightClass} ${className}`}
+        className={`flex min-h-[76px] items-center justify-center px-4 py-4 sm:px-6 ${placeholderHeightClass} ${className}`}
       >
-        <button
-          type="button"
-          onClick={() => setRevealed(true)}
-          className="inline-flex items-center gap-2 border border-current/25 px-4 py-2 font-mono text-[11px] font-extrabold uppercase tracking-widest opacity-80 transition hover:opacity-100"
+        <div
+          className={`mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4 border border-t-2 border-t-[#FF5500] px-5 py-4 ${
+            isLight
+              ? 'border-[#CBD5E1] bg-white text-[#0A0A0A]'
+              : 'border-[#262626] bg-[#111111] text-white'
+          }`}
         >
-          <span>{gateLabel}</span>
-          <ChevronDown className="h-3.5 w-3.5 text-[#FF5500]" />
-        </button>
+          <div className="flex items-center gap-3">
+            <span className="h-2.5 w-2.5 shrink-0 animate-pulse bg-[#FF5500]" />
+            <div className="space-y-1.5">
+              <div
+                className={`h-2.5 w-28 animate-pulse ${isLight ? 'bg-zinc-300' : 'bg-[#262626]'}`}
+              />
+              <div
+                className={`h-2 w-44 animate-pulse ${isLight ? 'bg-zinc-200' : 'bg-[#1C1C1C]'}`}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setRevealed(true)}
+            className={`inline-flex items-center gap-2 border px-4 py-2 font-mono text-[11px] font-extrabold uppercase tracking-widest transition ${
+              isLight
+                ? 'border-[#0A0A0A] bg-[#F5F5F7] text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white'
+                : 'border-[#262626] bg-[#161616] text-zinc-200 hover:border-[#FF5500] hover:text-white'
+            }`}
+          >
+            <span>{gateLabel}</span>
+            <ChevronDown className="h-3.5 w-3.5 text-[#FF5500]" />
+          </button>
+        </div>
       </div>
     );
   }
@@ -99,9 +127,9 @@ export function ScrollRevealSection({
   return (
     <motion.div
       id={id}
-      initial={{ opacity: 0, y: 28 }}
+      initial={{ opacity: 0, y: 24 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
       className={className}
     >
       {children}

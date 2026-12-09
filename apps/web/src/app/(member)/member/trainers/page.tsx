@@ -8,6 +8,8 @@ import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { FitTag } from '@/components/ui/FitTag';
+import { TrainerGridSkeleton } from '@/components/ui/FitCoreSkeletons';
+import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import {
   buildRecurringPtSlots,
   getPtTierLabel,
@@ -396,9 +398,7 @@ export default function MemberTrainersPage() {
         </div>
 
         {isLoading ? (
-          <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs font-bold uppercase tracking-widest text-zinc-400">
-            ĐANG TẢI DANH SÁCH HUẤN LUYỆN VIÊN...
-          </div>
+          <TrainerGridSkeleton cards={3} />
         ) : visible.length === 0 ? (
           <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs text-zinc-500">
             Không tìm thấy huấn luyện viên phù hợp với bộ lọc.
@@ -480,7 +480,7 @@ export default function MemberTrainersPage() {
                   <button
                     type="button"
                     onClick={() => openBookingModal(t)}
-                    className="bg-[#FF5500] py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
+                    className="bg-[#FF5500] py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
                   >
                     ĐẶT LỊCH PT 1:1
                   </button>
@@ -502,18 +502,22 @@ export default function MemberTrainersPage() {
           </>
         )}
 
-        {/* Persisted Member PT Bookings Table */}
+        {/* Persisted Member PT Bookings Table (Scroll-to-Load) */}
+        <ScrollRevealSection
+          surface="light"
+          gateLabel={`CUỘN XUỐNG ĐỂ XEM LỊCH HẸN PT 1:1 CỦA TÔI (${ptBookings.length})`}
+        >
         <section className="border border-[#E4E4E7] bg-white p-6">
           <div className="flex items-center justify-between border-b border-[#E4E4E7] pb-3">
             <div className="flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 text-[#FF5500]" />
+              <CalendarClock className="h-4 w-4 text-[#B53800]" />
               <h2 className="text-base font-extrabold uppercase tracking-tight">
                 LỊCH HẸN PT 1:1 CỦA TÔI ({ptBookings.length})
               </h2>
             </div>
             <Link
               href="/community"
-              className="text-xs font-bold uppercase text-[#FF5500] hover:underline"
+              className="text-xs font-bold uppercase text-[#B53800] hover:underline"
             >
               Đánh giá HLV tại Cộng đồng →
             </Link>
@@ -547,7 +551,7 @@ export default function MemberTrainersPage() {
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <span className={`px-2.5 py-1 text-[10px] font-extrabold uppercase ${meta.cls}`}>
+                      <span className={`px-2.5 py-1 text-[11px] font-extrabold uppercase ${meta.cls}`}>
                         {meta.label}
                       </span>
                       {canCancel && (
@@ -567,6 +571,7 @@ export default function MemberTrainersPage() {
             </div>
           )}
         </section>
+        </ScrollRevealSection>
       </main>
 
       {/* Sharp 0px Modal for PT 1:1 Booking (Day / Week / Month) */}

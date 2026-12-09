@@ -50,13 +50,50 @@ test.describe('Role MEMBER End-to-End Flows', () => {
   test('Class session detail modal shows trainer & 3-stage syllabus and Calendar view loads daily agenda', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1366, height: 850 });
     await loginViaUi(page, 'member@gmail.com', '12345678', /\/member$/);
     await page.goto('/member/classes');
 
     await expect(page.getByRole('heading', { name: 'LỊCH HỌC & ĐẶT LỚP' })).toBeVisible();
 
+    // 0. Verify desktop <aside> is sticky 100vh AND class list batches 10 rows at a time (scroll-to-load)
+    const detailBtns = page.getByTestId('btn-session-detail');
+    await expect(detailBtns.first()).toBeVisible();
+    const initialRowCount = await detailBtns.count();
+    expect(initialRowCount).toBeLessThanOrEqual(10);
+
+    const asideInitial = await page.locator('aside').first().evaluate((el) => {
+      const cs = window.getComputedStyle(el);
+      return { position: cs.position, height: Math.round(el.getBoundingClientRect().height) };
+    });
+    expect(asideInitial.position).toBe('sticky');
+    expect(asideInitial.height).toBeLessThanOrEqual(855);
+
+    const scrollGate = page.getByTestId('member-classes-scroll-gate');
+    if ((await scrollGate.count()) > 0) {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await expect
+        .poll(async () => await detailBtns.count(), { timeout: 6000 })
+        .toBeGreaterThan(initialRowCount);
+
+      // Confirm <aside> stayed pinned at top=0 and Logout button remained inside viewport after scrolling
+      const stickyAfterScroll = await page.evaluate(() => {
+        const aside = document.querySelector('aside');
+        const logoutBtn = aside?.querySelector('button');
+        return {
+          scrollY: window.scrollY,
+          asideTop: aside ? Math.round(aside.getBoundingClientRect().top) : -999,
+          logoutBottom: logoutBtn ? Math.round(logoutBtn.getBoundingClientRect().bottom) : 9999,
+        };
+      });
+      expect(stickyAfterScroll.scrollY).toBeGreaterThan(200);
+      expect(Math.abs(stickyAfterScroll.asideTop)).toBeLessThanOrEqual(2);
+      expect(stickyAfterScroll.logoutBottom).toBeLessThanOrEqual(855);
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+
     // 1. Open Class Session Detail Modal from List view
-    const detailBtn = page.getByTestId('btn-session-detail').first();
+    const detailBtn = detailBtns.first();
     await expect(detailBtn).toBeVisible();
     await detailBtn.click();
 

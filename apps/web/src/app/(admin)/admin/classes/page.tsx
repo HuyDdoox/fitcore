@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Layers, Lock, Pencil, Plus, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CalendarDays, ChevronDown, Layers, Lock, Pencil, Plus, X } from 'lucide-react';
 import { Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
@@ -76,6 +76,8 @@ export default function AdminClassesPage() {
   const [trainers, setTrainers] = useState<TrainerOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewTab, setViewTab] = useState<'CATALOG' | 'SCHEDULE'>('CATALOG');
+  const [visibleScheduleCount, setVisibleScheduleCount] = useState(15);
+  const scheduleSentinelRef = useRef<HTMLDivElement | null>(null);
 
   const [showCatalogModal, setShowCatalogModal] = useState(false);
   const [catBranchId, setCatBranchId] = useState('branch_q1');
@@ -262,6 +264,7 @@ export default function AdminClassesPage() {
           );
           setShowSessionModal(false);
           setViewTab('SCHEDULE');
+          setVisibleScheduleCount(999);
           await loadData();
         }
       } else {
@@ -278,6 +281,7 @@ export default function AdminClassesPage() {
           toast.success('Đã xếp lịch ca dạy mới', `${res.data.data.name} • ${res.data.data.room}`);
           setShowSessionModal(false);
           setViewTab('SCHEDULE');
+          setVisibleScheduleCount(999);
           await loadData();
         }
       }
@@ -290,6 +294,23 @@ export default function AdminClassesPage() {
       setSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    if (viewTab !== 'SCHEDULE' || visibleScheduleCount >= sessions.length) return;
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
+    const node = scheduleSentinelRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleScheduleCount((prev) => Math.min(sessions.length, prev + 15));
+        }
+      },
+      { rootMargin: '0px 0px -16px 0px', threshold: 0.05 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [viewTab, visibleScheduleCount, sessions.length]);
 
   const handleUpdateSession = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -545,11 +566,11 @@ export default function AdminClassesPage() {
                       </td>
                     </tr>
                   ) : (
-                    sessions.map((s) => (
+                    sessions.slice(0, visibleScheduleCount).map((s) => (
                       <tr key={s.id} className="group hover:bg-[#F5F5F7]/60">
                         <td className="whitespace-nowrap px-5 py-3.5">
                           <p className="font-extrabold uppercase text-[#0A0A0A]">{s.name}</p>
-                          <p className="font-mono text-[10px] font-bold text-[#FF5500]">
+                          <p className="font-mono text-[11px] font-bold text-[#B53800]">
                             {s.category}
                           </p>
                         </td>
@@ -564,18 +585,18 @@ export default function AdminClassesPage() {
                           {s.bookedCount} / {s.capacity}
                         </td>
                         <td className="sticky right-0 whitespace-nowrap bg-white px-5 py-3.5 text-right shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)] group-hover:bg-[#F5F5F7]/60">
-                          <div className="inline-flex flex-nowrap items-center gap-1.5">
+                          <div className="inline-flex flex-nowrap items-center gap-2.5">
                             <button
                               type="button"
                               onClick={() => openEditSessionModal(s)}
-                              className="inline-flex items-center gap-1 whitespace-nowrap border border-[#0A0A0A] bg-white px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                              className="inline-flex items-center gap-1 whitespace-nowrap border border-[#0A0A0A] bg-white px-2.5 py-1.5 text-[11px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
                             >
                               <Pencil className="h-3 w-3" /> SỬA CA DẠY
                             </button>
                             <button
                               type="button"
                               onClick={() => void handleCancelSession(s)}
-                              className="inline-flex items-center gap-1 whitespace-nowrap border border-[#DC2626] bg-white px-2.5 py-1.5 text-[10px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
+                              className="inline-flex items-center gap-1 whitespace-nowrap border border-[#DC2626] bg-white px-2.5 py-1.5 text-[11px] font-extrabold uppercase text-[#DC2626] transition hover:bg-[#DC2626] hover:text-white"
                             >
                               <Lock className="h-3 w-3" /> HỦY BUỔI HỌC
                             </button>
@@ -587,6 +608,27 @@ export default function AdminClassesPage() {
                 </tbody>
               </table>
             </div>
+            {!loading && visibleScheduleCount < sessions.length && (
+              <div
+                ref={scheduleSentinelRef}
+                className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-t-[#FF5500] bg-[#F8FAFC] px-5 py-3.5"
+              >
+                <span className="font-mono text-[11px] font-bold uppercase text-zinc-700">
+                  ĐANG HIỂN THỊ {Math.min(visibleScheduleCount, sessions.length)}/{sessions.length}{' '}
+                  CA DẠY • CUỘN XUỐNG ĐỂ TẢI TIẾP
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVisibleScheduleCount((prev) => Math.min(sessions.length, prev + 15))
+                  }
+                  className="inline-flex items-center gap-1.5 border border-[#0A0A0A] bg-white px-3.5 py-1.5 font-mono text-[11px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                >
+                  <span>TẢI THÊM 15 CA</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-[#FF5500]" />
+                </button>
+              </div>
+            )}
           </div>
         )}
       </main>
