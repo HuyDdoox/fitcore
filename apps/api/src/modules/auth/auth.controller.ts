@@ -3,7 +3,6 @@ import { authService } from './auth.service.js';
 import {
   LoginSchema,
   RegisterMemberSchema,
-  RegisterOwnerSchema,
   SendRegisterOtpSchema,
   VerifyEmailLinkSchema,
   ResendActivationSchema,
@@ -295,28 +294,10 @@ export class AuthController {
 
   async register(req: Request, res: Response): Promise<void> {
     try {
-      const isOwnerSignup =
-        typeof req.body?.gymName === 'string' && req.body.gymName.trim().length > 0;
-
-      if (isOwnerSignup) {
-        const parsed = RegisterOwnerSchema.safeParse(req.body);
-        if (!parsed.success) {
-          res.status(400).json({
-            success: false,
-            message: parsed.error.issues[0]?.message || 'Dữ liệu đăng ký không hợp lệ.',
-            code: 'VALIDATION_ERROR',
-          });
-          return;
-        }
-        const result = await authService.registerOwner(parsed.data);
-        setRefreshCookie(res, result.tokens.refreshToken);
-        res.status(201).json({
-          success: true,
-          data: result,
-          message: 'Đăng ký tài khoản thành công!',
-        });
-        return;
-      }
+      await authService.assertPublicMemberSignupOnly(
+        req.body as Record<string, unknown> | undefined,
+        req.ip
+      );
 
       const parsed = RegisterMemberSchema.safeParse(req.body);
       if (!parsed.success) {

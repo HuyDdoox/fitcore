@@ -1027,6 +1027,45 @@ export class AuthService {
     return { user: toSafeUserDto(newMem), tokens, isNewUser: true };
   }
 
+  async assertPublicMemberSignupOnly(
+    rawBody: Record<string, unknown> | undefined | null,
+    ipAddress?: string
+  ): Promise<void> {
+    const hasGymName =
+      rawBody != null &&
+      rawBody.gymName !== undefined &&
+      rawBody.gymName !== null &&
+      String(rawBody.gymName).trim() !== '';
+    const hasEscalatedRole =
+      rawBody != null &&
+      rawBody.role !== undefined &&
+      rawBody.role !== null &&
+      String(rawBody.role).trim() !== '' &&
+      String(rawBody.role).trim().toUpperCase() !== 'MEMBER';
+
+    if (hasGymName || hasEscalatedRole) {
+      await auditService.log({
+        action: 'AUTH_REGISTER_ESCALATION_BLOCKED',
+        entityType: 'USER',
+        entityId:
+          typeof rawBody?.email === 'string' && rawBody.email.trim()
+            ? rawBody.email.toLowerCase().trim()
+            : 'anonymous',
+        outcome: AuditOutcome.DENIED,
+        afterJson: {
+          hasGymName,
+          attemptedRole: rawBody?.role ?? null,
+        },
+        ipAddress,
+      });
+      throw new AppError(
+        'Đăng ký công khai chỉ dành cho tài khoản Hội viên. Tài khoản Quản trị và Nhân sự bắt buộc được cấp từ trang Quản trị (/admin/staff).',
+        403,
+        'FORBIDDEN_ROLE_ESCALATION'
+      );
+    }
+  }
+
   async registerMember(input: {
     fullName: string;
     email: string;
@@ -1369,91 +1408,6 @@ export class AuthService {
     return {
       message: `Đã gửi lại email chứa đường dẫn kích hoạt tới ${emailNorm} (hiệu lực 24 giờ).`,
     };
-  }
-
-  async registerOwner(input: {
-    fullName: string;
-    email: string;
-    password: string;
-    phone?: string;
-    gymName: string;
-    gymAddress?: string;
-  }) {
-    const emailNorm = input.email.toLowerCase().trim();
-    const passwordHash = await hashPassword(input.password);
-    const dbUp = await isDatabaseReachable();
-
-    if (dbUp) {
-      const existing = await prisma.user.findUnique({ where: { email: emailNorm } });
-      if (existing) {
-        throw new Error('Email này đã được đăng ký trong hệ thống.');
-      }
-
-      const branchCode = `BR-${Date.now().toString(36).toUpperCase().slice(-5)}`;
-      const created = await prisma.$transaction(async (tx) => {
-        const branch = await tx.branch.create({
-          data: {
-            code: branchCode,
-            name: input.gymName,
-            address: input.gymAddress ?? null,
-          },
-        });
-        const newUser = await tx.user.create({
-          data: {
-            email: emailNorm,
-            passwordHash,
-            fullName: input.fullName,
-            phone: input.phone ?? null,
-            role: Role.SUPER_ADMIN,
-            isActive: true,
-          },
-        });
-        await tx.userBranchRole.create({
-          data: {
-            userId: newUser.id,
-            branchId: branch.id,
-            role: Role.SUPER_ADMIN,
-          },
-        });
-        return { user: newUser, branchId: branch.id };
-      });
-
-      const userRecord: UserRecord = {
-        ...created.user,
-        role: created.user.role as Role,
-        branchIds: [created.branchId],
-      };
-      const tokens = this.issueTokens(userRecord);
-      await prisma.user.update({
-        where: { id: userRecord.id },
-        data: { refreshTokenHash: sha256(tokens.refreshToken) },
-      });
-
-      return { user: toSafeUserDto(userRecord), tokens };
-    }
-
-    if (inMemoryUsers.has(emailNorm)) {
-      throw new Error('Email này đã được đăng ký trong hệ thống.');
-    }
-
-    const now = new Date();
-    const newUser: UserRecord = {
-      id: `usr_${Date.now()}`,
-      email: emailNorm,
-      passwordHash,
-      fullName: input.fullName,
-      phone: input.phone ?? null,
-      role: Role.SUPER_ADMIN,
-      branchIds: ['branch_q1'],
-      isActive: true,
-      createdAt: now,
-      updatedAt: now,
-    };
-    const tokens = this.issueTokens(newUser);
-    newUser.refreshTokenHash = sha256(tokens.refreshToken);
-    inMemoryUsers.set(emailNorm, newUser);
-
-    return { user: toSafeUserDto(newUser), tokens };
   }
 
   async refreshToken(token: string) {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-export { RegisterOwnerSchema, LoginSchema, RefreshTokenSchema } from '@gympilot/shared';
+export { LoginSchema, RefreshTokenSchema } from '@gympilot/shared';
 
 export const RegisterMemberSchema = z.object({
   fullName: z.string().min(2, 'Họ và tên phải có ít nhất 2 ký tự.').max(100),
