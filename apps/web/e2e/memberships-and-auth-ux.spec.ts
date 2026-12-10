@@ -262,38 +262,49 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
   }) => {
     await page.setViewportSize({ width: 1366, height: 850 });
 
-    // 1. /spaces: Only Section 01 mounts at scrollY=0; scrolling unlocks 02 -> 03 -> 04 sequentially
+    // 1. /spaces: Continuous 10-notch mouse-wheel momentum burst (~450ms) MUST open ONLY Section 02 (zero cascade to 03/04!)
     await page.goto('/spaces', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('story-section-01')).toBeVisible();
     await expect(page.getByTestId('story-section-02')).toHaveCount(0);
     await expect(page.getByTestId('story-section-03')).toHaveCount(0);
     await expect(page.getByTestId('story-section-04')).toHaveCount(0);
 
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    for (let i = 0; i < 10; i += 1) {
+      await page.mouse.wheel(0, 220);
+      await page.waitForTimeout(45);
+    }
     await expect(page.getByTestId('story-section-02')).toBeVisible();
     await expect(page.getByTestId('story-section-03')).toHaveCount(0);
     await expect(page.getByTestId('story-section-04')).toHaveCount(0);
 
+    // Pause until scroll momentum stops (idle), then 2nd wheel burst opens ONLY Section 03
     await page.waitForTimeout(420);
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    for (let i = 0; i < 10; i += 1) {
+      await page.mouse.wheel(0, 220);
+      await page.waitForTimeout(45);
+    }
     await expect(page.getByTestId('story-section-03')).toBeVisible();
     await expect(page.getByTestId('story-section-04')).toHaveCount(0);
 
+    // Pause until idle, then 3rd scroll opens Section 04
     await page.waitForTimeout(420);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByTestId('story-section-04')).toBeVisible();
 
-    // 2. / (Home): Only Stage 1 Hero mounts at scrollY=0; scrolling unlocks Reviews -> Metrics sequentially (zero cascade)
+    // 2. / (Home): Continuous 10-notch mouse-wheel burst opens ONLY Reviews (240px short section), NEVER cascades to Metrics!
     await page.goto('/', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('home-reviews-section')).toHaveCount(0);
     await expect(page.getByTestId('home-metrics-section')).toHaveCount(0);
 
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    for (let i = 0; i < 10; i += 1) {
+      await page.mouse.wheel(0, 220);
+      await page.waitForTimeout(45);
+    }
     await expect(page.getByTestId('home-reviews-section')).toBeVisible();
     await expect(page.getByTestId('home-metrics-section')).toHaveCount(0);
 
     await page.waitForTimeout(420);
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.mouse.wheel(0, 320);
     await expect(page.getByTestId('home-metrics-section')).toBeVisible();
 
     // 3. /trainers: Only Row 0 (3 PT cards) mounts at scrollY=0; scrolling unlocks Row 1 (6) -> Row 2 (9)

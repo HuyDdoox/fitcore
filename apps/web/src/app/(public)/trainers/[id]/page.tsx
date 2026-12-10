@@ -122,6 +122,7 @@ export default function PublicTrainerDetailPage() {
   const [trainer, setTrainer] = useState<TrainerDetailData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [stage2Revealed, setStage2Revealed] = useState(false);
 
   // Member PT Quota & 3-tier PT_PACK Plans (Day / Week / Month)
   const [ptQuota, setPtQuota] = useState<MemberOverviewPtQuota['activePtMembership']>(null);
@@ -409,6 +410,7 @@ export default function PublicTrainerDetailPage() {
             <ScrollRevealSection
               surface="dark"
               gateLabel="CUỘN XUỐNG ĐỂ XEM CHUYÊN MÔN & LỊCH DẠY CỦA HLV"
+              onReveal={() => setStage2Revealed(true)}
             >
             <section className="border border-[#262626] bg-[#161616] p-6">
               <div className="flex items-center gap-2 border-b border-[#262626] pb-3">
@@ -517,9 +519,10 @@ export default function PublicTrainerDetailPage() {
             </section>
             </ScrollRevealSection>
 
-            {/* Stage 3 (Scroll-to-Load): Full Trainee Reviews Section */}
+            {/* Stage 3 (Chained Scroll-to-Load): Full Trainee Reviews Section */}
             <ScrollRevealSection
               surface="dark"
+              enabled={stage2Revealed}
               gateLabel={`CUỘN TIẾP ĐỂ XEM ĐÁNH GIÁ CỦA HỌC VIÊN (${trainer.reviews.length})`}
             >
             <section className="border border-[#262626] bg-[#161616] p-6">

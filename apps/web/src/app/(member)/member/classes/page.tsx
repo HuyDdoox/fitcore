@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
@@ -27,6 +27,7 @@ import { FitTag } from '@/components/ui/FitTag';
 import { ClassRowSkeletonList } from '@/components/ui/FitCoreSkeletons';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
+import { useIntersectionSentinel } from '@/lib/use-lazy-slice';
 
 interface ApiSession {
   id: string;
@@ -168,7 +169,6 @@ export default function MemberClassesPage() {
     toVnDayKey(Date.now())
   );
   const [visibleCount, setVisibleCount] = useState(LIST_BATCH_SIZE);
-  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const {
     data: sessions = [],
@@ -318,22 +318,14 @@ export default function MemberClassesPage() {
   );
   const hasMoreSessions = visibleCount < filtered.length;
 
-  useEffect(() => {
-    if (viewMode !== 'LIST' || !hasMoreSessions) return;
-    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
-    const node = loadMoreRef.current;
-    if (!node) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setVisibleCount((prev) => Math.min(filtered.length, prev + LIST_BATCH_SIZE));
-        }
-      },
-      { rootMargin: '0px 0px -16px 0px', threshold: 0.05 }
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [viewMode, hasMoreSessions, filtered.length]);
+  const loadMoreRef = useIntersectionSentinel({
+    onIntersect: () => {
+      setVisibleCount((prev) => Math.min(filtered.length, prev + LIST_BATCH_SIZE));
+    },
+    enabled: viewMode === 'LIST' && hasMoreSessions,
+    rootMargin: '0px 0px -16px 0px',
+    stepLocked: true,
+  });
 
   const sessionsByDayKey = useMemo(() => {
     const map = new Map<string, UiClass[]>();

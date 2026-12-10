@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CalendarDays, ChevronDown, Layers, Lock, Pencil, Plus, X } from 'lucide-react';
 import { Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
+import { useIntersectionSentinel } from '@/lib/use-lazy-slice';
 import { ExpandableText } from '@/components/ui/ExpandableText';
 import { FitTag } from '@/components/ui/FitTag';
 import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
@@ -77,7 +78,6 @@ export default function AdminClassesPage() {
   const [loading, setLoading] = useState(true);
   const [viewTab, setViewTab] = useState<'CATALOG' | 'SCHEDULE'>('CATALOG');
   const [visibleScheduleCount, setVisibleScheduleCount] = useState(15);
-  const scheduleSentinelRef = useRef<HTMLDivElement | null>(null);
 
   const [showCatalogModal, setShowCatalogModal] = useState(false);
   const [catBranchId, setCatBranchId] = useState('branch_q1');
@@ -295,22 +295,14 @@ export default function AdminClassesPage() {
     }
   };
 
-  useEffect(() => {
-    if (viewTab !== 'SCHEDULE' || visibleScheduleCount >= sessions.length) return;
-    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
-    const node = scheduleSentinelRef.current;
-    if (!node) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setVisibleScheduleCount((prev) => Math.min(sessions.length, prev + 15));
-        }
-      },
-      { rootMargin: '0px 0px -16px 0px', threshold: 0.05 }
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [viewTab, visibleScheduleCount, sessions.length]);
+  const scheduleSentinelRef = useIntersectionSentinel({
+    onIntersect: () => {
+      setVisibleScheduleCount((prev) => Math.min(sessions.length, prev + 15));
+    },
+    enabled: viewTab === 'SCHEDULE' && visibleScheduleCount < sessions.length,
+    rootMargin: '0px 0px -16px 0px',
+    stepLocked: true,
+  });
 
   const handleUpdateSession = async (e: React.FormEvent) => {
     e.preventDefault();
