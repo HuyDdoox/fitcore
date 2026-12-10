@@ -29,7 +29,10 @@ const FALLBACK_LOCATIONS: FooterBranchItem[] = [
   },
 ];
 
-export function PublicFooter({ onScrollTop }: { onScrollTop?: () => void } = {}) {
+export function PublicFooter({
+  onScrollTop,
+  compact = false,
+}: { onScrollTop?: () => void; compact?: boolean } = {}) {
   const [branches, setBranches] = useState(FALLBACK_LOCATIONS);
 
   useEffect(() => {
@@ -45,8 +48,12 @@ export function PublicFooter({ onScrollTop }: { onScrollTop?: () => void } = {})
 
   return (
     <footer className="border-t border-[#262626] bg-[#0A0A0A] text-white">
-      <div className="mx-auto grid max-w-7xl gap-10 px-6 py-12 md:grid-cols-12">
-        <div className="space-y-4 md:col-span-4">
+      <div
+        className={`mx-auto grid max-w-7xl px-6 md:grid-cols-12 ${
+          compact ? 'gap-6 py-5' : 'gap-10 py-12'
+        }`}
+      >
+        <div className={`${compact ? 'space-y-2.5' : 'space-y-4'} md:col-span-4`}>
           <FitCoreLogo href="/" />
           <p className="text-xs leading-relaxed text-zinc-400">
             Hệ thống phòng tập kiến trúc tối giản chuẩn thi đấu, tích hợp thẻ Check-in QR không chạm,
@@ -54,71 +61,83 @@ export function PublicFooter({ onScrollTop }: { onScrollTop?: () => void } = {})
           </p>
         </div>
 
-        <div className="space-y-3 md:col-span-3">
+        <div className={`${compact ? 'space-y-2' : 'space-y-3'} md:col-span-3`}>
           <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#FF5500]">
             KHÁM PHÁ FITCORE
           </p>
-          <ul className="space-y-1.5 text-xs font-semibold text-zinc-300">
+          <ul
+            className={`${
+              compact
+                ? 'grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]'
+                : 'space-y-1.5 text-xs'
+            } font-semibold text-zinc-300`}
+          >
             <li>
-              <Link href="/spaces" className="inline-block px-2 py-1 transition hover:text-white">
+              <Link href="/spaces" className="inline-block px-1.5 py-0.5 transition hover:text-white">
                 Không gian Studio
               </Link>
             </li>
             <li>
-              <Link href="/equipment" className="inline-block px-2 py-1 transition hover:text-white">
+              <Link href="/equipment" className="inline-block px-1.5 py-0.5 transition hover:text-white">
                 Hệ thống Thiết bị
               </Link>
             </li>
             <li>
-              <Link href="/trainers" className="inline-block px-2 py-1 transition hover:text-white">
-                Đội ngũ HLV Chuyên nghiệp
+              <Link href="/trainers" className="inline-block px-1.5 py-0.5 transition hover:text-white">
+                Đội ngũ HLV
               </Link>
             </li>
             <li>
-              <Link href="/memberships" className="inline-block px-2 py-1 transition hover:text-white">
-                Bảng giá Gói hội viên
+              <Link href="/memberships" className="inline-block px-1.5 py-0.5 transition hover:text-white">
+                Bảng giá Gói tập
               </Link>
             </li>
             <li>
-              <Link href="/community" className="inline-block px-2 py-1 transition hover:text-white">
-                Cộng đồng &amp; Cẩm nang
+              <Link href="/community" className="inline-block px-1.5 py-0.5 transition hover:text-white">
+                Cộng đồng
               </Link>
             </li>
             <li>
-              <Link href="/login" className="inline-block px-2 py-1 transition hover:text-white">
-                Đăng nhập Member / Staff Portal
+              <Link href="/login" className="inline-block px-1.5 py-0.5 transition hover:text-white">
+                Member Portal
               </Link>
             </li>
           </ul>
         </div>
 
-        <div className="space-y-3 md:col-span-5">
+        <div className={`${compact ? 'space-y-2' : 'space-y-3'} md:col-span-5`}>
           <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#FF5500]">
             HỆ THỐNG CHI NHÁNH ĐANG HOẠT ĐỘNG
           </p>
-          <div className="space-y-3">
+          <div
+            className={
+              compact && branches.length > 1 ? 'grid gap-2.5 sm:grid-cols-2' : 'space-y-3'
+            }
+          >
             {branches.map((b) => (
               <div
                 key={b.id}
-                className="border border-[#262626] bg-[#161616] p-4 text-xs text-zinc-300"
+                className={`border border-[#262626] bg-[#161616] text-xs text-zinc-300 ${
+                  compact ? 'p-2.5' : 'p-4'
+                }`}
               >
-                <p className="font-extrabold uppercase text-white">
+                <p className="truncate font-extrabold uppercase text-white">
                   {b.name}{' '}
-                  <span className="ml-1.5 font-mono text-[11px] text-[#FF5500]">{b.code}</span>
+                  <span className="ml-1 font-mono text-[11px] text-[#FF5500]">{b.code}</span>
                 </p>
                 {b.address && (
-                  <p className="mt-1.5 flex items-start gap-2 text-zinc-400">
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
-                    <span>{b.address}</span>
+                  <p className="mt-1 flex items-start gap-1.5 text-[11px] text-zinc-400">
+                    <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[#FF5500]" />
+                    <span className={compact ? 'line-clamp-1' : ''}>{b.address}</span>
                   </p>
                 )}
-                <div className="mt-1.5 flex flex-wrap gap-4 font-mono text-[11px] text-zinc-400">
+                <div className="mt-1 flex flex-wrap gap-3 font-mono text-[11px] text-zinc-400">
                   {b.phone && (
-                    <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1">
                       <Phone className="h-3 w-3 text-[#FF5500]" /> {b.phone}
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1">
                     <Clock className="h-3 w-3 text-[#FF5500]" /> {b.openTime ?? '05:30'} –{' '}
                     {b.closeTime ?? '22:30'}
                   </span>
@@ -129,7 +148,7 @@ export function PublicFooter({ onScrollTop }: { onScrollTop?: () => void } = {})
         </div>
       </div>
 
-      <div className="border-t border-[#262626] px-6 py-4">
+      <div className={`border-t border-[#262626] px-6 ${compact ? 'py-2.5' : 'py-4'}`}>
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
           <span>© 2026 FITCORE STUDIO VIETNAM</span>
           <div className="flex items-center gap-4">

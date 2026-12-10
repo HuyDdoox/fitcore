@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, type Variants } from 'framer-motion';
 import { ArrowUp, ChevronDown, ChevronUp } from 'lucide-react';
 
 export interface FitCoreDeckSection {
@@ -18,14 +18,49 @@ export interface FitCoreSectionDeckProps {
   activeIndex?: number;
   onActiveIndexChange?: (index: number) => void;
   surface?: 'dark' | 'light';
+  pinnedTopBar?: ReactNode;
   extraLeftAction?: ReactNode;
   extraRightAction?: ReactNode;
   testId?: string;
 }
 
 const DECK_IDLE_MS = 380;
-const DECK_MIN_GAP_MS = 720;
+const DECK_MIN_GAP_MS = 760;
 const INNER_BOUNDARY_PAUSE_MS = 160;
+
+const stageVariants: Variants = {
+  initial: (dir: number) => ({
+    opacity: 0,
+    y: dir >= 0 ? 56 : -56,
+    scale: 0.986,
+    filter: 'blur(5px)',
+  }),
+  animate: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    filter: 'blur(0px)',
+    transition: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
+    transitionEnd: { filter: 'none', transform: 'none' },
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    y: dir >= 0 ? -44 : 44,
+    scale: 0.988,
+    filter: 'blur(3px)',
+    transition: { duration: 0.18, ease: [0.4, 0, 1, 1] },
+  }),
+};
+
+const reducedStageVariants: Variants = {
+  initial: { opacity: 0 },
+  animate: {
+    opacity: 1,
+    transition: { duration: 0.15 },
+    transitionEnd: { filter: 'none', transform: 'none' },
+  },
+  exit: { opacity: 0, transition: { duration: 0.12 } },
+};
 
 /**
  * FitCoreSectionDeck — Exclusive Single-Section Viewport Stage.
@@ -47,10 +82,12 @@ export function FitCoreSectionDeck({
   activeIndex: controlledIndex,
   onActiveIndexChange,
   surface = 'dark',
+  pinnedTopBar,
   extraLeftAction,
   extraRightAction,
   testId = 'fitcore-section-deck',
 }: FitCoreSectionDeckProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [internalIndex, setInternalIndex] = useState(initialIndex);
   const [direction, setDirection] = useState<1 | -1>(1);
 
@@ -316,47 +353,81 @@ export function FitCoreSectionDeck({
         isLight ? 'bg-[#E8ECF2] text-[#0A0A0A]' : 'bg-[#0A0A0A] text-white'
       }`}
     >
+      {/* Optional Pinned Top Bar (e.g. Fixed Trainers Filter Header — 0px shift across sections) */}
+      {pinnedTopBar && (
+        <div data-testid="fitcore-pinned-top-bar" className="z-20 shrink-0">
+          {pinnedTopBar}
+        </div>
+      )}
+
       {/* Exclusive Single-Section Stage — ONLY activeSection is mounted in the DOM */}
       <div
         ref={viewportRef}
         data-testid="fitcore-deck-viewport"
-        className="fitcore-scroll relative min-h-0 flex-1 overflow-y-auto"
+        className="fitcore-scroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
       >
-        {activeSection && (
-          <motion.div
-            key={activeSection.id}
-            initial={{ opacity: 0, y: direction >= 0 ? 28 : -28 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-            className="relative flex min-h-full w-full flex-col"
-          >
+        <AnimatePresence mode="wait" initial={false} custom={direction}>
+          {activeSection && (
             <motion.div
-              aria-hidden="true"
-              initial={{ scaleX: 0, opacity: 0.95 }}
-              animate={{ scaleX: 1, opacity: 0 }}
-              transition={{ duration: 0.72, ease: 'easeOut' }}
-              className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[2px] origin-left bg-[#FF5500]"
-            />
-            {activeSection.content}
-          </motion.div>
-        )}
+              key={activeSection.id}
+              custom={direction}
+              variants={prefersReducedMotion ? reducedStageVariants : stageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="relative flex min-h-full w-full flex-col will-change-transform"
+            >
+              {!prefersReducedMotion && (
+                <>
+                  <motion.div
+                    aria-hidden="true"
+                    initial={{ scaleX: 0, opacity: 1 }}
+                    animate={{ scaleX: 1, opacity: 0 }}
+                    transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                    className={`pointer-events-none absolute inset-x-0 z-30 h-[3px] origin-left bg-[#FF5500] ${
+                      direction >= 0 ? 'top-0' : 'bottom-0'
+                    }`}
+                  />
+                  <motion.div
+                    aria-hidden="true"
+                    initial={{ opacity: 0.85 }}
+                    animate={{ opacity: 0 }}
+                    transition={{ duration: 0.46, ease: 'easeOut' }}
+                    className={`pointer-events-none absolute inset-0 z-20 ${
+                      direction >= 0
+                        ? 'bg-gradient-to-t from-[#FF5500]/10 via-transparent to-transparent'
+                        : 'bg-gradient-to-b from-[#FF5500]/10 via-transparent to-transparent'
+                    }`}
+                  />
+                </>
+              )}
+              {activeSection.content}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Slim Pinned Stage Controller Bar */}
-      <div className="shrink-0 border-t border-[#262626] bg-[#0A0A0A] px-4 py-2 text-zinc-200 sm:px-6">
+      <div className="shrink-0 border-t border-[#262626] bg-[#0A0A0A] px-4 py-1.5 text-zinc-200 sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5">
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             {extraLeftAction}
             {activeSection && (
-              <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider">
+              <motion.div
+                key={`${safeIndex}-${activeSection.id}`}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: direction >= 0 ? 7 : -7 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider"
+              >
                 <span className="bg-[#FF5500] px-2 py-0.5 font-extrabold text-[#0A0A0A]">
                   {String(safeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
                 </span>
                 <span className="truncate text-zinc-200">{activeSection.label}</span>
-              </div>
+              </motion.div>
             )}
             {!activeSection?.hasEmbeddedFooter && (
-              <span className="font-mono text-[11px] text-zinc-400">
+              <span className="font-mono text-xs text-zinc-400">
                 © 2026 FITCORE STUDIO VIETNAM
               </span>
             )}

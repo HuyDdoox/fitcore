@@ -287,15 +287,16 @@ export default function PublicHomePage() {
       label: 'TRƯNG BÀY TRỌNG TÂM',
       content: (
         <section className="flex flex-1 flex-col justify-center bg-[#0A0A0A]">
-          <div className="mx-auto grid w-full max-w-7xl border-y border-[#262626] lg:h-[min(480px,calc(100vh-var(--fc-header-offset,65px)-84px))] lg:grid-cols-12 lg:overflow-hidden">
+          <div className="mx-auto grid w-full max-w-7xl border-y border-[#262626] lg:h-[min(440px,calc(100vh-var(--fc-header-offset,65px)-56px))] lg:grid-cols-12 lg:overflow-hidden">
             {/* Left Hero Copy — fixed vertical budget so height never jumps */}
             <div
-              className="flex min-h-[360px] flex-col justify-between border-b border-[#262626] px-6 py-7 lg:col-span-5 lg:h-full lg:min-h-0 lg:border-b-0 lg:border-r lg:px-8 lg:py-8"
+              data-fc-stagger="1"
+              className="flex min-h-[300px] flex-col justify-between border-b border-[#262626] px-6 py-5 lg:col-span-5 lg:h-full lg:min-h-0 lg:border-b-0 lg:border-r lg:px-8 lg:py-6"
               onMouseEnter={() => setPaused(true)}
               onMouseLeave={() => setPaused(false)}
             >
               <div>
-                <div className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-zinc-400">
+                <div className="mb-2.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-zinc-400">
                   <span className="font-mono text-[#FF5500]">
                     {String(activeBanner.sortOrder).padStart(2, '0')} / {String(banners.length).padStart(2, '0')}
                   </span>
@@ -303,7 +304,7 @@ export default function PublicHomePage() {
                   <span className="truncate">{activeBanner.tabLabel}</span>
                 </div>
 
-                <h1 className="line-clamp-4 min-h-[88px] text-[clamp(1.45rem,2vw,2rem)] font-extrabold uppercase leading-[1.3] tracking-tight text-balance">
+                <h1 className="line-clamp-4 min-h-[76px] text-[clamp(1.4rem,2vw,1.95rem)] font-extrabold uppercase leading-[1.28] tracking-tight text-balance">
                   <span className={`block text-white ${activeBanner.headlineWhite.length <= 20 ? 'sm:whitespace-nowrap' : ''}`}>
                     {activeBanner.headlineWhite}
                   </span>
@@ -312,21 +313,21 @@ export default function PublicHomePage() {
                   </span>
                 </h1>
 
-                <p className="mt-3 line-clamp-3 min-h-[58px] max-w-md text-sm leading-relaxed text-zinc-400">
+                <p className="mt-2 line-clamp-3 min-h-[48px] max-w-md text-xs leading-relaxed text-zinc-400 sm:text-sm">
                   {activeBanner.description}
                 </p>
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-wider sm:flex-nowrap">
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-wider sm:flex-nowrap">
                 <Link
                   href={resolvedCtaHref}
-                  className="inline-flex items-center gap-2 whitespace-nowrap bg-[#FF5500] px-5 py-3 text-[#0A0A0A] transition hover:bg-[#E04B00]"
+                  className="inline-flex items-center gap-2 whitespace-nowrap bg-[#FF5500] px-5 py-2.5 text-[#0A0A0A] transition hover:bg-[#E04B00]"
                 >
                   {activeBanner.ctaLabel} <ArrowRight className="h-4 w-4 shrink-0" />
                 </Link>
                 <Link
                   href="/memberships#trial"
-                  className="inline-flex items-center gap-2 whitespace-nowrap border border-[#262626] bg-transparent px-5 py-3 text-white transition hover:border-[#FF5500] hover:text-[#FF5500]"
+                  className="inline-flex items-center gap-2 whitespace-nowrap border border-[#262626] bg-transparent px-5 py-2.5 text-white transition hover:border-[#FF5500] hover:text-[#FF5500]"
                 >
                   TẬP THỬ 0₫
                 </Link>
@@ -335,6 +336,7 @@ export default function PublicHomePage() {
 
             {/* Center Full-Bleed Architectural Photo */}
             <div
+              data-fc-stagger="2"
               role="button"
               tabIndex={0}
               aria-label={`Khám phá ${activeBanner.tabLabel}`}
@@ -377,7 +379,7 @@ export default function PublicHomePage() {
             </div>
 
             {/* Right 01–04 Fixed-Height Interactive Tab Stack */}
-            <div className="grid grid-rows-4 divide-y divide-[#262626] lg:col-span-3 lg:h-full">
+            <div data-fc-stagger="3" className="grid grid-rows-4 divide-y divide-[#262626] lg:col-span-3 lg:h-full">
               {banners.slice(0, 4).map((item, idx) => {
                 const isActive = idx === safeIndex;
                 const targetHref = resolveLandingHref(item);
@@ -432,9 +434,12 @@ export default function PublicHomePage() {
       content: (
         <section
           data-testid="home-reviews-section"
-          className="flex flex-1 flex-col justify-center overflow-hidden bg-[#0A0A0A] py-8"
+          className="flex flex-1 flex-col justify-center overflow-hidden bg-[#0A0A0A] py-5"
         >
-          <div className="mx-auto mb-5 flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-6 text-[11px] font-bold uppercase tracking-widest">
+          <div
+            data-fc-stagger="1"
+            className="mx-auto mb-4 flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-6 text-[11px] font-bold uppercase tracking-widest"
+          >
             <span className="inline-flex items-center gap-2 text-zinc-300">
               <span className="h-2 w-2 bg-[#FF5500]" />
               ĐÁNH GIÁ TỐT TỪ HỘI VIÊN ĐÃ MUA GÓI
@@ -447,7 +452,10 @@ export default function PublicHomePage() {
             </Link>
           </div>
           {(payload?.featuredReviews?.length ?? 0) > 0 ? (
-            <div className="mx-auto flex w-full max-w-7xl snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2">
+            <div
+              data-fc-stagger="2"
+              className="mx-auto flex w-full max-w-7xl snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2"
+            >
               {(payload?.featuredReviews ?? []).map((rev) => (
                 <Link
                   key={rev.id}
@@ -503,30 +511,33 @@ export default function PublicHomePage() {
         <div className="flex flex-1 flex-col justify-between bg-[#0A0A0A]">
           <section
             data-testid="home-metrics-section"
-            className="flex flex-1 flex-col justify-center border-b border-[#262626] px-6 py-10"
+            className="flex flex-1 flex-col justify-center border-b border-[#262626] px-6 py-4"
           >
-            <div className="mx-auto mb-6 w-full max-w-7xl text-center">
+            <div data-fc-stagger="1" className="mx-auto mb-3 w-full max-w-7xl text-center">
               <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
                 HỆ THỐNG FITCORE STUDIO • VẬN HÀNH THỜI GIAN THỰC
               </p>
-              <h2 className="mt-2 text-2xl font-extrabold uppercase tracking-tight text-white sm:text-3xl">
+              <h2 className="mt-1 text-xl font-extrabold uppercase tracking-tight text-white sm:text-2xl">
                 CHỈ SỐ QUY MÔ &amp; HỘI VIÊN TOÀN HỆ THỐNG
               </h2>
             </div>
-            <div className="mx-auto grid w-full max-w-7xl grid-cols-2 divide-x divide-y divide-[#262626] border border-[#262626] bg-[#161616] md:grid-cols-4 md:divide-y-0">
+            <div
+              data-fc-stagger="2"
+              className="mx-auto grid w-full max-w-7xl grid-cols-2 divide-x divide-y divide-[#262626] border border-[#262626] bg-[#161616] md:grid-cols-4 md:divide-y-0"
+            >
               {stats.map((stat) => (
-                <div key={stat.label} className="px-6 py-8 text-center">
-                  <p className="text-3xl font-extrabold tabular-nums text-[#FF5500] sm:text-4xl">
+                <div key={stat.label} className="px-5 py-4 text-center">
+                  <p className="text-2xl font-extrabold tabular-nums text-[#FF5500] sm:text-3xl">
                     {stat.value}
                   </p>
-                  <p className="mt-1.5 text-xs font-bold uppercase tracking-widest text-zinc-300">
+                  <p className="mt-1 text-[11px] font-bold uppercase tracking-widest text-zinc-300">
                     {stat.label}
                   </p>
                 </div>
               ))}
             </div>
           </section>
-          <PublicFooter onScrollTop={() => setDeckIndex(0)} />
+          <PublicFooter compact onScrollTop={() => setDeckIndex(0)} />
         </div>
       ),
     },

@@ -206,3 +206,35 @@ select:not(:disabled):not(.fc-no-brutal):is(:active, :focus),
   box-shadow: 0 0 0 2px var(--fc-active-color), 4px 4px 0px 0px var(--fc-active-color);
   transform: translate(-1px, -1px);
 }
+
+/* ==========================================================================
+   FitCore Section Deck — Staggered Inner Cascade (GPU-only, ends transform:none)
+   ========================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes fcDeckStaggerIn {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 16px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  [data-fc-stagger] {
+    animation: fcDeckStaggerIn 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  [data-fc-stagger="1"] {
+    animation-delay: 45ms;
+  }
+
+  [data-fc-stagger="2"] {
+    animation-delay: 95ms;
+  }
+
+  [data-fc-stagger="3"] {
+    animation-delay: 145ms;
+  }
+}
