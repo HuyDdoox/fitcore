@@ -240,12 +240,32 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     const saveShadow = await saveBtn.evaluate((el) => window.getComputedStyle(el).boxShadow);
     expect(saveShadow).not.toContain('inset');
 
-    // 5. /trainers card -> hovering portrait inside card produces ZERO inner border on photo link, ONLY outer card frame
+    // 5. /trainers logged-in header has NO redundant sub-bar (<= 68px) & PT card reveals details ONLY on hover (0px height shift)
     await page.goto('/trainers', { waitUntil: 'networkidle' });
+    await expect(page.getByText('Đang đăng nhập:')).toHaveCount(0);
+    const loggedInHeaderBox = await page.locator('header').first().boundingBox();
+    expect(loggedInHeaderBox).not.toBeNull();
+    expect(loggedInHeaderBox!.height).toBeLessThanOrEqual(68);
+
     const firstTrainerCard = page.locator('article').first();
     await expect(firstTrainerCard).toBeVisible();
+    const cardBoxBefore = await firstTrainerCard.boundingBox();
+    expect(cardBoxBefore).not.toBeNull();
+
+    const firstHoverDrawer = firstTrainerCard.getByTestId('trainer-hover-drawer');
+    await expect
+      .poll(() => firstHoverDrawer.evaluate((el) => window.getComputedStyle(el).opacity))
+      .toBe('0');
+
     const portraitLink = firstTrainerCard.locator('a.fc-no-brutal').first();
     await portraitLink.hover();
+    await expect
+      .poll(() => firstHoverDrawer.evaluate((el) => window.getComputedStyle(el).opacity))
+      .toBe('1');
+    const cardBoxAfter = await firstTrainerCard.boundingBox();
+    expect(cardBoxAfter).not.toBeNull();
+    expect(Math.abs(cardBoxAfter!.height - cardBoxBefore!.height)).toBeLessThanOrEqual(1);
+
     await expect
       .poll(() => firstTrainerCard.evaluate((el) => window.getComputedStyle(el).boxShadow))
       .toContain('rgb(255, 85, 0)');
@@ -258,7 +278,7 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     expect(trainerCardFx.innerShadow).toBe('none');
     expect(trainerCardFx.cardShadow).toContain('rgb(255, 85, 0)');
 
-    // Orange CTA button inside dark trainer card -> Pure White opposite-contrast outer border, ZERO inset
+    // Orange CTA button inside dark trainer card hover drawer -> Pure White opposite-contrast outer border, ZERO inset
     const trainerCta = firstTrainerCard.locator('a', { hasText: 'XEM ĐÁNH GIÁ & BOOK PT' });
     await trainerCta.hover();
     await expect
