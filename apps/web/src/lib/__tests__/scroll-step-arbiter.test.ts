@@ -65,10 +65,13 @@ describe('ScrollStepArbiter (1-scroll-gesture = strictly 1 section)', () => {
     // MUST have unlocked STRICTLY 1 section across the entire 5-notch human roll!
     expect(unlocked).toEqual(['section-02']);
     expect(arbiter.isLocked()).toBe(true);
+    // Overshoot guard MUST still be active even after notch #4 (660ms) and notch #5 (880ms)
+    expect(arbiter.isOvershootGuarding()).toBe(true);
 
     // Wait until hand stops completely (>= 450ms quiet after last notch)
     vi.advanceTimersByTime(300);
     expect(arbiter.isLocked()).toBe(false);
+    expect(arbiter.isOvershootGuarding()).toBe(false);
 
     // Still zero auto-cascade while idle!
     g2.notifyIntersection();

@@ -82,6 +82,7 @@ export class ScrollStepArbiter {
   private lastActivityAt = 0;
   private pendingIntentAt = 0;
   private alignHoldUntil = 0;
+  private overshootGuardActive = false;
   private restingScrollY = 0;
   private touchStartY: number | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -108,6 +109,10 @@ export class ScrollStepArbiter {
     return this.nowFn() < this.alignHoldUntil;
   }
 
+  public isOvershootGuarding(): boolean {
+    return this.overshootGuardActive && this.lockedUntilIdle;
+  }
+
   public reset(): void {
     if (this.idleTimer !== null) {
       clearTimeout(this.idleTimer);
@@ -118,6 +123,7 @@ export class ScrollStepArbiter {
     this.lastActivityAt = 0;
     this.pendingIntentAt = 0;
     this.alignHoldUntil = 0;
+    this.overshootGuardActive = false;
     this.touchStartY = null;
     this.restingScrollY = this.getScrollYFn();
     this.lastPathname = this.getPathnameFn();
@@ -163,6 +169,7 @@ export class ScrollStepArbiter {
     this.syncPathnameIfChanged();
     const now = this.nowFn();
     this.alignHoldUntil = Math.max(this.alignHoldUntil, now + durationMs);
+    this.overshootGuardActive = true;
   }
 
   public handleWheelInput(deltaY: number): void {
@@ -259,6 +266,7 @@ export class ScrollStepArbiter {
       }
       this.idleTimer = null;
       this.lockedUntilIdle = false;
+      this.overshootGuardActive = false;
       this.pendingIntentAt = 0;
       this.restingScrollY = this.getScrollYFn();
     }, delay);
@@ -319,9 +327,9 @@ export class ScrollStepArbiter {
 
   private readonly onWindowWheel = (e: WheelEvent) => {
     if (this.shouldIgnoreTarget(e.target)) return;
-    // During the brief 520ms entrance glide right after unlocking a new section, absorb
-    // residual downward wheel notches so they cannot cancel the glide or overshoot the section.
-    if (e.deltaY > 0 && this.nowFn() < this.alignHoldUntil && e.cancelable) {
+    // While an auto-aligned section is settling and the user is still continuing the same
+    // multi-notch wheel roll, prevent downward overshoot until the hand pauses to idle.
+    if (e.deltaY > 0 && this.overshootGuardActive && this.lockedUntilIdle && e.cancelable) {
       e.preventDefault();
       this.bumpActivity();
       return;
