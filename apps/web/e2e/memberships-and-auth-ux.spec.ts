@@ -314,8 +314,17 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     // Test exact Windows 11 Edge laptop inner viewport (1366x600 after bookmarks + tab bar)
     await page.setViewportSize({ width: 1366, height: 600 });
 
-    // 1. /spaces: Fits 100% in 1 view; 5 human physical wheel notches MUST unmount Section 01 and display ONLY Section 02
+    // 1. /spaces: Page numbers appear ONLY on the left vertical rail (zero in bottom bar); fits 100% in 1 view
     await page.goto('/spaces', { waitUntil: 'networkidle' });
+    const sideRail = page.getByTestId('deck-side-rail');
+    await expect(sideRail).toBeVisible();
+    const sideRailBox = await sideRail.boundingBox();
+    expect(sideRailBox).not.toBeNull();
+    expect(sideRailBox!.x).toBeLessThanOrEqual(32);
+    await expect(
+      page.getByTestId('deck-bottom-bar').locator('[data-testid^="deck-step-"]')
+    ).toHaveCount(0);
+
     await expect(page.getByTestId('fitcore-section-deck')).toHaveAttribute(
       'data-active-section-index',
       '0'
@@ -449,5 +458,21 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.getByTestId('community-bottom-cta')).toBeVisible();
     await expect(page.locator('#gym-articles')).toHaveCount(0);
     await assertFitsOneView(page);
+
+    // 6. Cross-page Deep-Link CTA verification: clicking a feature button opens that exact page + section/tab/form immediately
+    await page.getByTestId('cta-community-trial').click();
+    await expect(page).toHaveURL(/\/memberships\?section=trial/);
+    await expect(page.getByTestId('bottom-trial-section')).toBeVisible();
+    await expect(page.getByTestId('memberships-stage-1')).toHaveCount(0);
+
+    await page.goto('/trainers', { waitUntil: 'networkidle' });
+    await page.getByTestId('trainers-view-pt-plans').click();
+    await expect(page).toHaveURL(/\/memberships\?section=plans&tab=pt/);
+    await expect(page.getByTestId('memberships-stage-1')).toBeVisible();
+    await expect(page.getByTestId('tab-plans-pt')).toHaveAttribute('data-active', 'true');
+    await expect(page.getByTestId('plans-grid')).toContainText('PT 1:1');
+
+    await page.goto('/community?action=write-review', { waitUntil: 'networkidle' });
+    await expect(page.getByText('ĐĂNG ĐÁNH GIÁ (HỘI VIÊN ĐÃ MUA GÓI)')).toBeVisible();
   });
 });
