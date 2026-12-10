@@ -1,26 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loginViaUi } from './helpers';
 
-async function advanceDeckDown(page: Page) {
-  await page.evaluate(() => {
-    const vp = document.querySelector('[data-testid="fitcore-deck-viewport"]') as HTMLElement | null;
-    if (vp && vp.scrollHeight > vp.clientHeight + 10) {
-      vp.scrollTop = vp.scrollHeight;
-    }
-  });
-  await page.waitForTimeout(220);
-  await page.mouse.wheel(0, 360);
-}
-
-async function advanceDeckUp(page: Page) {
-  await page.evaluate(() => {
-    const vp = document.querySelector('[data-testid="fitcore-deck-viewport"]') as HTMLElement | null;
-    if (vp) {
-      vp.scrollTop = 0;
-    }
-  });
-  await page.waitForTimeout(220);
-  await page.mouse.wheel(0, -360);
+async function assertFitsOneView(page: Page) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const vp = document.querySelector(
+            '[data-testid="fitcore-deck-viewport"]'
+          ) as HTMLElement | null;
+          if (!vp) return 9999;
+          return vp.scrollHeight - vp.clientHeight;
+        }),
+      { timeout: 4000 }
+    )
+    .toBeLessThanOrEqual(4);
 }
 
 test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup & Email/Google Auth UX', () => {
@@ -61,12 +55,15 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     expect(ptGridBox).not.toBeNull();
     expect(Math.abs(ptGridBox!.height - gymGridBox!.height)).toBeLessThanOrEqual(2);
 
-    // 2. Scroll down to Stage 2 -> ONLY Compact Scrollable Voucher Box mounts (Stage 1 unmounts, Stage 3 still unmounted)
-    await advanceDeckDown(page);
+    // 2. Scroll down 1 notch to Stage 2 -> ONLY Compact Scrollable Voucher Box mounts (Stage 1 unmounts, Stage 3 still unmounted)
+    await assertFitsOneView(page);
+    await page.mouse.move(680, 32);
+    await page.mouse.wheel(0, 360);
     const compactVoucherBox = page.getByTestId('compact-voucher-box');
     await expect(compactVoucherBox).toBeVisible();
     await expect(page.getByTestId('memberships-stage-1')).toHaveCount(0);
     await expect(page.getByTestId('bottom-trial-section')).toHaveCount(0);
+    await assertFitsOneView(page);
 
     await page.getByTestId('open-voucher-popup-btn').click();
     const popup = page.getByTestId('voucher-popup-modal');
@@ -101,13 +98,15 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await page.getByRole('button', { name: 'Đóng kho voucher' }).click();
     await expect(popup).toHaveCount(0);
 
-    // 3. Scroll down to Stage 3 -> ONLY 0đ Free Trial Pass & Trial Classes mount (Stage 1 & Stage 2 unmounted)
-    await page.waitForTimeout(820);
-    await advanceDeckDown(page);
+    // 3. Scroll down 1 notch to Stage 3 -> ONLY 0đ Free Trial Pass & Trial Classes mount (Stage 1 & Stage 2 unmounted)
+    await page.waitForTimeout(860);
+    await page.mouse.move(680, 32);
+    await page.mouse.wheel(0, 360);
     const trialSection = page.getByTestId('bottom-trial-section');
     await expect(trialSection).toBeVisible();
     await expect(page.getByTestId('memberships-stage-1')).toHaveCount(0);
     await expect(page.getByTestId('compact-voucher-box')).toHaveCount(0);
+    await assertFitsOneView(page);
     await expect(trialSection).toContainText('0 ₫');
     await expect(trialSection).toContainText('NHẬN VÉ TẬP THỬ 0₫ NGAY');
 
@@ -150,9 +149,10 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await page.getByRole('button', { name: 'Đóng chi tiết buổi học' }).click();
     await expect(detailModal).toHaveCount(0);
 
-    // 5. Scroll UP from Stage 3 -> unmounts Stage 3 and returns exclusively to Stage 2
-    await page.waitForTimeout(820);
-    await advanceDeckUp(page);
+    // 5. Scroll UP 1 notch from Stage 3 -> unmounts Stage 3 and returns exclusively to Stage 2
+    await page.waitForTimeout(860);
+    await page.mouse.move(680, 32);
+    await page.mouse.wheel(0, -360);
     await expect(page.getByTestId('compact-voucher-box')).toBeVisible();
     await expect(page.getByTestId('bottom-trial-section')).toHaveCount(0);
 
@@ -288,13 +288,13 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     expect(hlvShadow).not.toContain('inset');
   });
 
-  test('All public pages enforce exclusive single-section 2-way wheel deck (only 1 section mounted at a time, never stacked)', async ({
+  test('All public pages enforce exclusive single-section 1-view fit, pinned trainer bar, and 1-notch 2-way transitions', async ({
     page,
   }) => {
     // Test exact Windows 11 Edge laptop inner viewport (1366x600 after bookmarks + tab bar)
     await page.setViewportSize({ width: 1366, height: 600 });
 
-    // 1. /spaces: 5 human physical wheel notches spaced 180ms apart MUST unmount Section 01 and display ONLY Section 02
+    // 1. /spaces: Fits 100% in 1 view; 5 human physical wheel notches MUST unmount Section 01 and display ONLY Section 02
     await page.goto('/spaces', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('fitcore-section-deck')).toHaveAttribute(
       'data-active-section-index',
@@ -304,6 +304,7 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.getByTestId('story-section-02')).toHaveCount(0);
     await expect(page.getByTestId('story-section-03')).toHaveCount(0);
     await expect(page.getByTestId('story-section-04')).toHaveCount(0);
+    await assertFitsOneView(page);
 
     for (let i = 0; i < 5; i += 1) {
       await page.mouse.wheel(0, 220);
@@ -313,16 +314,18 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.getByTestId('story-section-02')).toBeVisible();
     await expect(page.getByTestId('story-section-03')).toHaveCount(0);
     await expect(page.getByTestId('story-section-04')).toHaveCount(0);
+    await assertFitsOneView(page);
 
-    // Pause until deck idle lock expires -> wheel down -> unmounts 02, shows ONLY 03
-    await page.waitForTimeout(820);
+    // Pause until deck idle lock expires -> 1 wheel notch down -> unmounts 02, shows ONLY 03
+    await page.waitForTimeout(860);
     await page.mouse.wheel(0, 320);
     await expect(page.getByTestId('story-section-02')).toHaveCount(0);
     await expect(page.getByTestId('story-section-03')).toBeVisible();
     await expect(page.getByTestId('story-section-04')).toHaveCount(0);
+    await assertFitsOneView(page);
 
-    // Pause until idle -> wheel UP -> unmounts 03, returns to ONLY 02
-    await page.waitForTimeout(820);
+    // Pause until idle -> 1 wheel notch UP -> unmounts 03, returns to ONLY 02
+    await page.waitForTimeout(860);
     await page.mouse.wheel(0, -320);
     await expect(page.getByTestId('story-section-03')).toHaveCount(0);
     await expect(page.getByTestId('story-section-02')).toBeVisible();
@@ -331,12 +334,14 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await page.getByRole('button', { name: 'Chuyển đến Section 04' }).click();
     await expect(page.getByTestId('story-section-02')).toHaveCount(0);
     await expect(page.getByTestId('story-section-04')).toBeVisible();
+    await assertFitsOneView(page);
 
-    // 2. / (Home): 5 wheel notches opens ONLY Reviews (unmounts Hero, never cascades to Metrics); next notch opens ONLY Metrics
+    // 2. / (Home): Every section fits 100% in 1 view; 5 wheel notches opens ONLY Reviews; next notch opens ONLY Metrics+Footer
     await page.goto('/', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('hero-tab-1')).toBeVisible();
     await expect(page.getByTestId('home-reviews-section')).toHaveCount(0);
     await expect(page.getByTestId('home-metrics-section')).toHaveCount(0);
+    await assertFitsOneView(page);
 
     for (let i = 0; i < 5; i += 1) {
       await page.mouse.wheel(0, 220);
@@ -345,41 +350,71 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.getByTestId('hero-tab-1')).toHaveCount(0);
     await expect(page.getByTestId('home-reviews-section')).toBeVisible();
     await expect(page.getByTestId('home-metrics-section')).toHaveCount(0);
+    await assertFitsOneView(page);
 
-    await page.waitForTimeout(820);
+    await page.waitForTimeout(860);
     await page.mouse.wheel(0, 360);
     await expect(page.getByTestId('home-reviews-section')).toHaveCount(0);
     await expect(page.getByTestId('home-metrics-section')).toBeVisible();
+    await assertFitsOneView(page);
 
     // Wheel UP returns to ONLY Reviews
-    await page.waitForTimeout(820);
+    await page.waitForTimeout(860);
     await page.mouse.wheel(0, -360);
     await expect(page.getByTestId('home-metrics-section')).toHaveCount(0);
     await expect(page.getByTestId('home-reviews-section')).toBeVisible();
 
-    // 3. /trainers: Exclusively mounts 1 row of 3 PT cards per section (Row 0 -> Row 1 -> Row 2)
+    // 3. /memberships at 1366x600: Every stage fits 100% in 1 view and switches on 1 wheel notch
+    await page.goto('/memberships', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('memberships-stage-1')).toBeVisible();
+    await assertFitsOneView(page);
+    await page.mouse.move(680, 32);
+    await page.mouse.wheel(0, 360);
+    await expect(page.getByTestId('compact-voucher-box')).toBeVisible();
+    await expect(page.getByTestId('memberships-stage-1')).toHaveCount(0);
+    await assertFitsOneView(page);
+
+    await page.waitForTimeout(860);
+    await page.mouse.wheel(0, 360);
+    await expect(page.getByTestId('bottom-trial-section')).toBeVisible();
+    await expect(page.getByTestId('compact-voucher-box')).toHaveCount(0);
+    await assertFitsOneView(page);
+
+    // 4. /trainers at 1366x600: Filter bar stays pinned 0px across Row 0 -> Row 1 -> Row 2, every row fits 1 view & switches in 1 notch
     await page.goto('/trainers', { waitUntil: 'networkidle' });
+    const pinnedBar = page.getByTestId('trainers-pinned-filter-bar');
+    await expect(pinnedBar).toBeVisible();
+    const pinnedBox0 = await pinnedBar.boundingBox();
+    expect(pinnedBox0).not.toBeNull();
+
     await expect(page.getByTestId('trainer-row-0')).toBeVisible();
     await expect(page.locator('article')).toHaveCount(3);
     await expect(page.getByTestId('trainer-row-1')).toHaveCount(0);
-    await expect(page.getByTestId('trainer-row-2')).toHaveCount(0);
+    await assertFitsOneView(page);
 
-    await advanceDeckDown(page);
+    await page.mouse.move(680, 32);
+    await page.mouse.wheel(0, 360);
     await expect(page.getByTestId('trainer-row-0')).toHaveCount(0);
     await expect(page.getByTestId('trainer-row-1')).toBeVisible();
     await expect(page.locator('article')).toHaveCount(3);
-    await expect(page.getByTestId('trainer-row-2')).toHaveCount(0);
+    await assertFitsOneView(page);
+    const pinnedBox1 = await pinnedBar.boundingBox();
+    expect(pinnedBox1).not.toBeNull();
+    expect(Math.abs(pinnedBox1!.y - pinnedBox0!.y)).toBeLessThanOrEqual(1);
 
-    await page.waitForTimeout(820);
-    await advanceDeckDown(page);
+    await page.waitForTimeout(860);
+    await page.mouse.wheel(0, 360);
     await expect(page.getByTestId('trainer-row-1')).toHaveCount(0);
     await expect(page.getByTestId('trainer-row-2')).toBeVisible();
-    const row2Count = await page.locator('article').count();
-    expect(row2Count).toBeGreaterThanOrEqual(1);
+    await assertFitsOneView(page);
+    const pinnedBox2 = await pinnedBar.boundingBox();
+    expect(pinnedBox2).not.toBeNull();
+    expect(Math.abs(pinnedBox2!.y - pinnedBox0!.y)).toBeLessThanOrEqual(1);
 
-    // 4. /community: Scrollbars stay hidden globally while exclusive deck switches Stage 1 -> Stage 2 CTA
+    // 5. /community at 1366x600: Fits 100% in 1 view, scrollbars stay hidden globally, 1 wheel notch switches Stage 1 -> Stage 2 CTA+Footer
     await page.goto('/community', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('community-bottom-cta')).toHaveCount(0);
+    await assertFitsOneView(page);
     const scrollCheck = await page.evaluate(() => {
       const rootSb = window.getComputedStyle(document.documentElement).scrollbarWidth;
       const innerEl = document.querySelector('.fitcore-scroll');
@@ -389,8 +424,10 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     expect(scrollCheck.rootSb).toBe('none');
     expect(scrollCheck.innerSb).toBe('none');
 
-    await advanceDeckDown(page);
+    await page.mouse.move(680, 32);
+    await page.mouse.wheel(0, 360);
     await expect(page.getByTestId('community-bottom-cta')).toBeVisible();
     await expect(page.locator('#gym-articles')).toHaveCount(0);
+    await assertFitsOneView(page);
   });
 });
