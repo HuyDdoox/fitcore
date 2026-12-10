@@ -149,4 +149,32 @@ describe('ScrollStepArbiter (1-scroll-gesture = strictly 1 section)', () => {
     arbiter.handleScrollInput(scrollY);
     expect(unlocked).toEqual(['stage-2', 'stage-3']);
   });
+
+  it('unlocks final section on downward wheel even when scrollY is already pinned at page bottom', () => {
+    const scrollY = 1800; // Already at maxScrollY
+    const arbiter = new ScrollStepArbiter({
+      idleQuietMs: 160,
+      minStepGapMs: 340,
+      now: () => Date.now(),
+      getScrollY: () => scrollY,
+      getPathname: () => '/spaces',
+    });
+
+    const unlocked: string[] = [];
+    const g4 = arbiter.registerGate({
+      getElement: () => null,
+      isIntersecting: () => true,
+      onUnlock: () => {
+        unlocked.push('section-04');
+        g4.unregister();
+      },
+    });
+
+    // Zero scrollY delta does not fire, but downward mouse wheel at bottom unlocks cleanly
+    arbiter.handleScrollInput(scrollY);
+    expect(unlocked).toEqual([]);
+
+    arbiter.handleWheelInput(320);
+    expect(unlocked).toEqual(['section-04']);
+  });
 });
