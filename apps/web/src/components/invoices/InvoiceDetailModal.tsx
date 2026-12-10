@@ -12,9 +12,9 @@ import {
   RotateCcw,
   Tag,
   User,
-  X,
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
+import { FitCoreModal } from '@/components/ui/FitCoreModal';
 import { apiClient } from '@/lib/api';
 import { formatVnd } from '@/lib/utils';
 
@@ -80,8 +80,8 @@ interface InvoiceDetailModalProps {
 }
 
 const STATUS_STYLE: Record<string, { label: string; cls: string }> = {
-  PAID: { label: 'ĐÃ THANH TOÁN (PAID)', cls: 'bg-[#16A34A] text-white' },
-  PENDING: { label: 'CHỜ DUYỆT THU TIỀN (PENDING)', cls: 'bg-[#FF5500] text-white' },
+  PAID: { label: 'ĐÃ THANH TOÁN (PAID)', cls: 'bg-[#166534] text-white' },
+  PENDING: { label: 'CHỜ DUYỆT THU TIỀN (PENDING)', cls: 'bg-[#FF5500] text-[#0A0A0A]' },
   REFUNDED: { label: 'ĐÃ HOÀN TIỀN (REFUNDED)', cls: 'bg-[#0A0A0A] text-white' },
   FAILED: { label: 'THẤT BẠI / HỦY (FAILED)', cls: 'bg-zinc-600 text-white' },
 };
@@ -150,80 +150,96 @@ export function InvoiceDetailModal({
   const isThermal = printMode === 'K80';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm print:static print:bg-white print:p-0"
-      onClick={onClose}
-    >
-      <div
-        className={`my-auto w-full border-2 border-[#0A0A0A] bg-white text-[#0A0A0A] print:border-0 ${
-          isThermal ? 'max-w-sm print:max-w-[80mm]' : 'max-w-2xl print:max-w-none'
-        }`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Top Header */}
-        <div className="flex items-center justify-between border-b-2 border-[#0A0A0A] bg-[#0A0A0A] px-5 py-4 text-white print:bg-white print:text-[#0A0A0A]">
-          <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
-              FITCORE FITNESS • CHI TIẾT HÓA ĐƠN &amp; BIÊN LAI
-            </p>
-            <h2 className="mt-0.5 font-mono text-base font-extrabold uppercase">
-              {detail?.invoiceCode ?? 'ĐANG TẢI HÓA ĐƠN...'}
-            </h2>
+    <FitCoreModal
+      open={Boolean(paymentId)}
+      onClose={onClose}
+      size="lg"
+      widthClassName={isThermal ? 'max-w-sm print:max-w-[80mm]' : 'max-w-2xl print:max-w-none'}
+      printFriendly
+      eyebrow="FITCORE FITNESS • CHI TIẾT HÓA ĐƠN & BIÊN LAI"
+      title={detail?.invoiceCode ?? 'ĐANG TẢI HÓA ĐƠN...'}
+      closeAriaLabel="Đóng chi tiết hóa đơn"
+      headerActions={
+        detail ? (
+          <div className="inline-flex gap-2.5 text-[11px] font-extrabold uppercase">
+            <button
+              type="button"
+              data-active={!isThermal ? 'true' : undefined}
+              onClick={() => setPrintMode('A4')}
+              className={`border border-[#262626] px-2.5 py-1.5 transition ${
+                !isThermal
+                  ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
+                  : 'bg-[#161616] text-zinc-300 hover:text-white'
+              }`}
+            >
+              A4 / PDF
+            </button>
+            <button
+              type="button"
+              data-active={isThermal ? 'true' : undefined}
+              onClick={() => setPrintMode('K80')}
+              className={`border border-[#262626] px-2.5 py-1.5 transition ${
+                isThermal
+                  ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
+                  : 'bg-[#161616] text-zinc-300 hover:text-white'
+              }`}
+            >
+              BILL K80
+            </button>
           </div>
-          <div className="flex items-center gap-2 print:hidden">
-            {detail && (
-              <div className="inline-flex gap-2 text-[10px] font-extrabold uppercase">
-                <button
-                  type="button"
-                  onClick={() => setPrintMode('A4')}
-                  className={`border border-[#262626] px-2.5 py-1.5 ${
-                    !isThermal ? 'border-[#FF5500] bg-[#FF5500] text-white' : 'bg-[#161616] text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  A4 / PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPrintMode('K80')}
-                  className={`border border-[#262626] px-2.5 py-1.5 ${
-                    isThermal ? 'border-[#FF5500] bg-[#FF5500] text-white' : 'bg-[#161616] text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  BILL K80
-                </button>
-              </div>
-            )}
+        ) : null
+      }
+      bodyClassName="bg-white p-5 text-xs"
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#0A0A0A] bg-[#F5F5F7] px-5 py-3.5">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-600">
+            <Receipt className="h-3.5 w-3.5 text-[#B53800]" />
+            {detail?.status === 'PAID'
+              ? 'Hóa đơn hợp lệ — sẵn sàng in biên lai cho khách'
+              : 'Chỉ hóa đơn PAID mới tính vào doanh thu thực tế'}
+          </span>
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              aria-label="Đóng chi tiết hóa đơn"
-              className="flex h-8 w-8 items-center justify-center border border-[#262626] text-zinc-400 hover:border-white hover:text-white"
+              className="border border-[#0A0A0A] bg-white px-4 py-2 text-xs font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
             >
-              <X className="h-4 w-4" />
+              ĐÓNG
             </button>
+            {detail && (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
+              >
+                <Printer className="h-4 w-4" />
+                {isThermal ? 'IN BILL K80' : 'IN HÓA ĐƠN / LƯU PDF'}
+              </button>
+            )}
           </div>
         </div>
-
-        {/* Body */}
-        <div className="max-h-[80vh] overflow-y-auto p-5 text-xs print:max-h-none print:overflow-visible">
-          {loading ? (
-            <div className="py-12 text-center font-mono text-xs font-bold uppercase text-zinc-400">
-              ĐANG TẢI ĐẦY ĐỦ DỮ LIỆU HÓA ĐƠN 360°...
-            </div>
-          ) : error ? (
-            <div className="border border-[#DC2626] bg-red-50 p-4 text-[#DC2626]">
-              <p className="font-extrabold uppercase">LỖI TẢI HÓA ĐƠN</p>
-              <p className="mt-1">{error}</p>
-            </div>
-          ) : !detail ? null : isThermal ? (
-            /* K80 POS Thermal Receipt Layout */
-            <div className="space-y-3 font-mono text-[11px] leading-relaxed">
-              <div className="border-b border-dashed border-zinc-400 pb-3 text-center">
-                <p className="text-sm font-black uppercase">FITCORE FITNESS</p>
-                <p>{detail.branch?.name ?? 'FitCore Signature — Quận 1'}</p>
-                {detail.branch?.address && <p className="text-[10px] text-zinc-600">{detail.branch.address}</p>}
-                {detail.branch?.phone && <p className="text-[10px]">Hotline: {detail.branch.phone}</p>}
-              </div>
+      }
+    >
+      {loading ? (
+        <div className="flex h-full items-center justify-center text-center font-mono text-xs font-bold uppercase text-zinc-600">
+          ĐANG TẢI ĐẦY ĐỦ DỮ LIỆU HÓA ĐƠN 360°...
+        </div>
+      ) : error ? (
+        <div className="flex h-full items-center justify-center">
+          <div className="w-full border border-[#DC2626] bg-red-50 p-4 text-[#DC2626]">
+            <p className="font-extrabold uppercase">LỖI TẢI HÓA ĐƠN</p>
+            <p className="mt-1">{error}</p>
+          </div>
+        </div>
+      ) : !detail ? null : isThermal ? (
+        /* K80 POS Thermal Receipt Layout */
+        <div className="space-y-3 font-mono text-[11px] leading-relaxed">
+          <div className="border-b border-dashed border-zinc-400 pb-3 text-center">
+            <p className="text-sm font-black uppercase">FITCORE FITNESS</p>
+            <p>{detail.branch?.name ?? 'FitCore Signature — Quận 1'}</p>
+            {detail.branch?.address && <p className="text-[11px] text-zinc-600">{detail.branch.address}</p>}
+            {detail.branch?.phone && <p className="text-[11px]">Hotline: {detail.branch.phone}</p>}
+          </div>
 
               <div className="space-y-1 border-b border-dashed border-zinc-400 pb-3">
                 <div className="flex justify-between">
@@ -478,37 +494,6 @@ export function InvoiceDetailModal({
               )}
             </div>
           )}
-
-          {/* Footer Action Bar */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E4E4E7] pt-4 print:hidden">
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500">
-              <Receipt className="h-3.5 w-3.5 text-[#FF5500]" />
-              {detail?.status === 'PAID'
-                ? 'Hóa đơn hợp lệ — sẵn sàng in biên lai cho khách'
-                : 'Chỉ hóa đơn PAID mới tính vào doanh thu thực tế'}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="border border-[#E4E4E7] px-4 py-2 text-xs font-bold uppercase text-zinc-600 hover:border-[#0A0A0A]"
-              >
-                ĐÓNG
-              </button>
-              {detail && (
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00]"
-                >
-                  <Printer className="h-4 w-4" />
-                  {isThermal ? 'IN BILL K80' : 'IN HÓA ĐƠN / LƯU PDF'}
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    </FitCoreModal>
   );
 }

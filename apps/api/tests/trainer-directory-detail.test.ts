@@ -114,12 +114,25 @@ describe('Public Trainer Directory, Detail Profile, Reviews & Direct PT Booking'
   });
 
   it('Evaluates PT 1:1 working hours (06:00-21:00) and off-days in Vietnam UTC+7 regardless of server TZ', async () => {
-    // 2026-12-10T02:00:00.000Z === 09:00 Vietnam time on Thursday (day 4)
-    expect(getVietnamHourAndDay(new Date('2026-12-10T02:00:00.000Z'))).toEqual({ hour: 9, day: 4 });
-    // 2026-12-09T22:00:00.000Z === 05:00 Vietnam time on Thursday (outside 06:00-21:00)
-    expect(getVietnamHourAndDay(new Date('2026-12-09T22:00:00.000Z'))).toEqual({ hour: 5, day: 4 });
-    // 2026-12-13T03:00:00.000Z === 10:00 Vietnam time on Sunday (day 0 off-day)
-    expect(getVietnamHourAndDay(new Date('2026-12-13T03:00:00.000Z'))).toEqual({ hour: 10, day: 0 });
+    const futureVnSlotIso = (targetVnDay: number, vnHour: number): string => {
+      const vnOffsetMs = 7 * 60 * 60 * 1000;
+      const baseVn = new Date(Date.now() + vnOffsetMs + 7 * 24 * 60 * 60 * 1000);
+      baseVn.setUTCHours(vnHour, 0, 0, 0);
+      const deltaDays = (targetVnDay - baseVn.getUTCDay() + 7) % 7;
+      baseVn.setUTCDate(baseVn.getUTCDate() + deltaDays);
+      return new Date(baseVn.getTime() - vnOffsetMs).toISOString();
+    };
+
+    const thursday9am = futureVnSlotIso(4, 9);
+    const thursday5am = futureVnSlotIso(4, 5);
+    const sunday10am = futureVnSlotIso(0, 10);
+
+    // 09:00 Vietnam time on future Thursday (day 4)
+    expect(getVietnamHourAndDay(new Date(thursday9am))).toEqual({ hour: 9, day: 4 });
+    // 05:00 Vietnam time on future Thursday (outside 06:00-21:00)
+    expect(getVietnamHourAndDay(new Date(thursday5am))).toEqual({ hour: 5, day: 4 });
+    // 10:00 Vietnam time on future Sunday (day 0 off-day)
+    expect(getVietnamHourAndDay(new Date(sunday10am))).toEqual({ hour: 10, day: 0 });
 
     const memberToken = await loginAs('member@gym.vn');
     offlineTrainerScheduleStore.set('t1', { workStartHour: 6, workEndHour: 21, offDays: [0] });
@@ -130,7 +143,7 @@ describe('Public Trainer Directory, Detail Profile, Reviews & Direct PT Booking'
         .set('Authorization', `Bearer ${memberToken}`)
         .send({
           trainerId: 't1',
-          scheduledAt: '2026-12-10T02:00:00.000Z',
+          scheduledAt: thursday9am,
           durationMin: 60,
           note: 'Đặt ca 09:00 giờ Việt Nam (02:00Z)',
         });
@@ -141,7 +154,7 @@ describe('Public Trainer Directory, Detail Profile, Reviews & Direct PT Booking'
         .set('Authorization', `Bearer ${memberToken}`)
         .send({
           trainerId: 't1',
-          scheduledAt: '2026-12-09T22:00:00.000Z',
+          scheduledAt: thursday5am,
           durationMin: 60,
         });
       expect(tooEarly.status).toBe(422);
@@ -152,7 +165,7 @@ describe('Public Trainer Directory, Detail Profile, Reviews & Direct PT Booking'
         .set('Authorization', `Bearer ${memberToken}`)
         .send({
           trainerId: 't1',
-          scheduledAt: '2026-12-13T03:00:00.000Z',
+          scheduledAt: sunday10am,
           durationMin: 60,
         });
       expect(sundayOff.status).toBe(422);

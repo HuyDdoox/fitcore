@@ -28,11 +28,16 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     // Bottom 0đ trial section MUST NOT be mounted before scrolling down
     await expect(page.getByTestId('bottom-trial-section')).toHaveCount(0);
 
-    // Switch to Tab 2 (PT 1:1) -> 3 PT cards & active attribute moves
+    // Switch to Tab 2 (PT 1:1) -> 3 PT cards & active attribute moves, zero grid height jump
+    const gymGridBox = await page.getByTestId('plans-grid').boundingBox();
+    expect(gymGridBox).not.toBeNull();
     await ptTab.click();
     await expect(ptTab).toHaveAttribute('data-active', 'true');
     await expect(page.getByTestId('plan-card')).toHaveCount(3);
     await expect(page.getByTestId('plans-grid')).toContainText('PT 1:1');
+    const ptGridBox = await page.getByTestId('plans-grid').boundingBox();
+    expect(ptGridBox).not.toBeNull();
+    expect(Math.abs(ptGridBox!.height - gymGridBox!.height)).toBeLessThanOrEqual(2);
 
     // 2. Scroll down to Stage 2 -> Compact Scrollable Voucher Box reveals & bottom 0đ trial STILL unmounted
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -49,8 +54,27 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(publicTab).toHaveAttribute('data-active', 'true');
     await expect(popup).not.toContainText(/AUD\d{4}/);
 
+    // Verify fixed geometry: modal y & height stay 0px locked between 5-item Guest tab and 3-item Member tab
+    const publicModalBox = await popup.boundingBox();
+    expect(publicModalBox).not.toBeNull();
+    const publicCardHeights = await popup
+      .getByTestId('fitcore-voucher-card')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    expect(publicCardHeights.length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...publicCardHeights) - Math.min(...publicCardHeights)).toBeLessThanOrEqual(2);
+
     await memberTab.click();
     await expect(memberTab).toHaveAttribute('data-active', 'true');
+    const memberModalBox = await popup.boundingBox();
+    expect(memberModalBox).not.toBeNull();
+    expect(Math.abs(memberModalBox!.y - publicModalBox!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(memberModalBox!.height - publicModalBox!.height)).toBeLessThanOrEqual(1);
+    const memberCardHeights = await popup
+      .getByTestId('fitcore-voucher-card')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    expect(memberCardHeights.length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...memberCardHeights) - Math.min(...memberCardHeights)).toBeLessThanOrEqual(2);
+
     await page.getByRole('button', { name: 'Đóng kho voucher' }).click();
     await expect(popup).toHaveCount(0);
 
@@ -129,6 +153,22 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await page.setViewportSize({ width: 1366, height: 850 });
     await loginViaUi(page, 'trainer@gmail.com', '12345678', /\/trainer$/);
     await page.goto('/trainer/profile', { waitUntil: 'networkidle' });
+
+    // 0. NotificationBell Popover stays 0px locked in height/y when toggling Tất cả <-> Chưa đọc
+    const visibleBell = page.locator('[data-testid="notification-bell"]:visible').first();
+    await expect(visibleBell).toBeVisible();
+    await visibleBell.click();
+    const bellPopover = page.getByTestId('notification-popover');
+    await expect(bellPopover).toBeVisible();
+    const allBellBox = await bellPopover.boundingBox();
+    expect(allBellBox).not.toBeNull();
+    await bellPopover.getByTestId('notification-tab-unread').click();
+    const unreadBellBox = await bellPopover.boundingBox();
+    expect(unreadBellBox).not.toBeNull();
+    expect(Math.abs(unreadBellBox!.y - allBellBox!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(unreadBellBox!.height - allBellBox!.height)).toBeLessThanOrEqual(1);
+    await visibleBell.click();
+    await expect(bellPopover).toHaveCount(0);
 
     // 1. Active sidebar link on dark aside -> Ember Orange outer ring + shadow, bold 900, ZERO inset
     const activeSidebarLink = page.locator('aside nav a', { hasText: 'Hồ sơ & Đánh giá' });

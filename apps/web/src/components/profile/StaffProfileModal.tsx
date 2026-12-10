@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Camera, KeyRound, ShieldCheck, UserCheck, X } from 'lucide-react';
+import { Camera, KeyRound, ShieldCheck, UserCheck } from 'lucide-react';
 import type { ApiResponse, UserDto } from '@gympilot/shared';
 import { ChangePasswordOtpField } from '@/components/profile/ChangePasswordOtpField';
+import { FitCoreModal } from '@/components/ui/FitCoreModal';
+import { FitCoreTabBar } from '@/components/ui/FitCoreTabShell';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { apiClient } from '@/lib/api';
@@ -131,57 +133,44 @@ export function StaffProfileModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-      onClick={onClose}
+    <FitCoreModal
+      open={open}
+      onClose={onClose}
+      size="md"
+      ariaLabel="Quản lý hồ sơ và bảo mật cá nhân"
+      eyebrow={`STAFF ACCOUNT • ${user.role}`}
+      title="QUẢN LÝ HỒ SƠ & BẢO MẬT CÁ NHÂN"
+      closeAriaLabel="Đóng"
+      subHeader={
+        <div className="border-b border-slate-200 bg-[#F1F5F9] p-2.5">
+          <FitCoreTabBar
+            columns={2}
+            size="sm"
+            activeTab={tab}
+            onTabChange={setTab}
+            tabs={[
+              {
+                id: 'PROFILE',
+                label: 'HỒ SƠ CÁ NHÂN',
+                icon: <UserCheck className="h-3.5 w-3.5 text-[#FF5500]" />,
+              },
+              {
+                id: 'SECURITY',
+                label: 'ĐỔI MẬT KHẨU',
+                icon: <KeyRound className="h-3.5 w-3.5 text-[#2563EB]" />,
+              },
+            ]}
+          />
+        </div>
+      }
+      bodyClassName="bg-white p-5"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Quản lý hồ sơ và bảo mật cá nhân"
-        className="w-full max-w-lg border-2 border-[#0A0A0A] bg-white text-[#0A0A0A] shadow-[6px_6px_0px_#FF5500]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between bg-[#0A0A0A] px-5 py-4 text-white">
-          <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
-              STAFF ACCOUNT • {user.role}
-            </p>
-            <h2 className="text-sm font-extrabold uppercase">QUẢN LÝ HỒ SƠ &amp; BẢO MẬT CÁ NHÂN</h2>
-          </div>
-          <button
-            type="button"
-            aria-label="Đóng"
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center border border-[#262626] text-zinc-400 hover:border-white hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 border-b border-slate-200 bg-[#F1F5F9] p-2.5 text-xs font-extrabold uppercase">
-          <button
-            type="button"
-            onClick={() => setTab('PROFILE')}
-            className={`flex items-center justify-center gap-2 border border-slate-300 py-2.5 transition ${
-              tab === 'PROFILE' ? 'bg-white text-[#0A0A0A] border-b-2 border-b-[#FF5500]' : 'bg-slate-100 text-slate-600'
-            }`}
-          >
-            <UserCheck className="h-3.5 w-3.5 text-[#FF5500]" /> HỒ SƠ CÁ NHÂN
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('SECURITY')}
-            className={`flex items-center justify-center gap-2 border border-slate-300 py-2.5 transition ${
-              tab === 'SECURITY' ? 'bg-white text-[#0A0A0A] border-b-2 border-b-[#FF5500]' : 'bg-slate-100 text-slate-600'
-            }`}
-          >
-            <KeyRound className="h-3.5 w-3.5 text-[#2563EB]" /> ĐỔI MẬT KHẨU
-          </button>
-        </div>
-
-        {tab === 'PROFILE' ? (
-          <form onSubmit={(e) => void handleSaveProfile(e)} className="space-y-4 p-5 text-xs">
+      {tab === 'PROFILE' ? (
+        <form
+          onSubmit={(e) => void handleSaveProfile(e)}
+          className="flex min-h-full flex-col justify-between gap-4 text-xs"
+        >
+          <div className="space-y-4">
             <div className="flex items-center gap-4 border border-slate-200 bg-[#F8FAFC] p-3.5">
               <UserAvatar
                 src={avatarUrl}
@@ -192,8 +181,8 @@ export function StaffProfileModal({
               />
               <div>
                 <p className="font-extrabold uppercase text-[#0A0A0A]">{user.email}</p>
-                <p className="mt-0.5 text-[11px] text-slate-500">JPG / PNG / WEBP tối đa 2MB</p>
-                <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 bg-[#0A0A0A] px-3 py-1 text-[10px] font-extrabold uppercase text-white transition hover:bg-[#FF5500]">
+                <p className="mt-0.5 text-[11px] text-slate-600">JPG / PNG / WEBP tối đa 2MB</p>
+                <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 bg-[#0A0A0A] px-3 py-1.5 text-[11px] font-extrabold uppercase text-white transition hover:bg-[#FF5500] hover:text-[#0A0A0A]">
                   <Camera className="h-3 w-3" />
                   <span>{uploading ? 'ĐANG TẢI...' : 'ĐỔI ẢNH ĐẠI DIỆN'}</span>
                   <input
@@ -227,31 +216,36 @@ export function StaffProfileModal({
                 />
               </div>
             </div>
+          </div>
 
-            <div className="flex items-center justify-between border-t border-slate-200 pt-3">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase text-[#059669]">
-                <ShieldCheck className="h-3.5 w-3.5" /> TÀI KHOẢN ĐANG HOẠT ĐỘNG
-              </span>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="border border-slate-300 px-4 py-2 font-bold uppercase text-slate-600"
-                >
-                  HỦY
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingProfile}
-                  className="bg-[#FF5500] px-5 py-2 font-extrabold uppercase text-white transition hover:bg-[#E04B00] disabled:opacity-50"
-                >
-                  {savingProfile ? 'ĐANG LƯU...' : 'LƯU HỒ SƠ'}
-                </button>
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-[#166534]">
+              <ShieldCheck className="h-3.5 w-3.5" /> TÀI KHOẢN ĐANG HOẠT ĐỘNG
+            </span>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="border border-slate-300 px-4 py-2 font-bold uppercase text-slate-700"
+              >
+                HỦY
+              </button>
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="bg-[#FF5500] px-5 py-2 font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#E04B00] disabled:opacity-50"
+              >
+                {savingProfile ? 'ĐANG LƯU...' : 'LƯU HỒ SƠ'}
+              </button>
             </div>
-          </form>
-        ) : (
-          <form onSubmit={(e) => void handleChangePassword(e)} className="space-y-4 p-5 text-xs">
+          </div>
+        </form>
+      ) : (
+        <form
+          onSubmit={(e) => void handleChangePassword(e)}
+          className="flex min-h-full flex-col justify-between gap-4 text-xs"
+        >
+          <div className="space-y-4">
             <PasswordField
               label="Mật khẩu hiện tại *"
               value={currentPassword}
@@ -276,26 +270,26 @@ export function StaffProfileModal({
               onOtpChange={setChangePwOtp}
               disabled={savingPw}
             />
+          </div>
 
-            <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
-              <button
-                type="button"
-                onClick={onClose}
-                className="border border-slate-300 px-4 py-2 font-bold uppercase text-slate-600"
-              >
-                HỦY
-              </button>
-              <button
-                type="submit"
-                disabled={savingPw}
-                className="bg-[#FF5500] px-5 py-2 font-extrabold uppercase text-white transition hover:bg-[#E04B00] disabled:opacity-50"
-              >
-                {savingPw ? 'ĐANG LƯU...' : 'CẬP NHẬT MẬT KHẨU'}
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-    </div>
+          <div className="flex justify-end gap-2.5 border-t border-slate-200 pt-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="border border-slate-300 px-4 py-2 font-bold uppercase text-slate-700"
+            >
+              HỦY
+            </button>
+            <button
+              type="submit"
+              disabled={savingPw}
+              className="bg-[#FF5500] px-5 py-2 font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#E04B00] disabled:opacity-50"
+            >
+              {savingPw ? 'ĐANG LƯU...' : 'CẬP NHẬT MẬT KHẨU'}
+            </button>
+          </div>
+        </form>
+      )}
+    </FitCoreModal>
   );
 }

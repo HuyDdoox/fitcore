@@ -15,9 +15,7 @@ import {
   Maximize2,
   QrCode,
   Sparkles,
-  Tag,
   Users,
-  X,
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import {
@@ -25,6 +23,9 @@ import {
   type ClassSyllabusStage,
 } from '@/components/classes/ClassSessionDetailModal';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { FitCoreModal } from '@/components/ui/FitCoreModal';
+import { FitCoreFixedScrollBox, FitCoreTabBar } from '@/components/ui/FitCoreTabShell';
+import { FitCoreVoucherCard } from '@/components/ui/FitCoreVoucherCard';
 import { FitTag } from '@/components/ui/FitTag';
 import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
@@ -459,18 +460,18 @@ export default function MembershipsPage() {
       </section>
 
       {/* STAGE 1 CONTENT: Crisp 3-Column Pricing Grid (Good - Better - Best) */}
-      <section className="mx-auto max-w-7xl px-6 py-12">
+      <section className="mx-auto min-h-[468px] max-w-7xl px-6 py-12">
         {plansLoading ? (
           <div className="grid gap-6 md:grid-cols-3">
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="h-[460px] animate-pulse border border-[#E4E4E7] bg-white p-7"
+                className="h-[468px] animate-pulse border border-[#E4E4E7] bg-white p-7"
               />
             ))}
           </div>
         ) : activePlans.length === 0 ? (
-          <div className="border border-[#E4E4E7] bg-white p-10 text-center text-sm text-zinc-600">
+          <div className="flex min-h-[468px] items-center justify-center border border-[#E4E4E7] bg-white p-10 text-center text-sm text-zinc-600">
             Chưa có gói tập nào thuộc nhóm này.
           </div>
         ) : (
@@ -518,7 +519,7 @@ export default function MembershipsPage() {
                 <article
                   key={plan.id}
                   data-testid="plan-card"
-                  className={`fc-card relative flex flex-col justify-between p-7 ${
+                  className={`fc-card relative flex min-h-[468px] flex-col justify-between p-7 ${
                     featured
                       ? '!border-[#0A0A0A] !bg-[#0A0A0A] text-white'
                       : 'bg-white text-[#0A0A0A]'
@@ -638,78 +639,32 @@ export default function MembershipsPage() {
               </div>
             </div>
 
-            {/* Compact Inner Scroll Container */}
-            <div className="max-h-[240px] divide-y divide-[#E4E4E7] overflow-y-auto fitcore-scroll bg-[#F5F5F7]">
-              {vouchersLoading ? (
-                <div className="p-8 text-center font-mono text-xs font-bold uppercase text-zinc-600">
+            {/* Compact Fixed-Height Scroll Container (240px locked) */}
+            <FitCoreFixedScrollBox
+              heightPreset="xs"
+              isLoading={vouchersLoading}
+              isEmpty={vouchers.length === 0}
+              className="divide-y divide-[#E4E4E7] bg-[#F5F5F7]"
+              loadingContent={
+                <p className="font-mono text-xs font-bold uppercase text-zinc-600">
                   ĐANG TẢI KHO VOUCHER ƯU ĐÃI...
-                </div>
-              ) : vouchers.length === 0 ? (
-                <div className="p-8 text-center text-xs text-zinc-600">
-                  Hiện chưa có mã ưu đãi nào khả dụng.
-                </div>
-              ) : (
-                vouchers.map((v) => {
-                  const isMemberOnly = v.audience === 'MEMBER_ONLY';
-                  return (
-                    <div
-                      key={v.id}
-                      className="flex flex-wrap items-center justify-between gap-3 bg-white px-5 py-3.5 transition hover:bg-[#F5F5F7]"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => openVoucherPopup(v.audience)}
-                        className="fc-no-brutal min-w-0 flex-1 text-left"
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="bg-[#FF5500] px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#0A0A0A]">
-                            {v.discountType === 'PERCENT'
-                              ? `GIẢM ${v.discountValue}%`
-                              : `GIẢM ${formatVnd(v.discountValue)}`}
-                          </span>
-                          <span className="border border-[#0A0A0A] bg-[#F5F5F7] px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#0A0A0A]">
-                            {v.code}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 text-[11px] font-extrabold uppercase ${
-                              isMemberOnly
-                                ? 'bg-[#0A0A0A] text-[#FF5500]'
-                                : 'bg-emerald-50 text-[#166534]'
-                            }`}
-                          >
-                            {isMemberOnly ? 'CHO HỘI VIÊN' : 'CHO KHÁCH'}
-                          </span>
-                          <span className="truncate text-xs font-bold text-[#0A0A0A]">
-                            {v.campaignName}
-                          </span>
-                        </div>
-                        <p className="mt-1 truncate text-xs text-zinc-600">
-                          {v.description ??
-                            `Đơn tối thiểu ${formatVnd(v.minOrderAmount)} • HSD: ${new Date(v.validTo).toLocaleDateString('vi-VN')}`}
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={claimingCode === v.code}
-                        onClick={() => void handleClaimVoucher(v)}
-                        className={`shrink-0 px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider disabled:opacity-50 ${
-                          isMemberOnly
-                            ? 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
-                            : 'bg-[#0A0A0A] text-white hover:bg-[#FF5500] hover:text-[#0A0A0A]'
-                        }`}
-                      >
-                        {claimingCode === v.code
-                          ? 'ĐANG LƯU...'
-                          : isMemberOnly
-                            ? 'NHẬN ĐẶC QUYỀN'
-                            : 'LƯU VÀO VÍ'}
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
+                </p>
+              }
+              emptyContent={
+                <p className="text-xs text-zinc-600">Hiện chưa có mã ưu đãi nào khả dụng.</p>
+              }
+            >
+              {vouchers.map((v) => (
+                <FitCoreVoucherCard
+                  key={v.id}
+                  voucher={v}
+                  variant="compact"
+                  isBusy={claimingCode === v.code}
+                  onInspect={() => openVoucherPopup(v.audience)}
+                  onAction={() => void handleClaimVoucher(v)}
+                />
+              ))}
+            </FitCoreFixedScrollBox>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E4E7] bg-[#F5F5F7] px-5 py-2.5 text-xs text-zinc-600">
               <span>
@@ -868,7 +823,16 @@ export default function MembershipsPage() {
                           </button>
                         ))}
                       </div>
-                      <div className="mt-3 max-h-[340px] divide-y divide-[#E4E4E7] overflow-y-auto fitcore-scroll pr-1">
+                      <FitCoreFixedScrollBox
+                        heightPreset="md"
+                        isEmpty={filteredTrialSessions.length === 0}
+                        className="mt-3 divide-y divide-[#E4E4E7] bg-white pr-1"
+                        emptyContent={
+                          <p className="text-xs text-zinc-600">
+                            Chưa có ca học thử nào cho bộ môn này.
+                          </p>
+                        }
+                      >
                         {filteredTrialSessions.map((s) => {
                         const spotsLeft = Math.max(0, s.capacity - s.bookedCount);
                         const isBooked = bookedSessionIds.includes(s.id);
@@ -944,7 +908,7 @@ export default function MembershipsPage() {
                           </div>
                         );
                       })}
-                      </div>
+                      </FitCoreFixedScrollBox>
                     </>
                   )}
                 </div>
@@ -965,153 +929,69 @@ export default function MembershipsPage() {
       {/* Always-mounted Footer for SEO & E2E visibility */}
       <PublicFooter />
 
-      {/* Full 2-Tab Voucher Popup Modal (Tab 1: Khách / PUBLIC • Tab 2: Hội viên / MEMBER_ONLY) */}
-      {voucherPopupOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => setVoucherPopupOpen(false)}
-        >
-          <div
-            data-testid="voucher-popup-modal"
-            className="flex max-h-[88vh] w-full max-w-2xl flex-col border-2 border-[#0A0A0A] bg-white shadow-[6px_6px_0px_#FF5500]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-[#262626] bg-[#0A0A0A] px-5 py-4 text-white">
-              <div>
-                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
-                  CHƯƠNG TRÌNH KHUYẾN MÃI 2 TẦNG • FITCORE
-                </p>
-                <h3 className="mt-0.5 text-base font-extrabold uppercase">
-                  KHO MÃ VOUCHER &amp; ĐẶC QUYỀN HỘI VIÊN
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Đóng kho voucher"
-                onClick={() => setVoucherPopupOpen(false)}
-                className="flex h-9 w-9 items-center justify-center border border-[#262626] bg-[#161616] text-zinc-300 hover:border-[#FF5500] hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* 2-Tab Switcher inside Popup */}
-            <div className="grid grid-cols-2 gap-3 border-b-2 border-[#0A0A0A] bg-[#F5F5F7] p-3">
-              <button
-                type="button"
-                data-testid="popup-tab-public"
-                data-active={voucherPopupTab === 'PUBLIC' ? 'true' : undefined}
-                aria-pressed={voucherPopupTab === 'PUBLIC'}
-                onClick={() => setVoucherPopupTab('PUBLIC')}
-                className={`inline-flex items-center justify-center gap-2 border border-[#0A0A0A] px-4 py-3 text-xs font-extrabold uppercase tracking-wider transition ${
-                  voucherPopupTab === 'PUBLIC'
-                    ? 'bg-[#0A0A0A] text-white'
-                    : 'bg-white text-zinc-600 hover:text-[#0A0A0A]'
-                }`}
-              >
-                <Gift
-                  className={`h-4 w-4 ${voucherPopupTab === 'PUBLIC' ? 'text-[#FF5500]' : 'text-zinc-500'}`}
-                />
-                <span>VOUCHER CHO KHÁCH ({publicVouchers.length})</span>
-              </button>
-              <button
-                type="button"
-                data-testid="popup-tab-member"
-                data-active={voucherPopupTab === 'MEMBER_ONLY' ? 'true' : undefined}
-                aria-pressed={voucherPopupTab === 'MEMBER_ONLY'}
-                onClick={() => setVoucherPopupTab('MEMBER_ONLY')}
-                className={`inline-flex items-center justify-center gap-2 border border-[#0A0A0A] px-4 py-3 text-xs font-extrabold uppercase tracking-wider transition ${
-                  voucherPopupTab === 'MEMBER_ONLY'
-                    ? 'bg-[#0A0A0A] text-white'
-                    : 'bg-white text-zinc-600 hover:text-[#0A0A0A]'
-                }`}
-              >
-                <Crown
-                  className={`h-4 w-4 ${voucherPopupTab === 'MEMBER_ONLY' ? 'text-[#FF5500]' : 'text-zinc-500'}`}
-                />
-                <span>VOUCHER CHO HỘI VIÊN ({memberOnlyVouchers.length})</span>
-              </button>
-            </div>
-
-            {/* Scrollable Tab Body */}
-            <div className="flex-1 space-y-3 overflow-y-auto fitcore-scroll bg-[#F5F5F7] p-5">
-              {popupVouchers.length === 0 ? (
-                <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs text-zinc-600">
-                  Hiện chưa có mã ưu đãi nào trong nhóm này.
-                </div>
-              ) : (
-                popupVouchers.map((v) => {
-                  const isMemberOnly = v.audience === 'MEMBER_ONLY';
-                  return (
-                    <div
-                      key={v.id}
-                      className={`flex flex-wrap items-center justify-between gap-4 border p-4 ${
-                        isMemberOnly
-                          ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                          : 'border-[#E4E4E7] bg-white text-[#0A0A0A]'
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="bg-[#FF5500] px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#0A0A0A]">
-                            {v.discountType === 'PERCENT'
-                              ? `GIẢM ${v.discountValue}%`
-                              : `GIẢM ${formatVnd(v.discountValue)}`}
-                          </span>
-                          <span
-                            className={`border px-2 py-0.5 font-mono text-[11px] font-extrabold ${
-                              isMemberOnly
-                                ? 'border-[#262626] bg-[#161616] text-white'
-                                : 'border-[#E4E4E7] bg-[#F5F5F7] text-[#0A0A0A]'
-                            }`}
-                          >
-                            {v.code}
-                          </span>
-                          {isMemberOnly ? (
-                            <span className="inline-flex items-center gap-1 border border-[#FF5500]/60 px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#FF5500]">
-                              <Tag className="h-3 w-3" /> ĐẶC QUYỀN HỘI VIÊN
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-bold uppercase text-[#166534]">
-                              ÁP DỤNG MỌI KHÁCH HÀNG
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1.5 text-xs font-bold">{v.campaignName}</p>
-                        <p
-                          className={`mt-0.5 text-xs ${
-                            isMemberOnly ? 'text-zinc-400' : 'text-zinc-600'
-                          }`}
-                        >
-                          {v.description ??
-                            `Đơn tối thiểu ${formatVnd(v.minOrderAmount)} • HSD: ${new Date(v.validTo).toLocaleDateString('vi-VN')}`}
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={claimingCode === v.code}
-                        onClick={() => void handleClaimVoucher(v)}
-                        className={`shrink-0 px-4 py-2.5 text-[11px] font-extrabold uppercase tracking-wider disabled:opacity-50 ${
-                          isMemberOnly
-                            ? 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
-                            : 'bg-[#0A0A0A] text-white hover:bg-[#FF5500] hover:text-[#0A0A0A]'
-                        }`}
-                      >
-                        {claimingCode === v.code
-                          ? 'ĐANG LƯU...'
-                          : isMemberOnly
-                            ? 'NHẬN ĐẶC QUYỀN'
-                            : 'LƯU VÀO VÍ'}
-                      </button>
-                    </div>
-                  );
-                })
-              )}
+      {/* Full 2-Tab Fixed-Geometry Voucher Popup Modal (0px jump between Guest & Member tabs) */}
+      <FitCoreModal
+        open={voucherPopupOpen}
+        onClose={() => setVoucherPopupOpen(false)}
+        size="lg"
+        testId="voucher-popup-modal"
+        eyebrow="CHƯƠNG TRÌNH KHUYẾN MÃI 2 TẦNG • FITCORE"
+        title="KHO MÃ VOUCHER & ĐẶC QUYỀN HỘI VIÊN"
+        closeAriaLabel="Đóng kho voucher"
+        subHeader={
+          <div className="border-b-2 border-[#0A0A0A] bg-[#F5F5F7] p-3">
+            <FitCoreTabBar
+              columns={2}
+              size="md"
+              activeTab={voucherPopupTab}
+              onTabChange={setVoucherPopupTab}
+              tabs={[
+                {
+                  id: 'PUBLIC',
+                  label: `VOUCHER CHO KHÁCH (${publicVouchers.length})`,
+                  testId: 'popup-tab-public',
+                  icon: (
+                    <Gift
+                      className={`h-4 w-4 ${voucherPopupTab === 'PUBLIC' ? 'text-[#FF5500]' : 'text-zinc-500'}`}
+                    />
+                  ),
+                },
+                {
+                  id: 'MEMBER_ONLY',
+                  label: `VOUCHER CHO HỘI VIÊN (${memberOnlyVouchers.length})`,
+                  testId: 'popup-tab-member',
+                  icon: (
+                    <Crown
+                      className={`h-4 w-4 ${voucherPopupTab === 'MEMBER_ONLY' ? 'text-[#FF5500]' : 'text-zinc-500'}`}
+                    />
+                  ),
+                },
+              ]}
+            />
+          </div>
+        }
+        bodyClassName="bg-[#F5F5F7] p-5"
+      >
+        {popupVouchers.length === 0 ? (
+          <div className="flex h-full items-center justify-center">
+            <div className="w-full border border-[#E4E4E7] bg-white p-8 text-center text-xs text-zinc-600">
+              Hiện chưa có mã ưu đãi nào trong nhóm này.
             </div>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="space-y-3">
+            {popupVouchers.map((v) => (
+              <FitCoreVoucherCard
+                key={v.id}
+                voucher={v}
+                variant="card"
+                isBusy={claimingCode === v.code}
+                onAction={() => void handleClaimVoucher(v)}
+              />
+            ))}
+          </div>
+        )}
+      </FitCoreModal>
 
       {/* Shared Class Session Detail Modal for Trial Sessions */}
       <ClassSessionDetailModal

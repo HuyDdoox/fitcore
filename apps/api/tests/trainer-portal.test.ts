@@ -164,12 +164,26 @@ describe('Role Trainer Portal API (Overview, Assigned Roster, PT 1:1 Lifecycle, 
   });
 
   it('Evaluates PT 1:1 working hours (06:00-21:00) and offDays in Vietnam UTC+7 even when server runs in UTC', async () => {
-    // 10/12/2026 09:00 VN (+07:00) == 2026-12-10T02:00:00.000Z (Thursday)
-    expect(getVietnamHourAndDay(new Date('2026-12-10T02:00:00.000Z'))).toEqual({ hour: 9, day: 4 });
-    // 07/12/2026 06:00 VN (+07:00) == 2026-12-06T23:00:00.000Z (Monday VN, Sunday UTC)
-    expect(getVietnamHourAndDay(new Date('2026-12-06T23:00:00.000Z'))).toEqual({ hour: 6, day: 1 });
-    // 10/12/2026 05:00 VN (+07:00) == 2026-12-09T22:00:00.000Z (outside 06:00-21:00)
-    expect(getVietnamHourAndDay(new Date('2026-12-09T22:00:00.000Z'))).toEqual({ hour: 5, day: 4 });
+    const futureVnSlotIso = (targetVnDay: number, vnHour: number): string => {
+      const vnOffsetMs = 7 * 60 * 60 * 1000;
+      const baseVn = new Date(Date.now() + vnOffsetMs + 7 * 24 * 60 * 60 * 1000);
+      baseVn.setUTCHours(vnHour, 0, 0, 0);
+      const deltaDays = (targetVnDay - baseVn.getUTCDay() + 7) % 7;
+      baseVn.setUTCDate(baseVn.getUTCDate() + deltaDays);
+      return new Date(baseVn.getTime() - vnOffsetMs).toISOString();
+    };
+
+    const thursday9am = futureVnSlotIso(4, 9);
+    const monday6am = futureVnSlotIso(1, 6);
+    const thursday5am = futureVnSlotIso(4, 5);
+    const sunday10am = futureVnSlotIso(0, 10);
+
+    // 09:00 VN (+07:00) on future Thursday (day 4)
+    expect(getVietnamHourAndDay(new Date(thursday9am))).toEqual({ hour: 9, day: 4 });
+    // 06:00 VN (+07:00) on future Monday (day 1 VN, Sunday UTC)
+    expect(getVietnamHourAndDay(new Date(monday6am))).toEqual({ hour: 6, day: 1 });
+    // 05:00 VN (+07:00) on future Thursday (outside 06:00-21:00)
+    expect(getVietnamHourAndDay(new Date(thursday5am))).toEqual({ hour: 5, day: 4 });
 
     const memberToken = await loginAs('member@gym.vn');
     offlineTrainerScheduleStore.set('usr_trn_q1', {
@@ -179,13 +193,13 @@ describe('Role Trainer Portal API (Overview, Assigned Roster, PT 1:1 Lifecycle, 
     });
 
     try {
-      // 09:00 Vietnam time on Thursday 10/12/2026 -> MUST succeed (201) even under TZ=UTC
+      // 09:00 Vietnam time on future Thursday -> MUST succeed (201) even under TZ=UTC
       const okRes = await request(app)
         .post('/api/portal/pt-bookings')
         .set('Authorization', `Bearer ${memberToken}`)
         .send({
           trainerId: 't1',
-          scheduledAt: '2026-12-10T02:00:00.000Z',
+          scheduledAt: thursday9am,
           durationMin: 60,
           note: 'Test 09:00 giờ VN trên server UTC',
         });
@@ -197,19 +211,19 @@ describe('Role Trainer Portal API (Overview, Assigned Roster, PT 1:1 Lifecycle, 
         .set('Authorization', `Bearer ${memberToken}`)
         .send({
           trainerId: 't1',
-          scheduledAt: '2026-12-09T22:00:00.000Z',
+          scheduledAt: thursday5am,
           durationMin: 60,
         });
       expect(earlyRes.status).toBe(422);
       expect(earlyRes.body.code).toBe('OUTSIDE_TRAINER_HOURS');
 
-      // Sunday 13/12/2026 10:00 Vietnam time -> MUST be rejected (422 offDay 0)
+      // Sunday 10:00 Vietnam time -> MUST be rejected (422 offDay 0)
       const sundayRes = await request(app)
         .post('/api/portal/pt-bookings')
         .set('Authorization', `Bearer ${memberToken}`)
         .send({
           trainerId: 't1',
-          scheduledAt: '2026-12-13T03:00:00.000Z',
+          scheduledAt: sunday10am,
           durationMin: 60,
         });
       expect(sundayRes.status).toBe(422);

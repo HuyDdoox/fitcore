@@ -12,6 +12,7 @@ import {
   Dumbbell,
   Sparkles,
 } from 'lucide-react';
+import { FitCoreFixedScrollBox, FitCoreTabBar } from '@/components/ui/FitCoreTabShell';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import {
@@ -231,10 +232,11 @@ export function NotificationBell({
         <div
           role="dialog"
           aria-label="Hộp thông báo"
-          className="absolute right-0 top-full z-50 mt-2 w-[calc(100vw-2rem)] max-w-[420px] border-2 border-[#0A0A0A] bg-white text-[#0A0A0A] shadow-[6px_6px_0px_#0A0A0A]"
+          data-testid="notification-popover"
+          className="absolute right-0 top-full z-50 mt-2 flex w-[calc(100vw-2rem)] max-w-[420px] flex-col border-2 border-[#0A0A0A] bg-white text-[#0A0A0A] shadow-[6px_6px_0px_#0A0A0A]"
         >
           {/* High-Contrast Popover Header */}
-          <div className="flex items-center justify-between gap-2 bg-[#0A0A0A] px-4 py-3 text-white">
+          <div className="flex shrink-0 items-center justify-between gap-2 bg-[#0A0A0A] px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               <span className="text-xs font-extrabold uppercase tracking-wider">THÔNG BÁO</span>
               {unreadCount > 0 && (
@@ -256,38 +258,39 @@ export function NotificationBell({
             )}
           </div>
 
-          {/* All / Unread Quick Filter Bar */}
-          <div className="flex items-center gap-2.5 border-b border-slate-200 bg-[#F1F5F9] px-4 py-2.5 text-[11px] font-extrabold uppercase">
-            <button
-              type="button"
-              data-active={tab === 'ALL' ? 'true' : undefined}
-              onClick={() => setTab('ALL')}
-              className={`border px-3 py-1 transition ${
-                tab === 'ALL'
-                  ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                  : 'border-slate-300 bg-white text-slate-700 hover:text-[#0A0A0A]'
-              }`}
-            >
-              Tất cả ({items.length})
-            </button>
-            <button
-              type="button"
-              data-active={tab === 'UNREAD' ? 'true' : undefined}
-              onClick={() => setTab('UNREAD')}
-              className={`border px-3 py-1 transition ${
-                tab === 'UNREAD'
-                  ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
-                  : 'border-slate-300 bg-white text-slate-700 hover:text-[#0A0A0A]'
-              }`}
-            >
-              Chưa đọc ({unreadCount})
-            </button>
+          {/* All / Unread Quick Filter Bar (Pinned shrink-0) */}
+          <div className="shrink-0 border-b border-slate-200 bg-[#F1F5F9] px-4 py-2.5">
+            <FitCoreTabBar
+              columns="auto"
+              size="sm"
+              activeTab={tab}
+              onTabChange={setTab}
+              tabs={[
+                {
+                  id: 'ALL',
+                  label: `Tất cả (${items.length})`,
+                  testId: 'notification-tab-all',
+                  activeVariant: 'black',
+                },
+                {
+                  id: 'UNREAD',
+                  label: `Chưa đọc (${unreadCount})`,
+                  testId: 'notification-tab-unread',
+                  activeVariant: 'orange',
+                },
+              ]}
+            />
           </div>
 
-          {/* Scrollable Notification Feed — Each item is ONE unified Icon+Text cluster */}
-          <div className="fitcore-scroll max-h-[410px] space-y-2.5 overflow-y-auto bg-[#F8FAFC] p-3">
-            {isLoading ? (
-              <div className="space-y-2.5">
+          {/* Fixed-Height Scrollable Notification Feed (0px vertical jump between tabs) */}
+          <FitCoreFixedScrollBox
+            heightClassName="h-[min(368px,60vh)]"
+            isLoading={isLoading}
+            isEmpty={visibleItems.length === 0}
+            className="bg-[#F8FAFC]"
+            contentClassName="space-y-2.5 p-3"
+            loadingContent={
+              <div className="w-full space-y-2.5 text-left">
                 {Array.from({ length: 3 }).map((_, idx) => (
                   <div key={idx} className="flex animate-pulse gap-3 border border-slate-200 bg-white p-3">
                     <div className="h-10 w-10 shrink-0 bg-slate-200" />
@@ -298,8 +301,9 @@ export function NotificationBell({
                   </div>
                 ))}
               </div>
-            ) : visibleItems.length === 0 ? (
-              <div className="border border-slate-200 bg-white px-6 py-10 text-center">
+            }
+            emptyContent={
+              <div className="w-full border border-slate-200 bg-white px-6 py-10 text-center">
                 <Bell className="mx-auto h-7 w-7 text-slate-400" />
                 <p className="mt-2 text-xs font-extrabold uppercase text-slate-700">
                   {tab === 'UNREAD' ? 'Bạn đã đọc hết thông báo!' : 'Chưa có thông báo mới'}
@@ -308,8 +312,9 @@ export function NotificationBell({
                   Mọi cập nhật hóa đơn, lịch PT 1:1 và lớp Studio sẽ xuất hiện ngay tại đây.
                 </p>
               </div>
-            ) : (
-              visibleItems.map((n) => {
+            }
+          >
+            {visibleItems.map((n) => {
                 const meta = resolveNotificationMeta(n, user.role);
                 const timeLabel = formatRelativeTimeVi(n.sentAt ?? n.createdAt);
                 const isStructuredNotice =
@@ -430,9 +435,8 @@ export function NotificationBell({
                     </div>
                   </div>
                 );
-              })
-            )}
-          </div>
+              })}
+          </FitCoreFixedScrollBox>
         </div>
       )}
     </div>

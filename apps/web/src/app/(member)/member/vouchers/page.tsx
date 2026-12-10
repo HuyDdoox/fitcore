@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Crown, Gift, Search, TicketPlus, User } from 'lucide-react';
+import { Search, TicketPlus, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { FitCoreTabBar } from '@/components/ui/FitCoreTabShell';
+import { FitCoreVoucherCard } from '@/components/ui/FitCoreVoucherCard';
 import { LuxuryStageEntrance, ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
-import { formatVnd } from '@/lib/utils';
 
 interface WalletItem {
   id: string;
@@ -252,28 +253,17 @@ export default function MemberVouchersPage() {
         </form>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
-            {(
-              [
-                ['AVAILABLE', `CÓ THỂ DÙNG (${count('AVAILABLE')})`],
-                ['USED', `ĐÃ SỬ DỤNG (${count('USED')})`],
-                ['EXPIRED', `HẾT HẠN (${count('EXPIRED')})`],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                className={`border px-4 py-2 transition ${
-                  tab === id
-                    ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                    : 'border-[#E4E4E7] bg-white text-zinc-700 hover:border-[#0A0A0A]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <FitCoreTabBar
+            columns="auto"
+            size="sm"
+            activeTab={tab}
+            onTabChange={setTab}
+            tabs={[
+              { id: 'AVAILABLE', label: `CÓ THỂ DÙNG (${count('AVAILABLE')})` },
+              { id: 'USED', label: `ĐÃ SỬ DỤNG (${count('USED')})` },
+              { id: 'EXPIRED', label: `HẾT HẠN (${count('EXPIRED')})` },
+            ]}
+          />
 
           <div className="relative text-xs">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
@@ -286,62 +276,64 @@ export default function MemberVouchersPage() {
           </div>
         </div>
 
-        {isLoading ? (
-          <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs font-bold uppercase tracking-widest text-zinc-600">
-            ĐANG TẢI VÍ VOUCHER...
-          </div>
-        ) : visible.length === 0 ? (
-          <div className="border border-[#E4E4E7] bg-white p-10 text-center">
-            <p className="text-sm font-extrabold uppercase">CHƯA CÓ VOUCHER Ở MỤC NÀY</p>
-            <p className="mt-1 text-xs text-zinc-600">
-              {tab === 'AVAILABLE'
-                ? 'Hãy nhập mã ưu đãi ở khung phía trên (VD: FITCORE20 hoặc GYMNEW150K) để lưu vào ví của bạn.'
-                : 'Chưa có lịch sử voucher ở trạng thái này.'}
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-5 md:grid-cols-2">
-            {visible.map((v) => (
-              <div key={v.id} className="grid grid-cols-12 border border-[#E4E4E7] bg-white">
-                <div
-                  className={`col-span-4 flex items-center justify-center p-4 text-center text-2xl font-extrabold uppercase tracking-tight ${
-                    v.accent === 'orange' ? 'bg-[#FF5500] text-[#0A0A0A]' : 'bg-[#0A0A0A] text-white'
-                  }`}
-                >
-                  {v.value}
-                </div>
-                <div className="col-span-8 flex flex-col justify-between p-5">
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">
-                      {v.tag}
-                    </p>
-                    <h3 className="mt-1 text-base font-extrabold">{v.title}</h3>
-                    <p className="mt-1 text-xs text-zinc-500">HSD: {v.exp}</p>
+        <div className="min-h-[240px]">
+          {isLoading ? (
+            <div className="flex min-h-[240px] items-center justify-center border border-[#E4E4E7] bg-white p-8 text-center text-xs font-bold uppercase tracking-widest text-zinc-600">
+              ĐANG TẢI VÍ VOUCHER...
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="flex min-h-[240px] flex-col items-center justify-center border border-[#E4E4E7] bg-white p-10 text-center">
+              <p className="text-sm font-extrabold uppercase">CHƯA CÓ VOUCHER Ở MỤC NÀY</p>
+              <p className="mt-1 text-xs text-zinc-600">
+                {tab === 'AVAILABLE'
+                  ? 'Hãy nhập mã ưu đãi ở khung phía trên (VD: FITCORE20 hoặc GYMNEW150K) để lưu vào ví của bạn.'
+                  : 'Chưa có lịch sử voucher ở trạng thái này.'}
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-5 md:grid-cols-2">
+              {visible.map((v) => (
+                <div key={v.id} className="grid min-h-[168px] grid-cols-12 border border-[#E4E4E7] bg-white">
+                  <div
+                    className={`col-span-4 flex items-center justify-center p-4 text-center text-2xl font-extrabold uppercase tracking-tight ${
+                      v.accent === 'orange' ? 'bg-[#FF5500] text-[#0A0A0A]' : 'bg-[#0A0A0A] text-white'
+                    }`}
+                  >
+                    {v.value}
                   </div>
-                  <div className="mt-4 flex items-center justify-between gap-2">
-                    <span className="border border-[#E4E4E7] bg-[#F5F5F7] px-3 py-1.5 font-mono text-xs font-bold">
-                      {v.code}
-                    </span>
-                    {v.status === 'AVAILABLE' ? (
-                      <Link
-                        href={`/checkout?voucherId=${encodeURIComponent(v.id)}`}
-                        className={`px-4 py-2 text-xs font-bold uppercase tracking-wider ${
-                          v.accent === 'orange'
-                            ? 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
-                            : 'bg-[#0A0A0A] text-white hover:bg-zinc-800'
-                        }`}
-                      >
-                        SỬ DỤNG NGAY
-                      </Link>
-                    ) : (
-                      <span className="text-xs font-bold uppercase text-zinc-500">{v.status}</span>
-                    )}
+                  <div className="col-span-8 flex flex-col justify-between p-5">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-500">
+                        {v.tag}
+                      </p>
+                      <h3 className="mt-1 line-clamp-1 text-base font-extrabold">{v.title}</h3>
+                      <p className="mt-1 text-xs text-zinc-600">HSD: {v.exp}</p>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between gap-2.5">
+                      <span className="border border-[#E4E4E7] bg-[#F5F5F7] px-3 py-1.5 font-mono text-xs font-bold">
+                        {v.code}
+                      </span>
+                      {v.status === 'AVAILABLE' ? (
+                        <Link
+                          href={`/checkout?voucherId=${encodeURIComponent(v.id)}`}
+                          className={`px-4 py-2 text-xs font-bold uppercase tracking-wider ${
+                            v.accent === 'orange'
+                              ? 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
+                              : 'bg-[#0A0A0A] text-white hover:bg-zinc-800'
+                          }`}
+                        >
+                          SỬ DỤNG NGAY
+                        </Link>
+                      ) : (
+                        <span className="text-xs font-bold uppercase text-zinc-500">{v.status}</span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
         </LuxuryStageEntrance>
 
         {/* Stage 2 (Scroll-to-Load): Discoverable 2-Tier Promotions (Public + Member Exclusive) */}
@@ -362,72 +354,17 @@ export default function MemberVouchersPage() {
                 </div>
               </div>
               <div className="mt-4 grid gap-3 md:grid-cols-2">
-                {discoverVouchers.map((dv) => {
-                  const isMemberOnly = dv.audience === 'MEMBER_ONLY';
-                  const alreadyOwned = ownedCodes.has(dv.code);
-                  return (
-                    <div
-                      key={dv.id}
-                      className={`flex flex-wrap items-center justify-between gap-3 border p-4 text-xs ${
-                        isMemberOnly
-                          ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                          : 'border-[#E4E4E7] bg-[#F5F5F7] text-[#0A0A0A]'
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="bg-[#FF5500] px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#0A0A0A]">
-                            {dv.discountType === 'PERCENT'
-                              ? `-${dv.discountValue}%`
-                              : `-${formatVnd(dv.discountValue)}`}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 font-mono text-[11px] font-bold ${
-                              isMemberOnly ? 'bg-[#161616] text-white' : 'bg-white text-[#0A0A0A]'
-                            }`}
-                          >
-                            {dv.code}
-                          </span>
-                          <span
-                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-extrabold uppercase ${
-                              isMemberOnly
-                                ? 'border border-[#FF5500]/60 text-[#FF5500]'
-                                : 'bg-[#166534]/12 text-[#166534]'
-                            }`}
-                          >
-                            {isMemberOnly ? (
-                              <>
-                                <Crown className="h-3 w-3" /> ĐẶC QUYỀN HỘI VIÊN
-                              </>
-                            ) : (
-                              <>
-                                <Gift className="h-3 w-3" /> ƯU ĐÃI CHUNG
-                              </>
-                            )}
-                          </span>
-                        </div>
-                        <p className="mt-1.5 font-bold">{dv.campaignName}</p>
-                        <p className={`mt-0.5 text-xs ${isMemberOnly ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                          {dv.description ?? `Đơn tối thiểu ${formatVnd(dv.minOrderAmount)}`}
-                        </p>
-                      </div>
-                      {alreadyOwned ? (
-                        <span className="border border-[#166534] px-3 py-1.5 text-[11px] font-extrabold uppercase text-[#166534]">
-                          ĐÃ TRONG VÍ
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={claimingCatalogCode === dv.code}
-                          onClick={() => void handleQuickClaim(dv.code)}
-                          className="shrink-0 bg-[#FF5500] px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#E04B00] disabled:opacity-50"
-                        >
-                          {claimingCatalogCode === dv.code ? 'ĐANG LƯU...' : 'LƯU NGAY'}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+                {discoverVouchers.map((dv) => (
+                  <FitCoreVoucherCard
+                    key={dv.id}
+                    voucher={dv}
+                    variant="card"
+                    isOwned={ownedCodes.has(dv.code)}
+                    isBusy={claimingCatalogCode === dv.code}
+                    actionLabel={claimingCatalogCode === dv.code ? 'ĐANG LƯU...' : 'LƯU NGAY'}
+                    onAction={() => void handleQuickClaim(dv.code)}
+                  />
+                ))}
               </div>
             </section>
           </ScrollRevealSection>

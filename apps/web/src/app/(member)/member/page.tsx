@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { FitCoreFixedScrollBox, FitCoreTabBar } from '@/components/ui/FitCoreTabShell';
 import { LuxuryStageEntrance, ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { useRealtimeListener } from '@/lib/realtime-sync';
@@ -444,15 +445,15 @@ export default function MemberOverviewPage() {
               {metric ? (
                 <div className="mt-4 grid grid-cols-3 gap-2.5">
                   <div className="border border-slate-200 bg-[#F8FAFC] p-3">
-                    <p className="text-[10px] font-bold uppercase text-slate-500">CÂN NẶNG</p>
+                    <p className="text-[11px] font-bold uppercase text-slate-600">CÂN NẶNG</p>
                     <p className="mt-1 font-mono text-lg font-extrabold text-[#0A0A0A]">
                       {metric.latest.weightKg}
-                      <span className="text-[10px] font-semibold text-slate-500"> kg</span>
+                      <span className="text-[11px] font-semibold text-slate-600"> kg</span>
                     </p>
                     {metric.weightDeltaKg !== null && (
                       <p
-                        className={`mt-1 inline-flex items-center gap-0.5 font-mono text-[10px] font-extrabold ${
-                          metric.weightDeltaKg <= 0 ? 'text-[#059669]' : 'text-[#D97706]'
+                        className={`mt-1 inline-flex items-center gap-0.5 font-mono text-[11px] font-extrabold ${
+                          metric.weightDeltaKg <= 0 ? 'text-[#166534]' : 'text-[#B53800]'
                         }`}
                       >
                         {metric.weightDeltaKg <= 0 ? (
@@ -466,15 +467,15 @@ export default function MemberOverviewPage() {
                   </div>
 
                   <div className="border border-slate-200 bg-[#F8FAFC] p-3">
-                    <p className="text-[10px] font-bold uppercase text-slate-500">MỠ CƠ THỂ</p>
-                    <p className="mt-1 font-mono text-lg font-extrabold text-[#FF5500]">
+                    <p className="text-[11px] font-bold uppercase text-slate-600">MỠ CƠ THỂ</p>
+                    <p className="mt-1 font-mono text-lg font-extrabold text-[#B53800]">
                       {metric.latest.bodyFatPct}
-                      <span className="text-[10px] font-semibold text-slate-500">%</span>
+                      <span className="text-[11px] font-semibold text-slate-600">%</span>
                     </p>
                     {metric.bodyFatDeltaPct !== null && (
                       <p
-                        className={`mt-1 inline-flex items-center gap-0.5 font-mono text-[10px] font-extrabold ${
-                          metric.bodyFatDeltaPct <= 0 ? 'text-[#059669]' : 'text-[#DC2626]'
+                        className={`mt-1 inline-flex items-center gap-0.5 font-mono text-[11px] font-extrabold ${
+                          metric.bodyFatDeltaPct <= 0 ? 'text-[#166534]' : 'text-[#DC2626]'
                         }`}
                       >
                         {metric.bodyFatDeltaPct <= 0 ? (
@@ -490,15 +491,15 @@ export default function MemberOverviewPage() {
                   </div>
 
                   <div className="border border-slate-200 bg-[#F8FAFC] p-3">
-                    <p className="text-[10px] font-bold uppercase text-slate-500">CƠ XƯƠNG</p>
+                    <p className="text-[11px] font-bold uppercase text-slate-600">CƠ XƯƠNG</p>
                     <p className="mt-1 font-mono text-lg font-extrabold text-[#2563EB]">
                       {metric.latest.muscleMassKg}
-                      <span className="text-[10px] font-semibold text-slate-500"> kg</span>
+                      <span className="text-[11px] font-semibold text-slate-600"> kg</span>
                     </p>
                     {metric.muscleDeltaKg !== null && (
                       <p
-                        className={`mt-1 inline-flex items-center gap-0.5 font-mono text-[10px] font-extrabold ${
-                          metric.muscleDeltaKg >= 0 ? 'text-[#059669]' : 'text-[#DC2626]'
+                        className={`mt-1 inline-flex items-center gap-0.5 font-mono text-[11px] font-extrabold ${
+                          metric.muscleDeltaKg >= 0 ? 'text-[#166534]' : 'text-[#DC2626]'
                         }`}
                       >
                         {metric.muscleDeltaKg >= 0 ? (
@@ -543,32 +544,26 @@ export default function MemberOverviewPage() {
           <section className="fc-card flex flex-col justify-between border-t-[4px] border-t-[#2563EB] p-6 lg:col-span-7">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
-                <div className="inline-flex flex-wrap gap-2.5 text-[11px] font-extrabold uppercase">
-                  <button
-                    type="button"
-                    onClick={() => setScheduleTab('CLASSES')}
-                    className={`inline-flex items-center gap-1.5 border border-[#0A0A0A] px-3.5 py-2 transition ${
-                      scheduleTab === 'CLASSES'
-                        ? 'bg-[#2563EB] text-white'
-                        : 'bg-white text-slate-700 hover:bg-[#F1F5F9]'
-                    }`}
-                  >
-                    <CalendarCheck2 className="h-3.5 w-3.5" />
-                    LỚP STUDIO ({upcomingClasses.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setScheduleTab('PT')}
-                    className={`inline-flex items-center gap-1.5 border border-[#0A0A0A] px-3.5 py-2 transition ${
-                      scheduleTab === 'PT'
-                        ? 'bg-[#FF5500] text-[#0A0A0A]'
-                        : 'bg-white text-slate-700 hover:bg-[#F1F5F9]'
-                    }`}
-                  >
-                    <CalendarClock className="h-3.5 w-3.5" />
-                    LỊCH PT 1:1 ({upcomingPts.length})
-                  </button>
-                </div>
+                <FitCoreTabBar
+                  columns="auto"
+                  size="sm"
+                  activeTab={scheduleTab}
+                  onTabChange={setScheduleTab}
+                  tabs={[
+                    {
+                      id: 'CLASSES',
+                      label: `LỚP STUDIO (${upcomingClasses.length})`,
+                      icon: <CalendarCheck2 className="h-3.5 w-3.5" />,
+                      activeVariant: 'cobalt',
+                    },
+                    {
+                      id: 'PT',
+                      label: `LỊCH PT 1:1 (${upcomingPts.length})`,
+                      icon: <CalendarClock className="h-3.5 w-3.5" />,
+                      activeVariant: 'orange',
+                    },
+                  ]}
+                />
 
                 <Link
                   href={scheduleTab === 'CLASSES' ? '/member/classes' : '/member/trainers'}
@@ -579,10 +574,17 @@ export default function MemberOverviewPage() {
                 </Link>
               </div>
 
-              {scheduleTab === 'CLASSES' ? (
-                <div className="mt-4 divide-y divide-slate-200">
-                  {upcomingClasses.length === 0 ? (
-                    <div className="border border-dashed border-slate-300 bg-[#F8FAFC] p-6 text-center text-xs text-slate-600">
+              <FitCoreFixedScrollBox
+                heightPreset="sm"
+                isEmpty={
+                  scheduleTab === 'CLASSES'
+                    ? upcomingClasses.length === 0
+                    : upcomingPts.length === 0
+                }
+                className="mt-4 divide-y divide-slate-200 pr-1"
+                emptyContent={
+                  scheduleTab === 'CLASSES' ? (
+                    <div className="w-full border border-dashed border-slate-300 bg-[#F8FAFC] p-6 text-center text-xs text-slate-600">
                       <p className="font-bold text-[#0A0A0A]">
                         Bạn chưa giữ chỗ lớp nhóm nào trong tuần này.
                       </p>
@@ -594,7 +596,22 @@ export default function MemberOverviewPage() {
                       </Link>
                     </div>
                   ) : (
-                    upcomingClasses.map((b) => (
+                    <div className="w-full border border-dashed border-slate-300 bg-[#F8FAFC] p-6 text-center text-xs text-slate-600">
+                      <p className="font-bold text-[#0A0A0A]">
+                        Bạn chưa có lịch hẹn PT 1:1 sắp tới.
+                      </p>
+                      <Link
+                        href="/member/trainers"
+                        className="mt-3 inline-flex items-center gap-1.5 bg-[#FF5500] px-4 py-2 text-[11px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#E04B00]"
+                      >
+                        ĐẶT LỊCH PT 1:1 NGAY <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  )
+                }
+              >
+                {scheduleTab === 'CLASSES'
+                  ? upcomingClasses.map((b) => (
                       <div
                         key={b.id}
                         className="flex flex-wrap items-center justify-between gap-3 py-3.5"
@@ -619,24 +636,7 @@ export default function MemberOverviewPage() {
                         </span>
                       </div>
                     ))
-                  )}
-                </div>
-              ) : (
-                <div className="mt-4 divide-y divide-slate-200">
-                  {upcomingPts.length === 0 ? (
-                    <div className="border border-dashed border-slate-300 bg-[#F8FAFC] p-6 text-center text-xs text-slate-600">
-                      <p className="font-bold text-[#0A0A0A]">
-                        Bạn chưa có lịch hẹn PT 1:1 sắp tới.
-                      </p>
-                      <Link
-                        href="/member/trainers"
-                        className="mt-3 inline-flex items-center gap-1.5 bg-[#FF5500] px-4 py-2 text-[11px] font-extrabold uppercase text-[#0A0A0A] transition hover:bg-[#E04B00]"
-                      >
-                        ĐẶT LỊCH PT 1:1 NGAY <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </div>
-                  ) : (
-                    upcomingPts.map((pt) => (
+                  : upcomingPts.map((pt) => (
                       <div
                         key={pt.id}
                         className="flex flex-wrap items-center justify-between gap-3 py-3.5"
@@ -644,7 +644,7 @@ export default function MemberOverviewPage() {
                         <div>
                           <p className="text-sm font-extrabold uppercase text-[#0A0A0A]">
                             HLV {pt.trainerName}{' '}
-                            <span className="font-mono text-xs font-semibold text-[#FF5500]">
+                            <span className="font-mono text-xs font-semibold text-[#B53800]">
                               • {pt.durationMin} phút
                             </span>
                           </p>
@@ -662,10 +662,8 @@ export default function MemberOverviewPage() {
                           {pt.status === 'CONFIRMED' ? 'ĐÃ XÁC NHẬN' : 'CHỜ HLV DUYỆT'}
                         </span>
                       </div>
-                    ))
-                  )}
-                </div>
-              )}
+                    ))}
+              </FitCoreFixedScrollBox>
             </div>
           </section>
 

@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
 import {
   Award,
   Calendar,
@@ -15,6 +14,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { FitCoreModal } from '@/components/ui/FitCoreModal';
 import { FitTag } from '@/components/ui/FitTag';
 
 export interface ClassSyllabusStage {
@@ -292,15 +292,6 @@ export function ClassSessionDetailModal({
   onPrimaryAction,
   onFilterByTrainer,
 }: ClassSessionDetailModalProps) {
-  useEffect(() => {
-    if (!session) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [session, onClose]);
-
   if (!session) return null;
 
   const computedDuration = Math.max(
@@ -336,19 +327,14 @@ export function ClassSessionDetailModal({
   );
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="class-detail-modal-title"
-    >
-      <div
-        data-testid="class-session-detail-modal"
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col border-2 border-[#0A0A0A] bg-white shadow-[6px_6px_0px_#FF5500]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modal Header */}
+    <FitCoreModal
+      open={Boolean(session)}
+      onClose={onClose}
+      size="lg"
+      testId="class-session-detail-modal"
+      ariaLabelledBy="class-detail-modal-title"
+      bodyClassName="space-y-5 bg-white p-5"
+      customHeader={
         <div className="flex items-start justify-between gap-4 border-b border-[#262626] bg-[#0A0A0A] px-5 py-4 text-white">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -388,10 +374,77 @@ export function ClassSessionDetailModal({
             <X className="h-4 w-4" />
           </button>
         </div>
+      }
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#0A0A0A] bg-[#F5F5F7] px-5 py-3.5">
+          <div className="text-xs font-semibold text-zinc-700">
+            {mode === 'MEMBER' ? (
+              bookingState ? (
+                <span className="font-bold text-[#166534]">
+                  {bookingState.status === 'WAITLISTED'
+                    ? `Đang trong danh sách chờ #${bookingState.waitlistPosition ?? 1}`
+                    : 'Bạn đã giữ chỗ chính thức cho buổi học này ✓'}
+                </span>
+              ) : (
+                <span>Quyền lợi Hội viên FitCore • Hủy miễn phí trước 4h</span>
+              )
+            ) : isTrialBooked ? (
+              <span className="font-bold text-[#166534]">Đã giữ chỗ học thử thành công ✓</span>
+            ) : (
+              <span>Trải nghiệm lớp học thử 0₫ tại Studio FitCore</span>
+            )}
+          </div>
 
-        {/* Scrollable Content Body */}
-        <div className="fitcore-scroll flex-1 space-y-5 overflow-y-auto p-5">
-          {/* Quick Specs Grid */}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="border border-[#0A0A0A] bg-white px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+            >
+              ĐÓNG
+            </button>
+
+            {mode === 'TRIAL' && isTrialBooked ? (
+              <Link
+                href="/member/classes"
+                onClick={onClose}
+                className="border border-[#166534] bg-[#166534] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#14532D]"
+              >
+                ĐÃ ĐẶT CHỖ — XEM LỊCH ✓
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={onPrimaryAction}
+                className={`px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider transition disabled:opacity-50 ${
+                  mode === 'MEMBER' && bookingState
+                    ? 'bg-[#166534] text-white hover:bg-[#14532D]'
+                    : isFull
+                      ? 'bg-[#0A0A0A] text-white hover:bg-zinc-800'
+                      : 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
+                }`}
+              >
+                {isBusy
+                  ? 'ĐANG XỬ LÝ...'
+                  : mode === 'TRIAL'
+                    ? spotsLeft > 0
+                      ? 'ĐẶT HỌC THỬ BUỔI NÀY'
+                      : 'VÀO HÀNG CHỜ HỌC THỬ'
+                    : bookingState
+                      ? bookingState.status === 'WAITLISTED'
+                        ? `CHỜ #${bookingState.waitlistPosition ?? 1} — HỦY CHỖ`
+                        : 'ĐÃ ĐẶT — HỦY CHỖ'
+                      : isFull
+                        ? 'ĐẶT VÀO WAITLIST'
+                        : 'ĐẶT LỊCH BUỔI NÀY'}
+              </button>
+            )}
+          </div>
+        </div>
+      }
+    >
+      {/* Quick Specs Grid */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div className="border border-[#E4E4E7] bg-[#F5F5F7] p-3">
               <p className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-zinc-600">
@@ -517,76 +570,6 @@ export function ClassSessionDetailModal({
             </p>
             <p className="mt-1">{equipmentNote}</p>
           </div>
-        </div>
-
-        {/* Sticky Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#0A0A0A] bg-[#F5F5F7] px-5 py-3.5">
-          <div className="text-xs font-semibold text-zinc-700">
-            {mode === 'MEMBER' ? (
-              bookingState ? (
-                <span className="font-bold text-[#166534]">
-                  {bookingState.status === 'WAITLISTED'
-                    ? `Đang trong danh sách chờ #${bookingState.waitlistPosition ?? 1}`
-                    : 'Bạn đã giữ chỗ chính thức cho buổi học này ✓'}
-                </span>
-              ) : (
-                <span>Quyền lợi Hội viên FitCore • Hủy miễn phí trước 4h</span>
-              )
-            ) : isTrialBooked ? (
-              <span className="font-bold text-[#166534]">Đã giữ chỗ học thử thành công ✓</span>
-            ) : (
-              <span>Trải nghiệm lớp học thử 0₫ tại Studio FitCore</span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="border border-[#0A0A0A] bg-white px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
-            >
-              ĐÓNG
-            </button>
-
-            {mode === 'TRIAL' && isTrialBooked ? (
-              <Link
-                href="/member/classes"
-                onClick={onClose}
-                className="border border-[#166534] bg-[#166534] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#14532D]"
-              >
-                ĐÃ ĐẶT CHỖ — XEM LỊCH ✓
-              </Link>
-            ) : (
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={onPrimaryAction}
-                className={`px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider transition disabled:opacity-50 ${
-                  mode === 'MEMBER' && bookingState
-                    ? 'bg-[#166534] text-white hover:bg-[#14532D]'
-                    : isFull
-                      ? 'bg-[#0A0A0A] text-white hover:bg-zinc-800'
-                      : 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
-                }`}
-              >
-                {isBusy
-                  ? 'ĐANG XỬ LÝ...'
-                  : mode === 'TRIAL'
-                    ? spotsLeft > 0
-                      ? 'ĐẶT HỌC THỬ BUỔI NÀY'
-                      : 'VÀO HÀNG CHỜ HỌC THỬ'
-                    : bookingState
-                      ? bookingState.status === 'WAITLISTED'
-                        ? `CHỜ #${bookingState.waitlistPosition ?? 1} — HỦY CHỖ`
-                        : 'ĐÃ ĐẶT — HỦY CHỖ'
-                      : isFull
-                        ? 'ĐẶT VÀO WAITLIST'
-                        : 'ĐẶT LỊCH BUỔI NÀY'}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
+    </FitCoreModal>
   );
 }
