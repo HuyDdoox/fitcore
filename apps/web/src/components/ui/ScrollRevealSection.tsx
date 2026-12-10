@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
+import { notifyManualGateUnlock, registerScrollStepGate } from '@/lib/scroll-step-arbiter';
 
 interface ScrollRevealSectionProps {
   id?: string;
@@ -48,6 +49,7 @@ export function ScrollRevealSection({
 }: ScrollRevealSectionProps) {
   const [revealed, setRevealed] = useState(forceReveal);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const isIntersectingRef = useRef(false);
   const onRevealRef = useRef(onReveal);
   const firedRef = useRef(false);
   onRevealRef.current = onReveal;
@@ -77,28 +79,22 @@ export function ScrollRevealSection({
     const node = sentinelRef.current;
     if (!node) return;
 
-    // Step-lock anti-cascade state: never auto-open at scrollY=0, and wait for a fresh
-    // scroll/wheel/touch/key step after the previous section finishes mounting.
-    const armedAtTime = performance.now();
-    const armedAtScrollY = window.scrollY;
-    const cooldownMs = armedAtScrollY <= 12 ? 50 : 360;
+    isIntersectingRef.current = false;
 
-    let isIntersecting = false;
-    let hasFreshScrollStep = false;
-    let unlocked = false;
-
-    const tryUnlock = () => {
-      if (unlocked) return;
-      if (isIntersecting && hasFreshScrollStep) {
-        unlocked = true;
+    const gateHandle = registerScrollStepGate({
+      getElement: () => sentinelRef.current,
+      isIntersecting: () => isIntersectingRef.current,
+      onUnlock: () => {
         setRevealed(true);
-      }
-    };
+      },
+    });
 
     const observer = new IntersectionObserver(
       (entries) => {
-        isIntersecting = entries.some((entry) => entry.isIntersecting);
-        tryUnlock();
+        isIntersectingRef.current = entries.some((entry) => entry.isIntersecting);
+        if (isIntersectingRef.current) {
+          gateHandle.notifyIntersection();
+        }
       },
       {
         rootMargin: '0px 0px -32px 0px',
@@ -107,49 +103,9 @@ export function ScrollRevealSection({
     );
     observer.observe(node);
 
-    const handleScroll = () => {
-      const elapsed = performance.now() - armedAtTime;
-      if (elapsed < cooldownMs) return;
-      const y = window.scrollY;
-      const atBottom =
-        window.innerHeight + y >= document.documentElement.scrollHeight - 28;
-      if (y > 16 && (armedAtScrollY <= 12 || y >= armedAtScrollY + 48 || atBottom)) {
-        hasFreshScrollStep = true;
-        tryUnlock();
-      }
-    };
-
-    const handleWheel = (e: WheelEvent) => {
-      if (e.deltaY <= 8) return;
-      if (performance.now() - armedAtTime < cooldownMs) return;
-      hasFreshScrollStep = true;
-      tryUnlock();
-    };
-
-    const handleTouchMove = () => {
-      if (performance.now() - armedAtTime < cooldownMs) return;
-      hasFreshScrollStep = true;
-      tryUnlock();
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!['ArrowDown', 'PageDown', ' ', 'End'].includes(e.key)) return;
-      if (performance.now() - armedAtTime < cooldownMs) return;
-      hasFreshScrollStep = true;
-      tryUnlock();
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('wheel', handleWheel, { passive: true });
-    window.addEventListener('touchmove', handleTouchMove, { passive: true });
-    window.addEventListener('keydown', handleKeyDown, { passive: true });
-
     return () => {
       observer.disconnect();
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('wheel', handleWheel);
-      window.removeEventListener('touchmove', handleTouchMove);
-      window.removeEventListener('keydown', handleKeyDown);
+      gateHandle.unregister();
     };
   }, [revealed, enabled]);
 
@@ -188,7 +144,10 @@ export function ScrollRevealSection({
 
           <button
             type="button"
-            onClick={() => setRevealed(true)}
+            onClick={() => {
+              notifyManualGateUnlock();
+              setRevealed(true);
+            }}
             className={`inline-flex items-center gap-2 border px-4 py-2.5 font-mono text-[11px] font-extrabold uppercase tracking-widest transition ${
               isLight
                 ? 'border-[#0A0A0A] bg-[#F5F5F7] text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white'
