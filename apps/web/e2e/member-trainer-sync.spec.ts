@@ -158,13 +158,15 @@ test.describe('2-Way MEMBER <-> TRAINER Live Sync (Parallel Chrome Contexts)', (
 
       await expect(trainerPage.getByText('Đã lưu chỉ số InBody!')).toBeVisible();
 
-      // Verify Member sees Trainer's InBody log at /member/progress after scrolling to reveal history section
+      // Verify Member sees Trainer's InBody log at /member/progress after scrolling (real mouse wheel) to reveal Stage 2 -> Stage 3
       await memberPage.goto('/member/progress');
       await expect(memberPage.getByText('BIỂU ĐỒ CÂN NẶNG & TỶ LỆ MỠ')).toBeVisible();
-      await memberPage.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await memberPage.waitForTimeout(150);
+      await memberPage.mouse.wheel(0, 450);
       await expect(memberPage.getByText(/GIÁO ÁN TẬP LUYỆN TỪ HUẤN LUYỆN VIÊN/)).toBeVisible();
       await memberPage.waitForTimeout(420);
       await memberPage.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await memberPage.mouse.wheel(0, 450);
       await expect(memberPage.getByText(inbodyNote)).toBeVisible();
     } finally {
       await memberCtx.close();
