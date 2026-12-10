@@ -286,9 +286,9 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.getByTestId('story-section-03')).toBeVisible();
     await expect(page.getByTestId('story-section-04')).toHaveCount(0);
 
-    // Pause until idle, then 3rd scroll opens Section 04
+    // Pause until idle, then 3rd downward wheel gesture opens Section 04 (even when already at page bottom)
     await page.waitForTimeout(420);
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.mouse.wheel(0, 320);
     await expect(page.getByTestId('story-section-04')).toBeVisible();
 
     // 2. / (Home): Continuous 10-notch mouse-wheel burst opens ONLY Reviews (240px short section), NEVER cascades to Metrics!
