@@ -66,7 +66,7 @@ const EQUIPMENT_SECTIONS: StorySection[] = [
     imageUrl: '/images/banners/04-community.jpg',
     imagePosition: 'right',
     ctaLabel: 'XEM BẢNG GIÁ GÓI TẬP',
-    ctaHref: '/memberships',
+    ctaHref: '/memberships?section=plans&tab=gym',
   },
 ];
 

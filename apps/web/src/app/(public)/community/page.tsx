@@ -2,7 +2,8 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -85,7 +86,8 @@ interface ReviewsPageResponse {
 const POSTS_PAGE_SIZE = 2; // 1 crisp row x 2 articles per scroll step
 const REVIEWS_PAGE_SIZE = 4; // 4 single-column reviews per lazy scroll batch
 
-export default function CommunityHubPage() {
+function CommunityHubPageContent() {
+  const searchParams = useSearchParams();
   // Controlled Exclusive 1-Section Deck index (0: Articles & Reviews Hub, 1: Bottom CTA)
   const [deckIndex, setDeckIndex] = useState(0);
 
@@ -159,6 +161,30 @@ export default function CommunityHubPage() {
     },
     enabled: showForm,
   });
+
+  const actionParam = searchParams.get('action');
+  const typeParam = searchParams.get('type');
+  const trainerIdParam = searchParams.get('trainerId');
+  const sectionParam = searchParams.get('section');
+
+  useEffect(() => {
+    if (sectionParam === 'cta') {
+      setDeckIndex(1);
+    }
+    if (actionParam === 'write-review') {
+      setDeckIndex(0);
+      setShowForm(true);
+      if (typeParam === 'TRAINER') {
+        setType('TRAINER');
+      } else if (typeParam === 'SERVICE') {
+        setType('SERVICE');
+      }
+      if (trainerIdParam) {
+        setTrainerId(trainerIdParam);
+      }
+      reviewScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [actionParam, typeParam, trainerIdParam, sectionParam]);
 
   useEffect(() => {
     if (!trainerId && trainers.length > 0) {
@@ -757,13 +783,22 @@ export default function CommunityHubPage() {
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <Link
-                  href="/memberships"
+                  href="/memberships?section=plans&tab=gym"
+                  data-testid="cta-community-plans"
+                  className="inline-flex items-center gap-2 border border-[#262626] bg-[#0A0A0A] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-zinc-200 transition hover:border-white hover:text-white"
+                >
+                  XEM GÓI HỘI VIÊN
+                </Link>
+                <Link
+                  href="/memberships?section=trial"
+                  data-testid="cta-community-trial"
                   className="inline-flex items-center gap-2 bg-[#FF5500] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
                 >
-                  XEM GÓI TẬP &amp; TẬP THỬ 0₫ <ArrowRight className="h-4 w-4" />
+                  NHẬN TẬP THỬ 0₫ <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/trainers"
+                  data-testid="cta-community-trainers"
                   className="inline-flex items-center gap-2 border border-[#262626] bg-[#0A0A0A] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-zinc-200 transition hover:border-white hover:text-white"
                 >
                   CHỌN HLV PT 1:1
@@ -791,5 +826,13 @@ export default function CommunityHubPage() {
         <ArticleReaderModal post={readingPost} onClose={() => setReadingPost(null)} />
       )}
     </div>
+  );
+}
+
+export default function CommunityHubPage() {
+  return (
+    <Suspense fallback={<div className="h-[calc(100vh-65px)] bg-[#E8ECF2]" />}>
+      <CommunityHubPageContent />
+    </Suspense>
   );
 }

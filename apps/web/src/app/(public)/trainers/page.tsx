@@ -283,7 +283,8 @@ export default function PublicTrainersDirectoryPage() {
           </div>
 
           <Link
-            href="/memberships"
+            href="/memberships?section=plans&tab=pt"
+            data-testid="trainers-view-pt-plans"
             className="inline-flex items-center gap-1.5 bg-[#FF5500] px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
           >
             XEM GÓI PT 1:1 <ArrowRight className="h-3.5 w-3.5" />

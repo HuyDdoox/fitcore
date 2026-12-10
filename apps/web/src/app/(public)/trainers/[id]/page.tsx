@@ -327,7 +327,9 @@ export default function PublicTrainerDetailPage() {
 
   const offDayLabels = trainer.offDays.map((d) => DAY_LABELS[d] ?? `Thứ ${d + 1}`);
   const loginRedirectHref = `/login?redirect=${encodeURIComponent(`/trainers/${trainer.id}`)}`;
-  const buyPtPackHref = ptPackPlans[0] ? `/checkout?planId=${ptPackPlans[0].id}` : '/memberships';
+  const buyPtPackHref = ptPackPlans[0]
+    ? `/checkout?planId=${ptPackPlans[0].id}`
+    : '/memberships?section=plans&tab=pt';
 
   return (
     <div className="min-h-[calc(100vh-65px)] bg-[#0A0A0A] text-white">
@@ -534,7 +536,7 @@ export default function PublicTrainerDetailPage() {
                   </h2>
                 </div>
                 <Link
-                  href="/community"
+                  href={`/community?action=write-review&type=TRAINER&trainerId=${encodeURIComponent(trainer.id)}`}
                   className="text-[11px] font-extrabold uppercase text-[#FF5500] hover:underline"
                 >
                   Viết đánh giá →
@@ -545,7 +547,10 @@ export default function PublicTrainerDetailPage() {
                 <div className="mt-4 border border-[#262626] bg-[#0A0A0A] p-6 text-center text-xs text-zinc-400">
                   Chưa có bài đánh giá nào cho HLV {trainer.name}. Nếu bạn đã tập luyện cùng HLV,
                   hãy chia sẻ trải nghiệm tại mục{' '}
-                  <Link href="/community" className="font-bold text-[#FF5500] hover:underline">
+                  <Link
+                    href={`/community?action=write-review&type=TRAINER&trainerId=${encodeURIComponent(trainer.id)}`}
+                    className="font-bold text-[#FF5500] hover:underline"
+                  >
                     Cộng đồng
                   </Link>
                   .

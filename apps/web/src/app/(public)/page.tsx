@@ -326,7 +326,8 @@ export default function PublicHomePage() {
                   {activeBanner.ctaLabel} <ArrowRight className="h-4 w-4 shrink-0" />
                 </Link>
                 <Link
-                  href="/memberships#trial"
+                  href="/memberships?section=trial"
+                  data-testid="home-trial-cta"
                   className="inline-flex items-center gap-2 whitespace-nowrap border border-[#262626] bg-transparent px-5 py-2.5 text-white transition hover:border-[#FF5500] hover:text-[#FF5500]"
                 >
                   TẬP THỬ 0₫
@@ -445,7 +446,8 @@ export default function PublicHomePage() {
               ĐÁNH GIÁ TỐT TỪ HỘI VIÊN ĐÃ MUA GÓI
             </span>
             <Link
-              href="/community"
+              href="/community?action=write-review"
+              data-testid="home-write-review-cta"
               className="inline-flex items-center gap-1 text-[#FF5500] hover:underline"
             >
               XEM TẤT CẢ &amp; VIẾT ĐÁNH GIÁ <ArrowRight className="h-3.5 w-3.5" />
@@ -715,10 +717,18 @@ export default function PublicHomePage() {
                 ĐÓNG
               </button>
               <Link
-                href={resolvedCtaHref}
+                href={
+                  activeBanner.dataSource === 'CLASSES'
+                    ? '/memberships?section=trial'
+                    : resolvedCtaHref
+                }
                 className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#E04B00]"
               >
-                {activeBanner.dataSource === 'TRAINERS' ? 'XEM TẤT CẢ HLV' : 'XEM THÊM'}{' '}
+                {activeBanner.dataSource === 'TRAINERS'
+                  ? 'XEM TẤT CẢ HLV'
+                  : activeBanner.dataSource === 'CLASSES'
+                    ? 'XEM LỊCH LỚP HỌC THỬ'
+                    : 'XEM THÊM'}{' '}
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>

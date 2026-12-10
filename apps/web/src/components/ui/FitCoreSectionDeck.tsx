@@ -349,10 +349,67 @@ export function FitCoreSectionDeck({
       ref={deckRef}
       data-testid={testId}
       data-active-section-index={safeIndex}
-      className={`flex h-[calc(100vh-var(--fc-header-offset,65px))] w-full flex-col overflow-hidden ${
+      className={`relative flex h-[calc(100vh-var(--fc-header-offset,65px))] w-full flex-col overflow-hidden ${
         isLight ? 'bg-[#E8ECF2] text-[#0A0A0A]' : 'bg-[#0A0A0A] text-white'
       }`}
     >
+      {/* Unified Left Vertical Swiss Index Rail — page numbers live ONLY on the left edge */}
+      {total > 1 && (
+        <aside
+          aria-label="Mục lục section"
+          data-testid="deck-side-rail"
+          className="fixed left-2.5 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-2 sm:flex"
+        >
+          <button
+            type="button"
+            data-testid="deck-prev-btn"
+            aria-label="Section trước"
+            disabled={safeIndex <= 0}
+            onClick={() => goToIndex(safeIndex - 1, -1)}
+            className="flex h-7 w-9 items-center justify-center border border-[#262626] bg-[#0A0A0A]/90 text-zinc-300 backdrop-blur-sm transition hover:border-[#FF5500] hover:text-white disabled:opacity-30"
+          >
+            <ChevronUp className="h-3.5 w-3.5" />
+          </button>
+
+          {sections.map((sec, idx) => {
+            const active = idx === safeIndex;
+            const numStr = String(idx + 1).padStart(2, '0');
+            return (
+              <div key={sec.id} className="group/rail relative">
+                <button
+                  type="button"
+                  data-testid={`deck-step-${idx + 1}`}
+                  data-active={active ? 'true' : undefined}
+                  aria-label={`Chuyển đến Section ${numStr} — ${sec.label}`}
+                  onClick={() => goToIndex(idx)}
+                  className={`flex h-9 w-9 items-center justify-center border font-mono text-xs font-extrabold transition ${
+                    active
+                      ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
+                      : 'border-[#262626] bg-[#0A0A0A]/90 text-zinc-300 backdrop-blur-sm hover:border-white hover:text-white'
+                  }`}
+                >
+                  {numStr}
+                </button>
+                <span className="pointer-events-none absolute left-full top-1/2 ml-2.5 hidden -translate-y-1/2 whitespace-nowrap border border-[#FF5500] bg-[#0A0A0A] px-2.5 py-1 font-mono text-xs font-extrabold uppercase tracking-wider text-white shadow-[3px_3px_0px_#FF5500] group-hover/rail:block">
+                  {numStr} • {sec.label}
+                </span>
+              </div>
+            );
+          })}
+
+          <button
+            type="button"
+            data-testid="deck-next-btn"
+            aria-label="Section tiếp theo"
+            disabled={safeIndex >= total - 1}
+            onClick={() => goToIndex(safeIndex + 1, 1)}
+            className="flex h-7 w-9 items-center justify-center border border-[#262626] bg-[#0A0A0A]/90 text-zinc-300 backdrop-blur-sm transition hover:border-[#FF5500] hover:text-white disabled:opacity-30"
+          >
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+        </aside>
+      )}
+
       {/* Optional Pinned Top Bar (e.g. Fixed Trainers Filter Header — 0px shift across sections) */}
       {pinnedTopBar && (
         <div data-testid="fitcore-pinned-top-bar" className="z-20 shrink-0">
@@ -364,7 +421,9 @@ export function FitCoreSectionDeck({
       <div
         ref={viewportRef}
         data-testid="fitcore-deck-viewport"
-        className="fitcore-scroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+        className={`fitcore-scroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden ${
+          total > 1 ? 'sm:pl-12 xl:pl-10' : ''
+        }`}
       >
         <AnimatePresence mode="wait" initial={false} custom={direction}>
           {activeSection && (
@@ -407,8 +466,11 @@ export function FitCoreSectionDeck({
         </AnimatePresence>
       </div>
 
-      {/* Slim Pinned Stage Controller Bar */}
-      <div className="shrink-0 border-t border-[#262626] bg-[#0A0A0A] px-4 py-1.5 text-zinc-200 sm:px-6">
+      {/* Slim Pinned Stage Status Bar (zero duplicate page numbers — numbers live exclusively on the left rail) */}
+      <div
+        data-testid="deck-bottom-bar"
+        className="shrink-0 border-t border-[#262626] bg-[#0A0A0A] px-4 py-1.5 text-zinc-200 sm:px-6"
+      >
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5">
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             {extraLeftAction}
@@ -418,11 +480,9 @@ export function FitCoreSectionDeck({
                 initial={prefersReducedMotion ? false : { opacity: 0, y: direction >= 0 ? 7 : -7 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider"
+                className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider"
               >
-                <span className="bg-[#FF5500] px-2 py-0.5 font-extrabold text-[#0A0A0A]">
-                  {String(safeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-                </span>
+                <span className="h-2 w-2 shrink-0 bg-[#FF5500]" />
                 <span className="truncate text-zinc-200">{activeSection.label}</span>
               </motion.div>
             )}
@@ -435,53 +495,26 @@ export function FitCoreSectionDeck({
 
           <div className="flex flex-wrap items-center gap-2.5">
             {total > 1 && (
-              <>
-                <div className="hidden items-center gap-2 sm:flex">
-                  {sections.map((sec, idx) => {
-                    const active = idx === safeIndex;
-                    return (
-                      <button
-                        key={sec.id}
-                        type="button"
-                        data-testid={`deck-step-${idx + 1}`}
-                        data-active={active ? 'true' : undefined}
-                        aria-label={`Chuyển đến ${sec.label}`}
-                        onClick={() => goToIndex(idx)}
-                        className={`flex h-7 min-w-[28px] items-center justify-center border px-2 font-mono text-[11px] font-extrabold transition ${
-                          active
-                            ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
-                            : 'border-[#262626] bg-[#161616] text-zinc-300 hover:border-white hover:text-white'
-                        }`}
-                      >
-                        {String(idx + 1).padStart(2, '0')}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    data-testid="deck-prev-btn"
-                    aria-label="Section trước"
-                    disabled={safeIndex <= 0}
-                    onClick={() => goToIndex(safeIndex - 1, -1)}
-                    className="flex h-7 w-7 items-center justify-center border border-[#262626] bg-[#161616] text-zinc-200 transition hover:border-[#FF5500] hover:text-white disabled:opacity-35"
-                  >
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="deck-next-btn"
-                    aria-label="Section tiếp theo"
-                    disabled={safeIndex >= total - 1}
-                    onClick={() => goToIndex(safeIndex + 1, 1)}
-                    className="flex h-7 w-7 items-center justify-center border border-[#262626] bg-[#161616] text-zinc-200 transition hover:border-[#FF5500] hover:text-white disabled:opacity-35"
-                  >
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </>
+              <div className="flex items-center gap-2 sm:hidden">
+                <button
+                  type="button"
+                  aria-label="Section trước (di động)"
+                  disabled={safeIndex <= 0}
+                  onClick={() => goToIndex(safeIndex - 1, -1)}
+                  className="flex h-7 w-7 items-center justify-center border border-[#262626] bg-[#161616] text-zinc-200 transition hover:border-[#FF5500] hover:text-white disabled:opacity-35"
+                >
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Section tiếp theo (di động)"
+                  disabled={safeIndex >= total - 1}
+                  onClick={() => goToIndex(safeIndex + 1, 1)}
+                  className="flex h-7 w-7 items-center justify-center border border-[#262626] bg-[#161616] text-zinc-200 transition hover:border-[#FF5500] hover:text-white disabled:opacity-35"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+              </div>
             )}
             {!activeSection?.hasEmbeddedFooter && (
               <button

@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -103,8 +103,9 @@ function isAutomatedAuditCode(code: string, campaignName?: string | null): boole
   );
 }
 
-export default function MembershipsPage() {
+function MembershipsPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuthStore();
 
   // Controlled Exclusive 1-Section Deck index (0: Plans, 1: Vouchers, 2: 0đ Trial)
@@ -203,19 +204,43 @@ export default function MembershipsPage() {
     void fetchTrialSessions(false);
   }, [fetchTrialSessions]);
 
-  // Only load Plans on initial mount (vouchers & trial sessions wait until user enters Section 2/3 — or #trial hash)
+  // Load Plans once on mount
   useEffect(() => {
-    const syncTrialHash = () => {
-      if (typeof window !== 'undefined' && window.location.hash === '#trial') {
+    void fetchPlans(false).finally(() => setPlansLoading(false));
+  }, [fetchPlans]);
+
+  // Deep-link resolver: jump straight to exact section & tab from ?section=trial|vouchers|plans & ?tab=pt|gym or #hash
+  const sectionParam = searchParams.get('section');
+  const tabParam = searchParams.get('tab');
+
+  useEffect(() => {
+    const applyDeepLink = () => {
+      const hash =
+        typeof window !== 'undefined' ? window.location.hash.replace('#', '').toLowerCase() : '';
+      const sec = (sectionParam ?? hash).toLowerCase();
+      const tab = (tabParam ?? '').toUpperCase();
+
+      if (tab === 'PT') {
+        setPlanTab('PT');
+      } else if (tab === 'GYM') {
+        setPlanTab('GYM');
+      }
+
+      if (sec === 'trial') {
         setDeckIndex(2);
         handleRevealTrial();
+      } else if (sec === 'vouchers' || sec === 'voucher') {
+        setDeckIndex(1);
+        handleRevealVouchers();
+      } else if (sec === 'plans' || tab === 'PT' || tab === 'GYM') {
+        setDeckIndex(0);
       }
     };
-    syncTrialHash();
-    window.addEventListener('hashchange', syncTrialHash);
-    void fetchPlans(false).finally(() => setPlansLoading(false));
-    return () => window.removeEventListener('hashchange', syncTrialHash);
-  }, [fetchPlans, handleRevealTrial]);
+
+    applyDeepLink();
+    window.addEventListener('hashchange', applyDeepLink);
+    return () => window.removeEventListener('hashchange', applyDeepLink);
+  }, [sectionParam, tabParam, handleRevealTrial, handleRevealVouchers]);
 
   // Only sync sections that have already entered the viewport
   useRealtimeListener(['plans', 'vouchers', 'classes'], () => {
@@ -286,7 +311,7 @@ export default function MembershipsPage() {
         'Đăng nhập hoặc tạo tài khoản miễn phí',
         'Tạo tài khoản trong 10 giây để nhận Vé Tập Thử 0₫ và Thẻ QR Check-in ngay lập tức.'
       );
-      router.push(`/login?mode=register&redirect=${encodeURIComponent('/memberships#trial')}`);
+      router.push(`/login?mode=register&redirect=${encodeURIComponent('/memberships?section=trial')}`);
       return;
     }
     setClaimingTrial(true);
@@ -323,7 +348,7 @@ export default function MembershipsPage() {
         'Vui lòng đăng nhập để giữ chỗ học thử',
         `Tạo tài khoản miễn phí để đặt lớp ${session.name} cùng HLV ${session.trainerName}.`
       );
-      router.push(`/login?mode=register&redirect=${encodeURIComponent('/memberships#trial')}`);
+      router.push(`/login?mode=register&redirect=${encodeURIComponent('/memberships?section=trial')}`);
       return;
     }
     setBookingSessionId(session.id);
@@ -358,7 +383,7 @@ export default function MembershipsPage() {
   const handleClaimVoucher = async (v: PublicVoucherItem) => {
     if (!user) {
       toast.info('Vui lòng đăng nhập', `Đăng nhập để lưu mã ${v.code} vào Ví Voucher của bạn.`);
-      router.push(`/login?redirect=${encodeURIComponent('/memberships')}`);
+      router.push(`/login?redirect=${encodeURIComponent('/memberships?section=vouchers')}`);
       return;
     }
     setClaimingCode(v.code);
@@ -1031,5 +1056,13 @@ export default function MembershipsPage() {
         }}
       />
     </div>
+  );
+}
+
+export default function MembershipsPage() {
+  return (
+    <Suspense fallback={<div className="h-[calc(100vh-65px)] bg-[#E8ECF2]" />}>
+      <MembershipsPageContent />
+    </Suspense>
   );
 }

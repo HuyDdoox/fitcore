@@ -70,7 +70,7 @@ const SPACE_SECTIONS: StorySection[] = [
     imageUrl: '/images/banners/04-community.jpg',
     imagePosition: 'right',
     ctaLabel: 'CHỌN GÓI HỘI VIÊN NGAY',
-    ctaHref: '/memberships',
+    ctaHref: '/memberships?section=plans&tab=gym',
   },
 ];
 

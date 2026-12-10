@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react';
 import { BlurText } from '@/components/ui/BlurText';
@@ -43,6 +43,18 @@ export function FullPageStoryShowcase({
 }: FullPageStoryShowcaseProps) {
   const [activeIdx, setActiveIdx] = useState(0);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const raw =
+      new URLSearchParams(window.location.search).get('section') ??
+      window.location.hash.replace('#', '');
+    if (!raw) return;
+    const parsed = Number.parseInt(raw.replace(/\D/g, ''), 10);
+    if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= sections.length) {
+      setActiveIdx(parsed - 1);
+    }
+  }, [sections.length]);
+
   const renderStoryBlock = (section: StorySection, idx: number) => {
     const isFirst = idx === 0;
     const isImageLeft = section.imagePosition === 'left';
@@ -51,7 +63,7 @@ export function FullPageStoryShowcase({
       <section
         id={`story-section-${section.num}`}
         data-testid={`story-section-${section.num}`}
-        className="flex flex-1 items-stretch bg-[#0A0A0A] sm:pl-16"
+        className="flex flex-1 items-stretch bg-[#0A0A0A]"
       >
         <div className="mx-auto grid w-full max-w-7xl lg:grid-cols-12">
           {/* Image Column — Absolute-fill on lg+ so intrinsic photo height NEVER inflates or overflows 1366x600 viewport */}
@@ -179,32 +191,6 @@ export function FullPageStoryShowcase({
 
   return (
     <div className="relative w-full bg-[#0A0A0A] text-white">
-      {/* Left Floating Swiss Index Rail (01 -> 04) — Exclusive single-section jump */}
-      <aside
-        aria-label="Mục lục section"
-        className="fixed left-4 top-1/2 z-30 hidden -translate-y-1/2 flex-col gap-2.5 sm:flex"
-      >
-        {sections.map((s, idx) => {
-          const active = idx === activeIdx;
-          return (
-            <button
-              key={s.num}
-              type="button"
-              data-active={active ? 'true' : undefined}
-              aria-label={`Chuyển đến Section ${s.num}`}
-              onClick={() => setActiveIdx(idx)}
-              className={`flex h-10 w-10 items-center justify-center border font-mono text-xs font-extrabold transition ${
-                active
-                  ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
-                  : 'border-[#262626] bg-[#161616] text-zinc-300 hover:border-white hover:text-white'
-              }`}
-            >
-              {s.num}
-            </button>
-          );
-        })}
-      </aside>
-
       <FitCoreSectionDeck
         sections={deckSections}
         activeIndex={activeIdx}
@@ -221,7 +207,7 @@ export function FullPageStoryShowcase({
         }
         extraRightAction={
           <Link
-            href="/memberships"
+            href="/memberships?section=plans"
             className="inline-flex items-center gap-1.5 bg-[#FF5500] px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
           >
             ĐĂNG KÝ NGAY <ArrowRight className="h-3.5 w-3.5" />
