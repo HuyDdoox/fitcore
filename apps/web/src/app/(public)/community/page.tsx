@@ -23,7 +23,7 @@ import {
 } from '@/components/community/ArticleReaderModal';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { FitTag } from '@/components/ui/FitTag';
-import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
+import { FitCoreSectionDeck, type FitCoreDeckSection } from '@/components/ui/FitCoreSectionDeck';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { useIntersectionSentinel } from '@/lib/use-lazy-slice';
@@ -86,6 +86,9 @@ const POSTS_PAGE_SIZE = 2; // 1 crisp row x 2 articles per scroll step
 const REVIEWS_PAGE_SIZE = 4; // 4 single-column reviews per lazy scroll batch
 
 export default function CommunityHubPage() {
+  // Controlled Exclusive 1-Section Deck index (0: Articles & Reviews Hub, 1: Bottom CTA)
+  const [deckIndex, setDeckIndex] = useState(0);
+
   // Pillar 1: Official Gym Knowledge Articles (Left Column — 2 articles/row)
   const [postFilter, setPostFilter] = useState<'ALL' | PostCategory>('ALL');
   const [readingPost, setReadingPost] = useState<CommunityPostItem | null>(null);
@@ -184,10 +187,14 @@ export default function CommunityHubPage() {
   const distinctMembersCount =
     firstReviewMeta?.distinctMembersCount ?? new Set(reviews.map((r) => r.memberName)).size;
 
-  // Viewport IntersectionObserver for Left Column (Articles — strictly on user scroll, never auto-dump at scrollY=0)
+  // Viewport IntersectionObserver for Left Column (Articles — strictly on user scroll inside deck viewport, never auto-dump at top)
   const postSentinelRef = useIntersectionSentinel({
     onIntersect: () => {
-      if (typeof window !== 'undefined' && window.scrollY <= 24) return;
+      if (typeof document !== 'undefined') {
+        const deckVp = document.querySelector('[data-testid="fitcore-deck-viewport"]');
+        const scrollOffset = deckVp ? deckVp.scrollTop : window.scrollY;
+        if (scrollOffset <= 24) return;
+      }
       if (hasMorePosts && !fetchingMorePosts) void fetchMorePosts();
     },
     enabled: Boolean(hasMorePosts) && !fetchingMorePosts,
@@ -236,537 +243,554 @@ export default function CommunityHubPage() {
     }
   };
 
-  return (
-    <div className="min-h-[calc(100vh-65px)] bg-[#E8ECF2] text-[#0A0A0A]">
-      {/* Stage 1 Above-the-Fold: Editorial Header + First Row Articles & Verified Reviews */}
-      <div className="min-h-[calc(100vh-65px)]">
-      {/* Dark Editorial Header */}
-      <section className="border-b border-[#262626] bg-[#0A0A0A] px-6 py-12 text-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-6">
-          <div>
-            <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#FF5500]">
-              CỘNG ĐỒNG FITCORE • BÀI VIẾT CHUYÊN MÔN &amp; ĐÁNH GIÁ XÁC THỰC
-            </p>
-            <h1 className="mt-2 text-3xl font-extrabold uppercase tracking-tight sm:text-4xl">
-              KIẾN THỨC TẬP LUYỆN &amp; TRẢI NGHIỆM HỘI VIÊN
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm text-zinc-400">
-              Cẩm nang hướng dẫn tập luyện, thực đơn dinh dưỡng Việt Nam và đánh giá minh bạch từ hội
-              viên thật — hiển thị song song hai cột để đọc nhanh và tra cứu tức thì.
-            </p>
-          </div>
+  const deckSections: FitCoreDeckSection[] = [
+    {
+      id: 'community-hub',
+      label: 'CẨM NANG & ĐÁNH GIÁ',
+      content: (
+        <div className="flex flex-1 flex-col bg-[#E8ECF2] text-[#0A0A0A]">
+          {/* Dark Editorial Header */}
+          <section className="border-b border-[#262626] bg-[#0A0A0A] px-6 py-8 text-white">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-5">
+              <div>
+                <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#FF5500]">
+                  CỘNG ĐỒNG FITCORE • BÀI VIẾT CHUYÊN MÔN &amp; ĐÁNH GIÁ XÁC THỰC
+                </p>
+                <h1 className="mt-1.5 text-2xl font-extrabold uppercase tracking-tight sm:text-4xl">
+                  KIẾN THỨC TẬP LUYỆN &amp; TRẢI NGHIỆM HỘI VIÊN
+                </h1>
+                <p className="mt-1.5 max-w-2xl text-xs text-zinc-400 sm:text-sm">
+                  Cẩm nang hướng dẫn tập luyện, thực đơn dinh dưỡng Việt Nam và đánh giá minh bạch từ hội
+                  viên thật — hiển thị song song hai cột để đọc nhanh và tra cứu tức thì.
+                </p>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="border border-[#262626] bg-[#161616] px-4 py-3 text-center">
-              <p className="font-mono text-xl font-extrabold text-white">{totalPosts}</p>
-              <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
-                BÀI CẨM NANG
-              </p>
-            </div>
-            <div className="border border-[#262626] bg-[#161616] px-4 py-3 text-center">
-              <p className="font-mono text-xl font-extrabold text-[#FF5500]">{avgRating} / 5.0</p>
-              <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
-                {overallReviewsCount} ĐÁNH GIÁ • {distinctMembersCount} HỘI VIÊN
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setShowForm(true);
-                document.getElementById('member-reviews')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-4 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
-            >
-              <MessageSquarePlus className="h-4 w-4" /> VIẾT ĐÁNH GIÁ
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Split 2-Column Main Hub: Left = Articles (2 cards/row) | Right = Sticky Scrollable Reviews (1 review/row) */}
-      <main className="mx-auto max-w-7xl px-6 py-10">
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-          {/* ================================================================ */}
-          {/* LEFT COLUMN (7/12): OFFICIAL GYM ARTICLES — 2 CARDS PER ROW      */}
-          {/* ================================================================ */}
-          <section id="gym-articles" className="space-y-5 lg:col-span-7">
-            <div className="space-y-3 border-b border-[#0A0A0A] pb-4">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
-                    <BookOpen className="h-3.5 w-3.5" /> 01 / BÀI VIẾT CHÍNH THỨC FITCORE
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="border border-[#262626] bg-[#161616] px-4 py-2.5 text-center">
+                  <p className="font-mono text-xl font-extrabold text-white">{totalPosts}</p>
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
+                    BÀI CẨM NANG
                   </p>
-                  <h2 className="mt-1 text-xl font-extrabold uppercase tracking-tight sm:text-2xl">
-                    CẨM NANG TẬP LUYỆN &amp; DINH DƯỠNG
-                  </h2>
                 </div>
-                <span className="font-mono text-[11px] font-bold uppercase text-zinc-600">
-                  {posts.length}/{totalPosts} BÀI
-                </span>
-              </div>
-
-              <div className="flex flex-wrap gap-2 text-[11px] font-extrabold uppercase">
-                {(
-                  [
-                    ['ALL', 'TẤT CẢ'],
-                    ['WORKOUT_GUIDE', 'HƯỚNG DẪN TẬP'],
-                    ['NUTRITION', 'CHẾ ĐỘ ĂN'],
-                    ['BEGINNER', 'NGƯỜI MỚI'],
-                    ['MOTIVATION', 'CẢM HỨNG'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setPostFilter(key)}
-                    className={`flex-1 whitespace-nowrap border border-[#0A0A0A] px-2.5 py-2 tracking-wider transition ${
-                      postFilter === key
-                        ? 'bg-[#FF5500] text-[#0A0A0A]'
-                        : 'bg-white text-zinc-700 hover:bg-[#F5F5F7]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {loadingPosts ? (
-              <div className="grid gap-5 sm:grid-cols-2">
-                {Array.from({ length: 4 }).map((_, idx) => (
-                  <div
-                    key={idx}
-                    className="h-[370px] animate-pulse border border-[#E4E4E7] bg-white"
-                  >
-                    <div className="h-44 bg-zinc-200" />
-                    <div className="space-y-3 p-5">
-                      <div className="h-3 w-24 bg-zinc-200" />
-                      <div className="h-5 w-full bg-zinc-200" />
-                      <div className="h-12 w-full bg-zinc-100" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : posts.length === 0 ? (
-              <div className="border border-[#E4E4E7] bg-white p-10 text-center text-xs text-zinc-600">
-                Chưa có bài viết nào trong chuyên mục này.
-              </div>
-            ) : (
-              <>
-                <div className="grid gap-5 sm:grid-cols-2">
-                  {posts.map((post) => {
-                    const catMeta = POST_CATEGORY_META[post.category];
-                    return (
-                      <article
-                        key={post.id}
-                        onClick={() => setReadingPost(post)}
-                        className="cv-auto group flex cursor-pointer flex-col justify-between border border-[#E4E4E7] bg-white transition duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-[#0A0A0A] hover:shadow-[0_0_0_1px_#0A0A0A,4px_4px_0px_#0A0A0A]"
-                      >
-                        <div>
-                          {/* Fixed 16:9 Editorial Cover Photo with Lazy Decoding */}
-                          <div className="relative h-44 w-full overflow-hidden bg-[#0A0A0A]">
-                            {post.imageUrl ? (
-                              <img
-                                src={post.imageUrl}
-                                alt={post.title}
-                                loading="lazy"
-                                decoding="async"
-                                className="h-full w-full object-cover opacity-90 transition duration-500 group-hover:scale-105"
-                              />
-                            ) : null}
-                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
-                            <span
-                              className={`absolute left-3 top-3 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${catMeta.badgeCls}`}
-                            >
-                              {catMeta.label}
-                            </span>
-                            {post.isFeatured && (
-                              <span className="absolute right-3 top-3 inline-flex items-center gap-1 bg-white/95 px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#0A0A0A]">
-                                <Flame className="h-3 w-3 text-[#B53800]" /> NỔI BẬT
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Pixel-Locked Body Slots so pairs align cleanly */}
-                          <div className="p-4">
-                            <div className="flex h-5 items-center justify-between font-mono text-xs text-zinc-600">
-                              <span className="inline-flex items-center gap-1">
-                                <Clock className="h-3.5 w-3.5 text-[#B53800]" />
-                                {post.readTimeMin} phút đọc
-                              </span>
-                              <span>{new Date(post.createdAt).toLocaleDateString('vi-VN')}</span>
-                            </div>
-
-                            <h3 className="mt-2 h-12 line-clamp-2 text-sm font-extrabold uppercase leading-6 tracking-tight text-[#0A0A0A] transition group-hover:text-[#B53800]">
-                              {post.title}
-                            </h3>
-
-                            <p className="mt-2 h-16 line-clamp-3 text-xs leading-5 text-zinc-600">
-                              {post.summary}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Locked Author & Read Footer */}
-                        <div className="flex h-11 items-center justify-between border-t border-[#E4E4E7] bg-[#F5F5F7]/60 px-4 text-xs">
-                          <span className="inline-flex items-center gap-1.5 truncate font-bold text-[#0A0A0A]">
-                            <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#B53800]" />
-                            <span className="truncate">{post.authorName}</span>
-                          </span>
-                          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold uppercase text-[#B53800]">
-                            ĐỌC NGAY <ArrowRight className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-
-                {/* Lazy Load Sentinel for Articles */}
-                <div ref={postSentinelRef} className="pt-2 text-center">
-                  {fetchingMorePosts ? (
-                    <span className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase text-zinc-600">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#B53800]" />
-                      ĐANG TẢI THÊM BÀI VIẾT...
-                    </span>
-                  ) : hasMorePosts ? (
-                    <button
-                      type="button"
-                      onClick={() => void fetchMorePosts()}
-                      className="border border-[#0A0A0A] bg-white px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
-                    >
-                      TẢI THÊM BÀI VIẾT ({posts.length}/{totalPosts})
-                    </button>
-                  ) : (
-                    <p className="font-mono text-[11px] uppercase text-zinc-600">
-                      • ĐÃ HIỂN THỊ TOÀN BỘ {totalPosts} BÀI CẨM NANG •
-                    </p>
-                  )}
-                </div>
-              </>
-            )}
-          </section>
-
-          {/* ================================================================ */}
-          {/* RIGHT COLUMN (5/12): STICKY SCROLLABLE VERIFIED REVIEWS FEED     */}
-          {/* 1 COLUMN = 1 REVIEW PER ROW • INFINITE LAZY LOAD ON SCROLL       */}
-          {/* ================================================================ */}
-          <aside id="member-reviews" className="space-y-4 lg:sticky lg:top-20 lg:col-span-5">
-            <div className="space-y-3 border-b border-[#0A0A0A] pb-4">
-              <div className="flex items-end justify-between gap-2">
-                <div>
-                  <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
-                    02 / ĐÁNH GIÁ TỪ {distinctMembersCount} HỘI VIÊN
+                <div className="border border-[#262626] bg-[#161616] px-4 py-2.5 text-center">
+                  <p className="font-mono text-xl font-extrabold text-[#FF5500]">{avgRating} / 5.0</p>
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
+                    {overallReviewsCount} ĐÁNH GIÁ • {distinctMembersCount} HỘI VIÊN
                   </p>
-                  <h2 className="mt-1 text-xl font-extrabold uppercase tracking-tight sm:text-2xl">
-                    NHẬN XÉT THỰC TẾ
-                  </h2>
                 </div>
-                <span className="font-mono text-[11px] font-bold uppercase text-zinc-600">
-                  {reviews.length}/{totalFilteredReviews}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex flex-wrap gap-2 text-[11px] font-extrabold uppercase">
-                  {(
-                    [
-                      ['ALL', 'TẤT CẢ'],
-                      ['SERVICE', 'DỊCH VỤ'],
-                      ['TRAINER', 'HLV'],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => {
-                        setReviewFilter(key);
-                        reviewScrollRef.current?.scrollTo({ top: 0 });
-                      }}
-                      className={`border border-[#0A0A0A] px-3 py-2 tracking-wider transition ${
-                        reviewFilter === key
-                          ? 'bg-[#0A0A0A] text-white'
-                          : 'bg-white text-zinc-600 hover:bg-[#F5F5F7]'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
                 <button
                   type="button"
-                  onClick={() => setShowForm((v) => !v)}
-                  className="inline-flex items-center gap-1.5 bg-[#FF5500] px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
+                  onClick={() => {
+                    setShowForm(true);
+                    document.getElementById('member-reviews')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-3.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
                 >
-                  <MessageSquarePlus className="h-3.5 w-3.5" />
-                  {showForm ? 'ĐÓNG FORM' : 'VIẾT ĐÁNH GIÁ'}
+                  <MessageSquarePlus className="h-4 w-4" /> VIẾT ĐÁNH GIÁ
                 </button>
               </div>
             </div>
+          </section>
 
-            {/* Inline Write Review Form inside Right Column */}
-            {showForm && (
-              <form onSubmit={handleSubmit} className="border border-[#0A0A0A] bg-white p-4 text-xs">
-                <div className="flex items-center justify-between gap-2 border-b border-[#E4E4E7] pb-3">
-                  <h3 className="font-extrabold uppercase tracking-tight">
-                    ĐĂNG ĐÁNH GIÁ (HỘI VIÊN ĐÃ MUA GÓI)
-                  </h3>
-                  <FitTag label="FITCORE VERIFIED" surface="light" />
-                </div>
-
-                <div className="mt-3 space-y-3">
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setType('SERVICE')}
-                      className={`border py-2 font-extrabold uppercase ${
-                        type === 'SERVICE'
-                          ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                          : 'border-[#E4E4E7] bg-[#F5F5F7] text-zinc-600'
-                      }`}
-                    >
-                      DỊCH VỤ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setType('TRAINER')}
-                      className={`border py-2 font-extrabold uppercase ${
-                        type === 'TRAINER'
-                          ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                          : 'border-[#E4E4E7] bg-[#F5F5F7] text-zinc-600'
-                      }`}
-                    >
-                      HUẤN LUYỆN VIÊN
-                    </button>
+          {/* Split 2-Column Main Hub: Left = Articles (2 cards/row) | Right = Sticky Scrollable Reviews (1 review/row) */}
+          <main className="mx-auto w-full max-w-7xl px-6 py-7">
+            <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+              {/* ================================================================ */}
+              {/* LEFT COLUMN (7/12): OFFICIAL GYM ARTICLES — 2 CARDS PER ROW      */}
+              {/* ================================================================ */}
+              <section id="gym-articles" className="space-y-5 lg:col-span-7">
+                <div className="space-y-3 border-b border-[#0A0A0A] pb-4">
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
+                        <BookOpen className="h-3.5 w-3.5" /> 01 / BÀI VIẾT CHÍNH THỨC FITCORE
+                      </p>
+                      <h2 className="mt-1 text-xl font-extrabold uppercase tracking-tight sm:text-2xl">
+                        CẨM NANG TẬP LUYỆN &amp; DINH DƯỠNG
+                      </h2>
+                    </div>
+                    <span className="font-mono text-[11px] font-bold uppercase text-zinc-600">
+                      {posts.length}/{totalPosts} BÀI
+                    </span>
                   </div>
 
-                  {type === 'TRAINER' && (
-                    <div>
-                      <label className="block font-bold text-zinc-600">Chọn PT cần đánh giá</label>
-                      <select
-                        value={trainerId}
-                        onChange={(e) => setTrainerId(e.target.value)}
-                        className="mt-1 w-full border border-[#E4E4E7] bg-white px-3 py-2"
+                  <div className="flex flex-wrap gap-2 text-[11px] font-extrabold uppercase">
+                    {(
+                      [
+                        ['ALL', 'TẤT CẢ'],
+                        ['WORKOUT_GUIDE', 'HƯỚNG DẪN TẬP'],
+                        ['NUTRITION', 'CHẾ ĐỘ ĂN'],
+                        ['BEGINNER', 'NGƯỜI MỚI'],
+                        ['MOTIVATION', 'CẢM HỨNG'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setPostFilter(key)}
+                        className={`flex-1 whitespace-nowrap border border-[#0A0A0A] px-2.5 py-2 tracking-wider transition ${
+                          postFilter === key
+                            ? 'bg-[#FF5500] text-[#0A0A0A]'
+                            : 'bg-white text-zinc-700 hover:bg-[#F5F5F7]'
+                        }`}
                       >
-                        {trainers.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-                  <div className="flex items-center justify-between">
-                    <label className="font-bold text-zinc-600">Đánh giá ({rating} sao)</label>
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3, 4, 5].map((star) => (
+                {loadingPosts ? (
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    {Array.from({ length: 4 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-[370px] animate-pulse border border-[#E4E4E7] bg-white"
+                      >
+                        <div className="h-44 bg-zinc-200" />
+                        <div className="space-y-3 p-5">
+                          <div className="h-3 w-24 bg-zinc-200" />
+                          <div className="h-5 w-full bg-zinc-200" />
+                          <div className="h-12 w-full bg-zinc-100" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : posts.length === 0 ? (
+                  <div className="border border-[#E4E4E7] bg-white p-10 text-center text-xs text-zinc-600">
+                    Chưa có bài viết nào trong chuyên mục này.
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      {posts.map((post) => {
+                        const catMeta = POST_CATEGORY_META[post.category];
+                        return (
+                          <article
+                            key={post.id}
+                            onClick={() => setReadingPost(post)}
+                            className="cv-auto group flex cursor-pointer flex-col justify-between border border-[#E4E4E7] bg-white transition duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-[#0A0A0A] hover:shadow-[0_0_0_1px_#0A0A0A,4px_4px_0px_#0A0A0A]"
+                          >
+                            <div>
+                              {/* Fixed 16:9 Editorial Cover Photo with Lazy Decoding */}
+                              <div className="relative h-44 w-full overflow-hidden bg-[#0A0A0A]">
+                                {post.imageUrl ? (
+                                  <img
+                                    src={post.imageUrl}
+                                    alt={post.title}
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="h-full w-full object-cover opacity-90 transition duration-500 group-hover:scale-105"
+                                  />
+                                ) : null}
+                                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+                                <span
+                                  className={`absolute left-3 top-3 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${catMeta.badgeCls}`}
+                                >
+                                  {catMeta.label}
+                                </span>
+                                {post.isFeatured && (
+                                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 bg-white/95 px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#0A0A0A]">
+                                    <Flame className="h-3 w-3 text-[#B53800]" /> NỔI BẬT
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Pixel-Locked Body Slots so pairs align cleanly */}
+                              <div className="p-4">
+                                <div className="flex h-5 items-center justify-between font-mono text-xs text-zinc-600">
+                                  <span className="inline-flex items-center gap-1">
+                                    <Clock className="h-3.5 w-3.5 text-[#B53800]" />
+                                    {post.readTimeMin} phút đọc
+                                  </span>
+                                  <span>{new Date(post.createdAt).toLocaleDateString('vi-VN')}</span>
+                                </div>
+
+                                <h3 className="mt-2 h-12 line-clamp-2 text-sm font-extrabold uppercase leading-6 tracking-tight text-[#0A0A0A] transition group-hover:text-[#B53800]">
+                                  {post.title}
+                                </h3>
+
+                                <p className="mt-2 h-16 line-clamp-3 text-xs leading-5 text-zinc-600">
+                                  {post.summary}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Locked Author & Read Footer */}
+                            <div className="flex h-11 items-center justify-between border-t border-[#E4E4E7] bg-[#F5F5F7]/60 px-4 text-xs">
+                              <span className="inline-flex items-center gap-1.5 truncate font-bold text-[#0A0A0A]">
+                                <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#B53800]" />
+                                <span className="truncate">{post.authorName}</span>
+                              </span>
+                              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold uppercase text-[#B53800]">
+                                ĐỌC NGAY <ArrowRight className="h-3.5 w-3.5" />
+                              </span>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+
+                    {/* Lazy Load Sentinel for Articles */}
+                    <div ref={postSentinelRef} className="pt-2 text-center">
+                      {fetchingMorePosts ? (
+                        <span className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase text-zinc-600">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#B53800]" />
+                          ĐANG TẢI THÊM BÀI VIẾT...
+                        </span>
+                      ) : hasMorePosts ? (
                         <button
-                          key={star}
                           type="button"
-                          onClick={() => setRating(star)}
-                          className="p-0.5"
-                          aria-label={`${star} sao`}
+                          onClick={() => void fetchMorePosts()}
+                          className="border border-[#0A0A0A] bg-white px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
                         >
-                          <Star
-                            className={`h-5 w-5 ${
-                              star <= rating ? 'fill-[#FF5500] text-[#FF5500]' : 'text-zinc-300'
-                            }`}
-                          />
+                          TẢI THÊM BÀI VIẾT ({posts.length}/{totalPosts})
+                        </button>
+                      ) : (
+                        <p className="font-mono text-[11px] uppercase text-zinc-600">
+                          • ĐÃ HIỂN THỊ TOÀN BỘ {totalPosts} BÀI CẨM NANG •
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+
+              {/* ================================================================ */}
+              {/* RIGHT COLUMN (5/12): STICKY SCROLLABLE VERIFIED REVIEWS FEED     */}
+              {/* 1 COLUMN = 1 REVIEW PER ROW • INFINITE LAZY LOAD ON SCROLL       */}
+              {/* ================================================================ */}
+              <aside id="member-reviews" className="space-y-4 lg:sticky lg:top-4 lg:col-span-5">
+                <div className="space-y-3 border-b border-[#0A0A0A] pb-4">
+                  <div className="flex items-end justify-between gap-2">
+                    <div>
+                      <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
+                        02 / ĐÁNH GIÁ TỪ {distinctMembersCount} HỘI VIÊN
+                      </p>
+                      <h2 className="mt-1 text-xl font-extrabold uppercase tracking-tight sm:text-2xl">
+                        NHẬN XÉT THỰC TẾ
+                      </h2>
+                    </div>
+                    <span className="font-mono text-[11px] font-bold uppercase text-zinc-600">
+                      {reviews.length}/{totalFilteredReviews}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex flex-wrap gap-2 text-[11px] font-extrabold uppercase">
+                      {(
+                        [
+                          ['ALL', 'TẤT CẢ'],
+                          ['SERVICE', 'DỊCH VỤ'],
+                          ['TRAINER', 'HLV'],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => {
+                            setReviewFilter(key);
+                            reviewScrollRef.current?.scrollTo({ top: 0 });
+                          }}
+                          className={`border border-[#0A0A0A] px-3 py-2 tracking-wider transition ${
+                            reviewFilter === key
+                              ? 'bg-[#0A0A0A] text-white'
+                              : 'bg-white text-zinc-600 hover:bg-[#F5F5F7]'
+                          }`}
+                        >
+                          {label}
                         </button>
                       ))}
                     </div>
-                  </div>
 
-                  <div>
-                    <label className="block font-bold text-zinc-600">Tiêu đề bài đánh giá *</label>
-                    <input
-                      required
-                      minLength={5}
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      placeholder="VD: Không gian rất sạch, HLV hướng dẫn cực kỳ tận tâm"
-                      className="mt-1 w-full border border-[#E4E4E7] px-3 py-2 text-xs outline-none focus:border-[#0A0A0A]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-zinc-600">
-                      Nội dung chi tiết (tối thiểu 15 ký tự) *
-                    </label>
-                    <textarea
-                      required
-                      minLength={15}
-                      rows={3}
-                      value={content}
-                      onChange={(e) => setContent(e.target.value)}
-                      placeholder="Chia sẻ trải nghiệm thực tế của bạn sau khi tập luyện tại FitCore..."
-                      className="mt-1 w-full border border-[#E4E4E7] px-3 py-2 text-xs outline-none focus:border-[#0A0A0A]"
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-4 flex items-center gap-2">
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="flex-1 bg-[#FF5500] py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#E04B00] disabled:opacity-50"
-                  >
-                    {submitting ? 'ĐANG GỬI DUYỆT...' : 'ĐĂNG BÀI ĐÁNH GIÁ'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowForm(false)}
-                    className="border border-[#E4E4E7] px-4 py-2.5 text-[11px] font-bold uppercase text-zinc-600"
-                  >
-                    HỦY
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* Independent Scrollable 1-Column Review Feed */}
-            <div
-              ref={reviewScrollRef}
-              className="fitcore-scroll max-h-[calc(100vh-240px)] space-y-3.5 overflow-y-auto pr-1.5"
-            >
-              {loadingReviews ? (
-                Array.from({ length: 4 }).map((_, idx) => (
-                  <div
-                    key={idx}
-                    className="h-36 animate-pulse border border-[#E4E4E7] border-t-[3px] border-t-zinc-300 bg-white p-4"
-                  >
-                    <div className="h-3 w-28 bg-zinc-200" />
-                    <div className="mt-3 h-4 w-3/4 bg-zinc-200" />
-                    <div className="mt-2 h-10 w-full bg-zinc-100" />
-                  </div>
-                ))
-              ) : reviews.length === 0 ? (
-                <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs text-zinc-600">
-                  Chưa có đánh giá nào trong bộ lọc này.
-                </div>
-              ) : (
-                <>
-                  {reviews.map((rev) => (
-                    <article
-                      key={rev.id}
-                      className="cv-auto border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-4 transition hover:border-[#0A0A0A]"
+                    <button
+                      type="button"
+                      onClick={() => setShowForm((v) => !v)}
+                      className="inline-flex items-center gap-1.5 bg-[#FF5500] px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-0.5">
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <Star
-                              key={i}
-                              className={`h-3.5 w-3.5 ${
-                                i < rev.rating
-                                  ? 'fill-[#FF5500] text-[#FF5500]'
-                                  : 'text-zinc-200'
-                              }`}
-                            />
+                      <MessageSquarePlus className="h-3.5 w-3.5" />
+                      {showForm ? 'ĐÓNG FORM' : 'VIẾT ĐÁNH GIÁ'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Inline Write Review Form inside Right Column */}
+                {showForm && (
+                  <form onSubmit={handleSubmit} className="border border-[#0A0A0A] bg-white p-4 text-xs">
+                    <div className="flex items-center justify-between gap-2 border-b border-[#E4E4E7] pb-3">
+                      <h3 className="font-extrabold uppercase tracking-tight">
+                        ĐĂNG ĐÁNH GIÁ (HỘI VIÊN ĐÃ MUA GÓI)
+                      </h3>
+                      <FitTag label="FITCORE VERIFIED" surface="light" />
+                    </div>
+
+                    <div className="mt-3 space-y-3">
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setType('SERVICE')}
+                          className={`border py-2 font-extrabold uppercase ${
+                            type === 'SERVICE'
+                              ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                              : 'border-[#E4E4E7] bg-[#F5F5F7] text-zinc-600'
+                          }`}
+                        >
+                          DỊCH VỤ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setType('TRAINER')}
+                          className={`border py-2 font-extrabold uppercase ${
+                            type === 'TRAINER'
+                              ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                              : 'border-[#E4E4E7] bg-[#F5F5F7] text-zinc-600'
+                          }`}
+                        >
+                          HUẤN LUYỆN VIÊN
+                        </button>
+                      </div>
+
+                      {type === 'TRAINER' && (
+                        <div>
+                          <label className="block font-bold text-zinc-600">Chọn PT cần đánh giá</label>
+                          <select
+                            value={trainerId}
+                            onChange={(e) => setTrainerId(e.target.value)}
+                            className="mt-1 w-full border border-[#E4E4E7] bg-white px-3 py-2"
+                          >
+                            {trainers.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between">
+                        <label className="font-bold text-zinc-600">Đánh giá ({rating} sao)</label>
+                        <div className="flex items-center gap-1">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <button
+                              key={star}
+                              type="button"
+                              onClick={() => setRating(star)}
+                              className="p-0.5"
+                              aria-label={`${star} sao`}
+                            >
+                              <Star
+                                className={`h-5 w-5 ${
+                                  star <= rating ? 'fill-[#FF5500] text-[#FF5500]' : 'text-zinc-300'
+                                }`}
+                              />
+                            </button>
                           ))}
                         </div>
-                        <FitTag
-                          label={
-                            rev.type === 'TRAINER'
-                              ? `PT • ${rev.trainerName ?? 'HLV'}`
-                              : 'DỊCH VỤ & STUDIO'
-                          }
-                          surface="light"
-                          className="max-w-[60%] truncate"
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-zinc-600">Tiêu đề bài đánh giá *</label>
+                        <input
+                          required
+                          minLength={5}
+                          value={title}
+                          onChange={(e) => setTitle(e.target.value)}
+                          placeholder="VD: Không gian rất sạch, HLV hướng dẫn cực kỳ tận tâm"
+                          className="mt-1 w-full border border-[#E4E4E7] px-3 py-2 text-xs outline-none focus:border-[#0A0A0A]"
                         />
                       </div>
 
-                      <h3 className="mt-2.5 text-sm font-extrabold uppercase leading-snug tracking-tight text-[#0A0A0A]">
-                        {rev.title}
-                      </h3>
-                      <p className="mt-1.5 text-xs leading-relaxed text-zinc-600">{rev.content}</p>
-
-                      <div className="mt-3 flex items-center justify-between border-t border-[#E4E4E7] pt-2.5 text-xs">
-                        <div className="flex min-w-0 items-center gap-1.5 font-bold text-[#0A0A0A]">
-                          <span className="truncate">{rev.memberName}</span>
-                          {rev.verifiedBuyer && (
-                            <span className="inline-flex shrink-0 items-center gap-0.5 bg-[#16A34A]/10 px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#166534]">
-                              <BadgeCheck className="h-3 w-3" /> ĐÃ MUA GÓI
-                            </span>
-                          )}
-                        </div>
-                        <span className="shrink-0 font-mono text-[11px] text-zinc-600">
-                          {new Date(rev.createdAt).toLocaleDateString('vi-VN')}
-                        </span>
+                      <div>
+                        <label className="block font-bold text-zinc-600">
+                          Nội dung chi tiết (tối thiểu 15 ký tự) *
+                        </label>
+                        <textarea
+                          required
+                          minLength={15}
+                          rows={3}
+                          value={content}
+                          onChange={(e) => setContent(e.target.value)}
+                          placeholder="Chia sẻ trải nghiệm thực tế của bạn sau khi tập luyện tại FitCore..."
+                          className="mt-1 w-full border border-[#E4E4E7] px-3 py-2 text-xs outline-none focus:border-[#0A0A0A]"
+                        />
                       </div>
-                    </article>
-                  ))}
+                    </div>
 
-                  {/* Infinite Scroll Sentinel inside Review Panel */}
-                  <div ref={reviewSentinelRef} className="py-3 text-center">
-                    {fetchingMoreReviews ? (
-                      <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase text-zinc-600">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#B53800]" />
-                        ĐANG TẢI THÊM ĐÁNH GIÁ...
-                      </span>
-                    ) : hasMoreReviews ? (
+                    <div className="mt-4 flex items-center gap-2">
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="flex-1 bg-[#FF5500] py-2.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#E04B00] disabled:opacity-50"
+                      >
+                        {submitting ? 'ĐANG GỬI DUYỆT...' : 'ĐĂNG BÀI ĐÁNH GIÁ'}
+                      </button>
                       <button
                         type="button"
-                        onClick={() => void fetchMoreReviews()}
-                        className="w-full border border-[#0A0A0A] bg-white py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                        onClick={() => setShowForm(false)}
+                        className="border border-[#E4E4E7] px-4 py-2.5 text-[11px] font-bold uppercase text-zinc-600"
                       >
-                        CUỘN HOẶC BẤM ĐỂ XEM THÊM ({reviews.length}/{totalFilteredReviews})
+                        HỦY
                       </button>
-                    ) : (
-                      <p className="font-mono text-[11px] uppercase text-zinc-600">
-                        • ĐÃ HIỂN THỊ ĐỦ {totalFilteredReviews} ĐÁNH GIÁ XÁC THỰC •
-                      </p>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          </aside>
-        </div>
-      </main>
-      </div>
+                    </div>
+                  </form>
+                )}
 
-      {/* Stage 2 (Scroll-to-Load): Bottom Community Action Banner */}
-      <ScrollRevealSection
-        enabled={true}
-        gateLabel="CUỘN TIẾP ĐỂ MỞ KHU VỰC ĐĂNG KÝ TRẢI NGHIỆM FITCORE"
-        className="border-t border-[#262626] bg-[#0A0A0A] text-white"
-      >
-        <section data-testid="community-bottom-cta" className="mx-auto max-w-7xl px-6 py-10">
-          <div className="flex flex-wrap items-center justify-between gap-6">
-            <div>
-              <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
-                SẴN SÀNG TRẢI NGHIỆM THỰC TẾ CÙNG CỘNG ĐỒNG FITCORE
-              </p>
-              <h2 className="mt-1 text-xl font-extrabold uppercase tracking-tight sm:text-2xl">
-                CHỌN GÓI HỘI VIÊN HOẶC ĐẶT LỊCH KÈM RIÊNG PT 1:1 NGAY HÔM NAY
-              </h2>
+                {/* Independent Scrollable 1-Column Review Feed */}
+                <div
+                  ref={reviewScrollRef}
+                  className="fitcore-scroll max-h-[420px] space-y-3.5 overflow-y-auto pr-1.5"
+                >
+                  {loadingReviews ? (
+                    Array.from({ length: 4 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-36 animate-pulse border border-[#E4E4E7] border-t-[3px] border-t-zinc-300 bg-white p-4"
+                      >
+                        <div className="h-3 w-28 bg-zinc-200" />
+                        <div className="mt-3 h-4 w-3/4 bg-zinc-200" />
+                        <div className="mt-2 h-10 w-full bg-zinc-100" />
+                      </div>
+                    ))
+                  ) : reviews.length === 0 ? (
+                    <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs text-zinc-600">
+                      Chưa có đánh giá nào trong bộ lọc này.
+                    </div>
+                  ) : (
+                    <>
+                      {reviews.map((rev) => (
+                        <article
+                          key={rev.id}
+                          className="cv-auto border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-4 transition hover:border-[#0A0A0A]"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-0.5">
+                              {Array.from({ length: 5 }).map((_, i) => (
+                                <Star
+                                  key={i}
+                                  className={`h-3.5 w-3.5 ${
+                                    i < rev.rating
+                                      ? 'fill-[#FF5500] text-[#FF5500]'
+                                      : 'text-zinc-200'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                            <FitTag
+                              label={
+                                rev.type === 'TRAINER'
+                                  ? `PT • ${rev.trainerName ?? 'HLV'}`
+                                  : 'DỊCH VỤ & STUDIO'
+                              }
+                              surface="light"
+                              className="max-w-[60%] truncate"
+                            />
+                          </div>
+
+                          <h3 className="mt-2.5 text-sm font-extrabold uppercase leading-snug tracking-tight text-[#0A0A0A]">
+                            {rev.title}
+                          </h3>
+                          <p className="mt-1.5 text-xs leading-relaxed text-zinc-600">{rev.content}</p>
+
+                          <div className="mt-3 flex items-center justify-between border-t border-[#E4E4E7] pt-2.5 text-xs">
+                            <div className="flex min-w-0 items-center gap-1.5 font-bold text-[#0A0A0A]">
+                              <span className="truncate">{rev.memberName}</span>
+                              {rev.verifiedBuyer && (
+                                <span className="inline-flex shrink-0 items-center gap-0.5 bg-[#16A34A]/10 px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#166534]">
+                                  <BadgeCheck className="h-3 w-3" /> ĐÃ MUA GÓI
+                                </span>
+                              )}
+                            </div>
+                            <span className="shrink-0 font-mono text-[11px] text-zinc-600">
+                              {new Date(rev.createdAt).toLocaleDateString('vi-VN')}
+                            </span>
+                          </div>
+                        </article>
+                      ))}
+
+                      {/* Infinite Scroll Sentinel inside Review Panel */}
+                      <div ref={reviewSentinelRef} className="py-3 text-center">
+                        {fetchingMoreReviews ? (
+                          <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase text-zinc-600">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#B53800]" />
+                            ĐANG TẢI THÊM ĐÁNH GIÁ...
+                          </span>
+                        ) : hasMoreReviews ? (
+                          <button
+                            type="button"
+                            onClick={() => void fetchMoreReviews()}
+                            className="w-full border border-[#0A0A0A] bg-white py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white"
+                          >
+                            CUỘN HOẶC BẤM ĐỂ XEM THÊM ({reviews.length}/{totalFilteredReviews})
+                          </button>
+                        ) : (
+                          <p className="font-mono text-[11px] uppercase text-zinc-600">
+                            • ĐÃ HIỂN THỊ ĐỦ {totalFilteredReviews} ĐÁNH GIÁ XÁC THỰC •
+                          </p>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </aside>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/memberships"
-                className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
-              >
-                XEM GÓI TẬP &amp; TẬP THỬ 0₫ <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/trainers"
-                className="inline-flex items-center gap-2 border border-[#262626] bg-[#161616] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-zinc-200 transition hover:border-white hover:text-white"
-              >
-                CHỌN HLV PT 1:1
-              </Link>
+          </main>
+        </div>
+      ),
+    },
+    {
+      id: 'community-cta',
+      label: 'ĐĂNG KÝ TRẢI NGHIỆM',
+      hasEmbeddedFooter: true,
+      content: (
+        <div className="flex flex-1 flex-col justify-between bg-[#0A0A0A] text-white">
+          <section
+            data-testid="community-bottom-cta"
+            className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-12"
+          >
+            <div className="flex w-full flex-wrap items-center justify-between gap-6 border border-[#262626] bg-[#161616] p-8">
+              <div>
+                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
+                  SẴN SÀNG TRẢI NGHIỆM THỰC TẾ CÙNG CỘNG ĐỒNG FITCORE
+                </p>
+                <h2 className="mt-2 text-xl font-extrabold uppercase tracking-tight sm:text-2xl">
+                  CHỌN GÓI HỘI VIÊN HOẶC ĐẶT LỊCH KÈM RIÊNG PT 1:1 NGAY HÔM NAY
+                </h2>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  href="/memberships"
+                  className="inline-flex items-center gap-2 bg-[#FF5500] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
+                >
+                  XEM GÓI TẬP &amp; TẬP THỬ 0₫ <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/trainers"
+                  className="inline-flex items-center gap-2 border border-[#262626] bg-[#0A0A0A] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-zinc-200 transition hover:border-white hover:text-white"
+                >
+                  CHỌN HLV PT 1:1
+                </Link>
+              </div>
             </div>
-          </div>
-        </section>
-      </ScrollRevealSection>
+          </section>
+          <PublicFooter onScrollTop={() => setDeckIndex(0)} />
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="bg-[#E8ECF2] text-[#0A0A0A]">
+      <FitCoreSectionDeck
+        surface="light"
+        activeIndex={deckIndex}
+        onActiveIndexChange={setDeckIndex}
+        sections={deckSections}
+      />
 
       {/* Lazy-loaded Article Reader Modal */}
       {readingPost && (
         <ArticleReaderModal post={readingPost} onClose={() => setReadingPost(null)} />
       )}
-
-      <PublicFooter />
     </div>
   );
 }

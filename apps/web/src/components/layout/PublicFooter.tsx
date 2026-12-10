@@ -29,7 +29,7 @@ const FALLBACK_LOCATIONS: FooterBranchItem[] = [
   },
 ];
 
-export function PublicFooter() {
+export function PublicFooter({ onScrollTop }: { onScrollTop?: () => void } = {}) {
   const [branches, setBranches] = useState(FALLBACK_LOCATIONS);
 
   useEffect(() => {
@@ -137,7 +137,13 @@ export function PublicFooter() {
             <button
               type="button"
               data-testid="scroll-top-footer"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              onClick={() => {
+                if (onScrollTop) {
+                  onScrollTop();
+                } else {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
               className="inline-flex items-center gap-1.5 border border-[#262626] bg-[#161616] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-zinc-300 transition hover:border-[#FF5500] hover:text-white"
             >
               <ArrowUp className="h-3.5 w-3.5 text-[#FF5500]" />

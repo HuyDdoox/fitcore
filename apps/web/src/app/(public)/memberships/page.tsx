@@ -27,7 +27,7 @@ import { FitCoreModal } from '@/components/ui/FitCoreModal';
 import { FitCoreFixedScrollBox, FitCoreTabBar } from '@/components/ui/FitCoreTabShell';
 import { FitCoreVoucherCard } from '@/components/ui/FitCoreVoucherCard';
 import { FitTag } from '@/components/ui/FitTag';
-import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
+import { FitCoreSectionDeck, type FitCoreDeckSection } from '@/components/ui/FitCoreSectionDeck';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { useRealtimeListener } from '@/lib/realtime-sync';
@@ -107,13 +107,15 @@ export default function MembershipsPage() {
   const router = useRouter();
   const { user } = useAuthStore();
 
+  // Controlled Exclusive 1-Section Deck index (0: Plans, 1: Vouchers, 2: 0đ Trial)
+  const [deckIndex, setDeckIndex] = useState(0);
+
   // Stage 1: Plans (Above-the-fold — Phương án A: 2 Tabs x 3 Core Plans)
   const [planTab, setPlanTab] = useState<PlanGroupTab>('GYM');
   const [plans, setPlans] = useState<ApiPlan[]>([]);
   const [plansLoading, setPlansLoading] = useState(true);
 
-  // Stage 2: Vouchers (Lazy-fetched ONLY when user scrolls past Stage 1)
-  const [vouchersRevealed, setVouchersRevealed] = useState(false);
+  // Stage 2: Vouchers (Lazy-fetched ONLY when user switches to Section 2)
   const [vouchers, setVouchers] = useState<PublicVoucherItem[]>([]);
   const [vouchersLoading, setVouchersLoading] = useState(false);
   const [voucherPopupOpen, setVoucherPopupOpen] = useState(false);
@@ -121,8 +123,7 @@ export default function MembershipsPage() {
   const [claimingCode, setClaimingCode] = useState<string | null>(null);
   const vouchersLoadedRef = useRef(false);
 
-  // Stage 3: Free 0đ Trial Pass & Trial Sessions (Lazy-fetched ONLY at bottom of page or #trial hash)
-  const [hashIsTrial, setHashIsTrial] = useState(false);
+  // Stage 3: Free 0đ Trial Pass & Trial Sessions (Lazy-fetched ONLY on Section 3 or #trial hash)
   const [trialSessions, setTrialSessions] = useState<TrialClassSession[]>([]);
   const [trialCatFilter, setTrialCatFilter] = useState<string>('ALL');
   const [trialLoading, setTrialLoading] = useState(false);
@@ -190,14 +191,6 @@ export default function MembershipsPage() {
       });
   }, []);
 
-  // Only load Plans on initial mount (vouchers & trial sessions wait until user scrolls!)
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.hash === '#trial') {
-      setHashIsTrial(true);
-    }
-    void fetchPlans(false).finally(() => setPlansLoading(false));
-  }, [fetchPlans]);
-
   const handleRevealVouchers = useCallback(() => {
     if (vouchersLoadedRef.current) return;
     vouchersLoadedRef.current = true;
@@ -209,6 +202,20 @@ export default function MembershipsPage() {
     trialLoadedRef.current = true;
     void fetchTrialSessions(false);
   }, [fetchTrialSessions]);
+
+  // Only load Plans on initial mount (vouchers & trial sessions wait until user enters Section 2/3 — or #trial hash)
+  useEffect(() => {
+    const syncTrialHash = () => {
+      if (typeof window !== 'undefined' && window.location.hash === '#trial') {
+        setDeckIndex(2);
+        handleRevealTrial();
+      }
+    };
+    syncTrialHash();
+    window.addEventListener('hashchange', syncTrialHash);
+    void fetchPlans(false).finally(() => setPlansLoading(false));
+    return () => window.removeEventListener('hashchange', syncTrialHash);
+  }, [fetchPlans, handleRevealTrial]);
 
   // Only sync sections that have already entered the viewport
   useRealtimeListener(['plans', 'vouchers', 'classes'], () => {
@@ -375,239 +382,236 @@ export default function MembershipsPage() {
     }
   };
 
-  return (
-    <div className="min-h-[calc(100vh-65px)] bg-[#E8ECF2] text-[#0A0A0A]">
-      {/* STAGE 1: Above-the-fold Dark Header + 2-Tab Core Plan Switcher + 3 Plan Cards */}
-      <div data-testid="memberships-stage-1" className="min-h-[calc(100vh-65px)]">
-      <section className="bg-[#0A0A0A] px-6 py-12 text-center text-white">
-        <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
-          BẢNG GIÁ TINH GỌN • HỘI VIÊN GYM &amp; STUDIO • HUẤN LUYỆN PT 1:1
-        </p>
-        <h1 className="mt-2 text-3xl font-extrabold uppercase tracking-tight sm:text-4xl">
-          GÓI HỘI VIÊN &amp; ƯU ĐÃI FITCORE
-        </h1>
-        <p className="mx-auto mt-2 max-w-2xl text-sm text-zinc-400">
-          Chọn đúng lộ trình tập luyện theo nhu cầu: 3 mức Hội viên Gym &amp; Lớp nhóm Studio hoặc 3
-          gói Huấn luyện kèm riêng PT 1:1 chuẩn cá nhân hóa.
-        </p>
+  const deckSections: FitCoreDeckSection[] = [
+    {
+      id: 'memberships-plans',
+      label: 'BẢNG GIÁ GÓI TẬP',
+      content: (
+        <div data-testid="memberships-stage-1" className="flex flex-1 flex-col bg-[#E8ECF2]">
+          <section className="bg-[#0A0A0A] px-6 py-7 text-center text-white">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
+              BẢNG GIÁ TINH GỌN • HỘI VIÊN GYM &amp; STUDIO • HUẤN LUYỆN PT 1:1
+            </p>
+            <h1 className="mt-1.5 text-2xl font-extrabold uppercase tracking-tight sm:text-4xl">
+              GÓI HỘI VIÊN &amp; ƯU ĐÃI FITCORE
+            </h1>
+            <p className="mx-auto mt-1.5 max-w-2xl text-xs text-zinc-400 sm:text-sm">
+              Chọn đúng lộ trình tập luyện theo nhu cầu: 3 mức Hội viên Gym &amp; Lớp nhóm Studio hoặc 3
+              gói Huấn luyện kèm riêng PT 1:1 chuẩn cá nhân hóa.
+            </p>
 
-        {/* 2-Tab Primary Pricing Switcher */}
-        <div className="mx-auto mt-7 inline-grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            data-testid="tab-plans-gym"
-            data-active={planTab === 'GYM' ? 'true' : undefined}
-            aria-pressed={planTab === 'GYM'}
-            onClick={() => setPlanTab('GYM')}
-            className={`inline-flex items-center justify-center gap-2 border-2 px-6 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
-              planTab === 'GYM'
-                ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
-                : 'border-[#262626] bg-[#161616] text-zinc-300 hover:bg-[#262626] hover:text-white'
-            }`}
-          >
-            <QrCode className="h-4 w-4 shrink-0" />
-            <span>HỘI VIÊN GYM &amp; STUDIO ({gymPlans.length || 3})</span>
-          </button>
-          <button
-            type="button"
-            data-testid="tab-plans-pt"
-            data-active={planTab === 'PT' ? 'true' : undefined}
-            aria-pressed={planTab === 'PT'}
-            onClick={() => setPlanTab('PT')}
-            className={`inline-flex items-center justify-center gap-2 border-2 px-6 py-3.5 text-xs font-extrabold uppercase tracking-wider transition ${
-              planTab === 'PT'
-                ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
-                : 'border-[#262626] bg-[#161616] text-zinc-300 hover:bg-[#262626] hover:text-white'
-            }`}
-          >
-            <Dumbbell className="h-4 w-4 shrink-0" />
-            <span>HUẤN LUYỆN PT 1:1 ({ptPlans.length || 3})</span>
-          </button>
-        </div>
-      </section>
-
-      {/* Free-Gym vs PT 1:1 Clarity Strip */}
-      <section className="border-b border-[#E4E4E7] bg-white px-6 py-4">
-        <div className="mx-auto grid max-w-7xl gap-4 text-xs sm:grid-cols-2">
-          <div className="flex items-start gap-3 border-l-[3px] border-[#166534] bg-[#F5F5F7] p-3.5">
-            <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-[#166534]" />
-            <div>
-              <p className="font-extrabold uppercase text-[#0A0A0A]">
-                MUA GÓI XONG KHÔNG ĐĂNG KÝ LỚP VẪN TẬP TỰ DO BÌNH THƯỜNG
-              </p>
-              <p className="mt-0.5 text-zinc-600">
-                Mọi gói Tháng / Quý / Năm đều cấp Thẻ QR Động 60s tập tự do toàn khu tạ Olympic &amp;
-                máy Cardio, tặng kèm quyền đặt các lớp nhóm Studio.
-              </p>
+            {/* 2-Tab Primary Pricing Switcher */}
+            <div className="mx-auto mt-5 inline-grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                data-testid="tab-plans-gym"
+                data-active={planTab === 'GYM' ? 'true' : undefined}
+                aria-pressed={planTab === 'GYM'}
+                onClick={() => setPlanTab('GYM')}
+                className={`inline-flex items-center justify-center gap-2 border-2 px-6 py-3 text-xs font-extrabold uppercase tracking-wider transition ${
+                  planTab === 'GYM'
+                    ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
+                    : 'border-[#262626] bg-[#161616] text-zinc-300 hover:bg-[#262626] hover:text-white'
+                }`}
+              >
+                <QrCode className="h-4 w-4 shrink-0" />
+                <span>HỘI VIÊN GYM &amp; STUDIO ({gymPlans.length || 3})</span>
+              </button>
+              <button
+                type="button"
+                data-testid="tab-plans-pt"
+                data-active={planTab === 'PT' ? 'true' : undefined}
+                aria-pressed={planTab === 'PT'}
+                onClick={() => setPlanTab('PT')}
+                className={`inline-flex items-center justify-center gap-2 border-2 px-6 py-3 text-xs font-extrabold uppercase tracking-wider transition ${
+                  planTab === 'PT'
+                    ? 'border-[#FF5500] bg-[#FF5500] text-[#0A0A0A]'
+                    : 'border-[#262626] bg-[#161616] text-zinc-300 hover:bg-[#262626] hover:text-white'
+                }`}
+              >
+                <Dumbbell className="h-4 w-4 shrink-0" />
+                <span>HUẤN LUYỆN PT 1:1 ({ptPlans.length || 3})</span>
+              </button>
             </div>
-          </div>
-          <div className="flex items-start gap-3 border-l-[3px] border-[#B53800] bg-[#F5F5F7] p-3.5">
-            <Dumbbell className="mt-0.5 h-4 w-4 shrink-0 text-[#B53800]" />
-            <div>
-              <p className="font-extrabold uppercase text-[#0A0A0A]">
-                QUY TRÌNH HUẤN LUYỆN CÁ NHÂN PT 1:1 MINH BẠCH
-              </p>
-              <p className="mt-0.5 text-zinc-600">
-                Chọn gói PT 1:1 linh hoạt <strong>1 Buổi • 3 Buổi • 12 Buổi</strong> → Chọn HLV tại{' '}
-                <Link href="/trainers" className="font-bold text-[#B53800] underline">
-                  Đội ngũ HLV
-                </Link>{' '}
-                → Chỉ trừ buổi khi HLV hoàn thành ca dạy &amp; cập nhật giáo án.
-              </p>
+          </section>
+
+          {/* Free-Gym vs PT 1:1 Clarity Strip */}
+          <section className="border-b border-[#E4E4E7] bg-white px-6 py-3">
+            <div className="mx-auto grid max-w-7xl gap-3 text-xs sm:grid-cols-2">
+              <div className="flex items-start gap-3 border-l-[3px] border-[#166534] bg-[#F5F5F7] p-3">
+                <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-[#166534]" />
+                <div>
+                  <p className="font-extrabold uppercase text-[#0A0A0A]">
+                    MUA GÓI XONG KHÔNG ĐĂNG KÝ LỚP VẪN TẬP TỰ DO BÌNH THƯỜNG
+                  </p>
+                  <p className="mt-0.5 text-zinc-600">
+                    Mọi gói Tháng / Quý / Năm đều cấp Thẻ QR Động 60s tập tự do toàn khu tạ Olympic &amp;
+                    máy Cardio, tặng kèm quyền đặt các lớp nhóm Studio.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3 border-l-[3px] border-[#B53800] bg-[#F5F5F7] p-3">
+                <Dumbbell className="mt-0.5 h-4 w-4 shrink-0 text-[#B53800]" />
+                <div>
+                  <p className="font-extrabold uppercase text-[#0A0A0A]">
+                    QUY TRÌNH HUẤN LUYỆN CÁ NHÂN PT 1:1 MINH BẠCH
+                  </p>
+                  <p className="mt-0.5 text-zinc-600">
+                    Chọn gói PT 1:1 linh hoạt <strong>1 Buổi • 3 Buổi • 12 Buổi</strong> → Chọn HLV tại{' '}
+                    <Link href="/trainers" className="font-bold text-[#B53800] underline">
+                      Đội ngũ HLV
+                    </Link>{' '}
+                    → Chỉ trừ buổi khi HLV hoàn thành ca dạy &amp; cập nhật giáo án.
+                  </p>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      </section>
+          </section>
 
-      {/* STAGE 1 CONTENT: Crisp 3-Column Pricing Grid (Good - Better - Best) */}
-      <section className="mx-auto min-h-[468px] max-w-7xl px-6 py-12">
-        {plansLoading ? (
-          <div className="grid gap-6 md:grid-cols-3">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="h-[468px] animate-pulse border border-[#E4E4E7] bg-white p-7"
-              />
-            ))}
-          </div>
-        ) : activePlans.length === 0 ? (
-          <div className="flex min-h-[468px] items-center justify-center border border-[#E4E4E7] bg-white p-10 text-center text-sm text-zinc-600">
-            Chưa có gói tập nào thuộc nhóm này.
-          </div>
-        ) : (
-          <div data-testid="plans-grid" className="grid gap-6 md:grid-cols-3">
-            {activePlans.map((plan, idx) => {
-              const isPtPack = plan.type === 'PT_PACK';
-              const featured =
-                plan.type === 'QUARTERLY' ||
-                (isPtPack && idx === 1) ||
-                (isPtPack && (plan.totalSessions ?? 0) >= 12);
-              const badgeText =
-                plan.type === 'YEARLY'
-                  ? 'TIẾT KIỆM NHẤT 22%'
-                  : plan.type === 'QUARTERLY'
-                    ? 'PHỔ BIẾN NHẤT'
-                    : isPtPack && (plan.totalSessions ?? 0) >= 12
-                      ? 'CAM KẾT HÌNH THỂ'
-                      : isPtPack && idx === 1
-                        ? 'ĐƯỢC CHỌN NHIỀU'
-                        : null;
+          {/* STAGE 1 CONTENT: Crisp 3-Column Pricing Grid (Good - Better - Best) */}
+          <section className="mx-auto min-h-[468px] w-full max-w-7xl px-6 py-7">
+            {plansLoading ? (
+              <div className="grid gap-6 md:grid-cols-3">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="h-[468px] animate-pulse border border-[#E4E4E7] bg-white p-7"
+                  />
+                ))}
+              </div>
+            ) : activePlans.length === 0 ? (
+              <div className="flex min-h-[468px] items-center justify-center border border-[#E4E4E7] bg-white p-10 text-center text-sm text-zinc-600">
+                Chưa có gói tập nào thuộc nhóm này.
+              </div>
+            ) : (
+              <div data-testid="plans-grid" className="grid gap-6 md:grid-cols-3">
+                {activePlans.map((plan, idx) => {
+                  const isPtPack = plan.type === 'PT_PACK';
+                  const featured =
+                    plan.type === 'QUARTERLY' ||
+                    (isPtPack && idx === 1) ||
+                    (isPtPack && (plan.totalSessions ?? 0) >= 12);
+                  const badgeText =
+                    plan.type === 'YEARLY'
+                      ? 'TIẾT KIỆM NHẤT 22%'
+                      : plan.type === 'QUARTERLY'
+                        ? 'PHỔ BIẾN NHẤT'
+                        : isPtPack && (plan.totalSessions ?? 0) >= 12
+                          ? 'CAM KẾT HÌNH THỂ'
+                          : isPtPack && idx === 1
+                            ? 'ĐƯỢC CHỌN NHIỀU'
+                            : null;
 
-              const features = isPtPack
-                ? [
-                    plan.totalSessions
-                      ? `Kèm riêng 1:1 cùng HLV FitCore (${plan.totalSessions} buổi)`
-                      : 'Huấn luyện kèm riêng 1:1 cùng HLV FitCore',
-                    plan.durationDays
-                      ? `Hạn sử dụng linh hoạt trong ${plan.durationDays} ngày`
-                      : 'Linh hoạt thời gian đặt lịch',
-                    'Chỉ trừ 1 buổi khi HLV hoàn thành ca dạy',
-                    'Đo InBody & theo dõi giáo án cá nhân trên Portal',
-                  ]
-                : [
-                    plan.durationDays
-                      ? `Thời hạn sử dụng: ${plan.durationDays} ngày`
-                      : 'Linh hoạt thời gian',
-                    plan.totalSessions
-                      ? `Bao gồm ${plan.totalSessions} lượt check-in QR`
-                      : 'Quét QR tập tự do không giới hạn lượt',
-                    'Bao gồm quyền đặt lớp Yoga, Pilates, HIIT, Boxing',
-                    'Áp dụng mã giảm giá từ Ví Voucher trực tiếp',
-                  ];
+                  const features = isPtPack
+                    ? [
+                        plan.totalSessions
+                          ? `Kèm riêng 1:1 cùng HLV FitCore (${plan.totalSessions} buổi)`
+                          : 'Huấn luyện kèm riêng 1:1 cùng HLV FitCore',
+                        plan.durationDays
+                          ? `Hạn sử dụng linh hoạt trong ${plan.durationDays} ngày`
+                          : 'Linh hoạt thời gian đặt lịch',
+                        'Chỉ trừ 1 buổi khi HLV hoàn thành ca dạy',
+                        'Đo InBody & theo dõi giáo án cá nhân trên Portal',
+                      ]
+                    : [
+                        plan.durationDays
+                          ? `Thời hạn sử dụng: ${plan.durationDays} ngày`
+                          : 'Linh hoạt thời gian',
+                        plan.totalSessions
+                          ? `Bao gồm ${plan.totalSessions} lượt check-in QR`
+                          : 'Quét QR tập tự do không giới hạn lượt',
+                        'Bao gồm quyền đặt lớp Yoga, Pilates, HIIT, Boxing',
+                        'Áp dụng mã giảm giá từ Ví Voucher trực tiếp',
+                      ];
 
-              return (
-                <article
-                  key={plan.id}
-                  data-testid="plan-card"
-                  className={`fc-card relative flex min-h-[468px] flex-col justify-between p-7 ${
-                    featured
-                      ? '!border-[#0A0A0A] !bg-[#0A0A0A] text-white'
-                      : 'bg-white text-[#0A0A0A]'
-                  }`}
-                >
-                  {badgeText && (
-                    <div className="absolute left-0 right-0 top-0 flex justify-end border-t-[3px] border-[#FF5500]">
-                      <span className="bg-[#FF5500] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A]">
-                        {badgeText}
-                      </span>
-                    </div>
-                  )}
-
-                  <div>
-                    <p
-                      className={`h-4 font-mono text-[11px] font-bold uppercase tracking-widest ${
-                        featured ? 'text-[#FF5500]' : 'text-[#B53800]'
+                  return (
+                    <article
+                      key={plan.id}
+                      data-testid="plan-card"
+                      className={`fc-card relative flex min-h-[468px] flex-col justify-between p-7 ${
+                        featured
+                          ? '!border-[#0A0A0A] !bg-[#0A0A0A] text-white'
+                          : 'bg-white text-[#0A0A0A]'
                       }`}
                     >
-                      0{idx + 1} / {PLAN_TYPE_LABELS[plan.type] ?? plan.type}
-                    </p>
-                    <h2 className="mt-2 h-14 line-clamp-2 text-lg font-extrabold uppercase leading-7 tracking-tight">
-                      {plan.name}
-                    </h2>
-                    <p
-                      className={`mt-1 h-10 line-clamp-2 text-xs leading-5 ${
-                        featured ? 'text-zinc-400' : 'text-zinc-600'
-                      }`}
-                    >
-                      {plan.description ?? 'Gói hội viên tiêu chuẩn FitCore'}
-                    </p>
-
-                    <div className="mt-5 flex h-11 items-baseline gap-1.5 border-y border-current/10 py-1.5">
-                      <span className="text-2xl font-extrabold tabular-nums">
-                        {formatVnd(plan.price)}
-                      </span>
-                    </div>
-
-                    <ul className="mt-5 h-[168px] space-y-2.5 overflow-hidden text-xs leading-5">
-                      {features.map((feat) => (
-                        <li key={feat} className="flex items-start gap-2">
-                          <Check
-                            className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                              featured ? 'text-[#FF5500]' : 'text-[#B53800]'
-                            }`}
-                          />
-                          <span className={featured ? 'text-zinc-200' : 'text-zinc-700'}>
-                            {feat}
+                      {badgeText && (
+                        <div className="absolute left-0 right-0 top-0 flex justify-end border-t-[3px] border-[#FF5500]">
+                          <span className="bg-[#FF5500] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A]">
+                            {badgeText}
                           </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                        </div>
+                      )}
 
-                  <Link
-                    href={`/checkout?planId=${encodeURIComponent(plan.id)}`}
-                    className={`mt-6 block w-full py-3.5 text-center text-xs font-extrabold uppercase tracking-wider transition ${
-                      featured
-                        ? 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
-                        : 'border-2 border-[#0A0A0A] bg-white text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white'
-                    }`}
-                  >
-                    ĐĂNG KÝ NGAY
-                  </Link>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-      </div>
+                      <div>
+                        <p
+                          className={`h-4 font-mono text-[11px] font-bold uppercase tracking-widest ${
+                            featured ? 'text-[#FF5500]' : 'text-[#B53800]'
+                          }`}
+                        >
+                          0{idx + 1} / {PLAN_TYPE_LABELS[plan.type] ?? plan.type}
+                        </p>
+                        <h2 className="mt-2 h-14 line-clamp-2 text-lg font-extrabold uppercase leading-7 tracking-tight">
+                          {plan.name}
+                        </h2>
+                        <p
+                          className={`mt-1 h-10 line-clamp-2 text-xs leading-5 ${
+                            featured ? 'text-zinc-400' : 'text-zinc-600'
+                          }`}
+                        >
+                          {plan.description ?? 'Gói hội viên tiêu chuẩn FitCore'}
+                        </p>
 
-      {/* STAGE 2 (Lazy-Loaded on Scroll past Stage 1): Compact Scrollable Voucher Box + 2-Tab Full Popup */}
-      <ScrollRevealSection
-        enabled={true}
-        forceReveal={hashIsTrial}
-        gateLabel="CUỘN XUỐNG ĐỂ TẢI KHO MÃ VOUCHER FITCORE"
-        onReveal={() => {
-          setVouchersRevealed(true);
-          handleRevealVouchers();
-        }}
-        className="border-t border-[#E4E4E7] bg-white text-[#0A0A0A]"
-      >
+                        <div className="mt-5 flex h-11 items-baseline gap-1.5 border-y border-current/10 py-1.5">
+                          <span className="text-2xl font-extrabold tabular-nums">
+                            {formatVnd(plan.price)}
+                          </span>
+                        </div>
+
+                        <ul className="mt-5 h-[168px] space-y-2.5 overflow-hidden text-xs leading-5">
+                          {features.map((feat) => (
+                            <li key={feat} className="flex items-start gap-2">
+                              <Check
+                                className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                                  featured ? 'text-[#FF5500]' : 'text-[#B53800]'
+                                }`}
+                              />
+                              <span className={featured ? 'text-zinc-200' : 'text-zinc-700'}>
+                                {feat}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <Link
+                        href={`/checkout?planId=${encodeURIComponent(plan.id)}`}
+                        className={`mt-6 block w-full py-3.5 text-center text-xs font-extrabold uppercase tracking-wider transition ${
+                          featured
+                            ? 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
+                            : 'border-2 border-[#0A0A0A] bg-white text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white'
+                        }`}
+                      >
+                        ĐĂNG KÝ NGAY
+                      </Link>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      ),
+    },
+    {
+      id: 'memberships-vouchers',
+      label: 'KHO MÃ VOUCHER',
+      onEnter: handleRevealVouchers,
+      content: (
         <section
           data-testid="compact-voucher-box"
-          className="mx-auto max-w-7xl px-6 py-12"
+          className="flex flex-1 flex-col justify-center bg-white px-6 py-8"
         >
-          <div className="border-2 border-[#0A0A0A] bg-white">
+          <div className="mx-auto w-full max-w-7xl border-2 border-[#0A0A0A] bg-white">
             {/* Compact Header Bar */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4E4E7] bg-[#0A0A0A] px-6 py-4 text-white">
               <div>
@@ -680,254 +684,262 @@ export default function MembershipsPage() {
             </div>
           </div>
         </section>
-      </ScrollRevealSection>
-
-      {/* STAGE 3 (Chained strictly after Stage 2 — or #trial hash): Free 0đ Trial Pass */}
-      <ScrollRevealSection
-        id="trial"
-        enabled={vouchersRevealed || hashIsTrial}
-        forceReveal={hashIsTrial}
-        gateLabel="CUỘN TIẾP ĐỂ TẢI ƯU ĐÃI TẬP THỬ & LỚP HỌC THỬ 0₫"
-        onReveal={handleRevealTrial}
-        className="border-t border-[#E4E4E7] bg-[#F5F5F7] text-[#0A0A0A]"
-      >
-        <section data-testid="bottom-trial-section" className="px-6 py-12">
-          <div className="mx-auto max-w-7xl">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-[#E4E4E7] pb-4">
-              <div>
-                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
-                  CHƯA SẴN SÀNG CHỌN GÓI NGAY? TRẢI NGHIỆM THỰC TẾ TRƯỚC
-                </p>
-                <h2 className="mt-1 text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">
-                  ƯU ĐÃI TẬP THỬ &amp; LỚP HỌC THỬ 0₫ (3 NGÀY)
-                </h2>
-              </div>
-              <span className="border border-[#0A0A0A] bg-white px-3 py-1 font-mono text-[11px] font-extrabold uppercase text-[#0A0A0A]">
-                GIỚI HẠN 01 LẦN / TÀI KHOẢN
-              </span>
-            </div>
-
-            <div className="grid gap-6 lg:grid-cols-12">
-              {/* Left: Free 0 VND Trial Pass Card */}
-              <div className="flex flex-col justify-between border border-[#0A0A0A] border-t-[3px] border-t-[#FF5500] bg-[#0A0A0A] p-7 text-white lg:col-span-5">
+      ),
+    },
+    {
+      id: 'memberships-trial',
+      label: 'TẬP THỬ 0₫ & LỚP HỌC THỬ',
+      onEnter: handleRevealTrial,
+      hasEmbeddedFooter: true,
+      content: (
+        <div className="flex flex-1 flex-col justify-between bg-[#F5F5F7]">
+          <section id="trial" data-testid="bottom-trial-section" className="px-6 py-8">
+            <div className="mx-auto max-w-7xl">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-[#E4E4E7] pb-3.5">
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 bg-[#FF5500] px-2.5 py-1 font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A]">
-                      <Sparkles className="h-3 w-3" /> ƯU ĐÃI TRẢI NGHIỆM 0₫
-                    </span>
-                    <span className="border border-[#262626] px-2 py-1 font-mono text-[11px] font-bold uppercase text-zinc-400">
-                      KÍCH HOẠT TỨC THÌ
-                    </span>
-                  </div>
-
-                  <h3 className="mt-4 text-2xl font-extrabold uppercase leading-tight tracking-tight">
-                    {trialPlan?.name ?? 'VÉ TẬP THỬ & LỚP HỌC THỬ 0₫ (3 NGÀY)'}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-                    {trialPlan?.description ??
-                      'Trải nghiệm miễn phí 1 buổi tập tự do khu máy Olympic hoặc tham gia 1 lớp học thử Studio cùng HLV FitCore trong 3 ngày.'}
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
+                    CHƯA SẴN SÀNG CHỌN GÓI NGAY? TRẢI NGHIỆM THỰC TẾ TRƯỚC
                   </p>
-
-                  <div className="mt-5 flex items-baseline gap-3 border-y border-[#262626] py-3">
-                    <span className="text-3xl font-extrabold tabular-nums text-[#FF5500]">0 ₫</span>
-                    <span className="text-sm font-bold text-zinc-400 line-through">180.000 ₫</span>
-                    <span className="ml-auto font-mono text-[11px] font-bold uppercase text-emerald-400">
-                      MIỄN PHÍ 100%
-                    </span>
-                  </div>
-
-                  <ul className="mt-5 space-y-2.5 text-xs text-zinc-200">
-                    <li className="flex items-start gap-2">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
-                      <span>Cấp ngay Thẻ QR Động 60s tập tự do toàn khu tạ Olympic &amp; Cardio</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
-                      <span>Hoặc chọn giữ chỗ 01 ca Lớp Học Thử Yoga / Pilates / HIIT / Boxing</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
-                      <span>Tặng kèm quyền săn mã giảm 50% (TRIAL50) &amp; 300.000₫ (WELCOME300K)</span>
-                    </li>
-                  </ul>
+                  <h2 className="mt-1 text-2xl font-extrabold uppercase tracking-tight text-[#0A0A0A]">
+                    ƯU ĐÃI TẬP THỬ &amp; LỚP HỌC THỬ 0₫ (3 NGÀY)
+                  </h2>
                 </div>
-
-                <div className="mt-6">
-                  {trialActivated ? (
-                    <Link
-                      href="/member"
-                      className="flex w-full items-center justify-center gap-2 bg-[#166534] py-3.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#14532D]"
-                    >
-                      ĐÃ KÍCH HOẠT — MỞ THẺ QR TẬP NGAY <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={claimingTrial || !trialPlan}
-                      onClick={() => void handleClaimFreeTrial()}
-                      className="flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00] disabled:opacity-50"
-                    >
-                      {claimingTrial ? 'ĐANG KÍCH HOẠT VÉ 0₫...' : 'NHẬN VÉ TẬP THỬ 0₫ NGAY'}{' '}
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
+                <span className="border border-[#0A0A0A] bg-white px-3 py-1 font-mono text-[11px] font-extrabold uppercase text-[#0A0A0A]">
+                  GIỚI HẠN 01 LẦN / TÀI KHOẢN
+                </span>
               </div>
 
-              {/* Right: Live Upcoming Trial Class Schedule */}
-              <div className="flex flex-col justify-between border border-[#E4E4E7] bg-white p-7 lg:col-span-7">
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-4">
-                    <div>
-                      <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
-                        LỊCH STUDIO QUẬN 1 • ĐĂNG KÝ HỌC THỬ TRỰC TIẾP
-                      </p>
-                      <h3 className="mt-1 text-lg font-extrabold uppercase tracking-tight">
-                        LỚP HỌC THỬ SẮP DIỄN RA
-                      </h3>
+              <div className="grid gap-6 lg:grid-cols-12">
+                {/* Left: Free 0 VND Trial Pass Card */}
+                <div className="flex flex-col justify-between border border-[#0A0A0A] border-t-[3px] border-t-[#FF5500] bg-[#0A0A0A] p-7 text-white lg:col-span-5">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 bg-[#FF5500] px-2.5 py-1 font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A]">
+                        <Sparkles className="h-3 w-3" /> ƯU ĐÃI TRẢI NGHIỆM 0₫
+                      </span>
+                      <span className="border border-[#262626] px-2 py-1 font-mono text-[11px] font-bold uppercase text-zinc-400">
+                        KÍCH HOẠT TỨC THÌ
+                      </span>
                     </div>
-                    <Link
-                      href="/member/classes"
-                      className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase text-[#B53800] hover:underline"
-                    >
-                      XEM TOÀN BỘ LỊCH <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
+
+                    <h3 className="mt-4 text-2xl font-extrabold uppercase leading-tight tracking-tight">
+                      {trialPlan?.name ?? 'VÉ TẬP THỬ & LỚP HỌC THỬ 0₫ (3 NGÀY)'}
+                    </h3>
+                    <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                      {trialPlan?.description ??
+                        'Trải nghiệm miễn phí 1 buổi tập tự do khu máy Olympic hoặc tham gia 1 lớp học thử Studio cùng HLV FitCore trong 3 ngày.'}
+                    </p>
+
+                    <div className="mt-5 flex items-baseline gap-3 border-y border-[#262626] py-3">
+                      <span className="text-3xl font-extrabold tabular-nums text-[#FF5500]">0 ₫</span>
+                      <span className="text-sm font-bold text-zinc-400 line-through">180.000 ₫</span>
+                      <span className="ml-auto font-mono text-[11px] font-bold uppercase text-emerald-400">
+                        MIỄN PHÍ 100%
+                      </span>
+                    </div>
+
+                    <ul className="mt-5 space-y-2.5 text-xs text-zinc-200">
+                      <li className="flex items-start gap-2">
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
+                        <span>Cấp ngay Thẻ QR Động 60s tập tự do toàn khu tạ Olympic &amp; Cardio</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
+                        <span>Hoặc chọn giữ chỗ 01 ca Lớp Học Thử Yoga / Pilates / HIIT / Boxing</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
+                        <span>Tặng kèm quyền săn mã giảm 50% (TRIAL50) &amp; 300.000₫ (WELCOME300K)</span>
+                      </li>
+                    </ul>
                   </div>
 
-                  {trialLoading ? (
-                    <p className="py-10 text-center font-mono text-xs font-bold uppercase text-zinc-600">
-                      ĐANG TẢI LỊCH LỚP HỌC THỬ...
-                    </p>
-                  ) : trialSessions.length === 0 ? (
-                    <p className="py-10 text-center text-xs text-zinc-600">
-                      Lịch lớp học thử tuần mới đang được cập nhật. Bạn vẫn có thể nhận Vé Tập Thử
-                      0₫ bên cạnh để tập tự do ngay!
-                    </p>
-                  ) : (
-                    <>
-                      <div className="flex flex-wrap gap-1.5 pt-3">
-                        {trialCategories.map((catKey) => (
-                          <button
-                            key={catKey}
-                            type="button"
-                            data-active={trialCatFilter === catKey ? 'true' : undefined}
-                            aria-pressed={trialCatFilter === catKey}
-                            onClick={() => setTrialCatFilter(catKey)}
-                            className={`border px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider transition ${
-                              trialCatFilter === catKey
-                                ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                                : 'border-[#E4E4E7] bg-[#F5F5F7] text-zinc-700 hover:border-[#0A0A0A]'
-                            }`}
-                          >
-                            {catKey === 'ALL' ? `TẤT CẢ (${trialSessions.length})` : catKey}
-                          </button>
-                        ))}
-                      </div>
-                      <FitCoreFixedScrollBox
-                        heightPreset="md"
-                        isEmpty={filteredTrialSessions.length === 0}
-                        className="mt-3 divide-y divide-[#E4E4E7] bg-white pr-1"
-                        emptyContent={
-                          <p className="text-xs text-zinc-600">
-                            Chưa có ca học thử nào cho bộ môn này.
-                          </p>
-                        }
+                  <div className="mt-6">
+                    {trialActivated ? (
+                      <Link
+                        href="/member"
+                        className="flex w-full items-center justify-center gap-2 bg-[#166534] py-3.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#14532D]"
                       >
-                        {filteredTrialSessions.map((s) => {
-                        const spotsLeft = Math.max(0, s.capacity - s.bookedCount);
-                        const isBooked = bookedSessionIds.includes(s.id);
-                        const timeLabel = new Date(s.startsAt).toLocaleString('vi-VN', {
-                          timeZone: 'Asia/Ho_Chi_Minh',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          day: '2-digit',
-                          month: '2-digit',
-                        });
-                        return (
-                          <div
-                            key={s.id}
-                            className="flex flex-wrap items-center justify-between gap-4 py-3.5"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <FitTag label={s.category} surface="light" />
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedTrialSession(s)}
-                                  className="text-left text-xs font-extrabold uppercase text-[#0A0A0A] hover:text-[#B53800]"
-                                >
-                                  {s.name}
-                                </button>
-                              </div>
-                              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-zinc-600">
-                                <span className="inline-flex items-center gap-1 font-mono font-semibold text-zinc-700">
-                                  <Clock className="h-3 w-3 text-[#B53800]" /> {timeLabel}
-                                </span>
-                                <span className="inline-flex items-center gap-1">
-                                  <Calendar className="h-3 w-3" /> {s.room} • HLV {s.trainerName}
-                                </span>
-                                <span className="inline-flex items-center gap-1 font-bold text-[#166534]">
-                                  <Users className="h-3 w-3" /> Còn {spotsLeft}/{s.capacity} chỗ
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                              <button
-                                type="button"
-                                data-testid="trial-session-detail-btn"
-                                onClick={() => setSelectedTrialSession(s)}
-                                className="inline-flex items-center gap-1 border border-zinc-400 bg-[#F5F5F7] px-3 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:border-[#0A0A0A] hover:bg-white"
-                              >
-                                <BookOpen className="h-3 w-3" />
-                                XEM BÀI TẬP
-                              </button>
-
-                              {isBooked ? (
-                                <Link
-                                  href="/member/classes"
-                                  className="shrink-0 border border-[#166534] bg-[#16A34A]/10 px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#166534]"
-                                >
-                                  ĐÃ ĐẶT CHỖ ✓
-                                </Link>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={bookingSessionId === s.id}
-                                  onClick={() => void handleBookTrialClass(s)}
-                                  className="shrink-0 border border-[#0A0A0A] bg-white px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white disabled:opacity-50"
-                                >
-                                  {bookingSessionId === s.id
-                                    ? 'ĐANG GIỮ CHỖ...'
-                                    : spotsLeft > 0
-                                      ? 'ĐẶT HỌC THỬ'
-                                      : 'VÀO HÀNG CHỜ'}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                      </FitCoreFixedScrollBox>
-                    </>
-                  )}
+                        ĐÃ KÍCH HOẠT — MỞ THẺ QR TẬP NGAY <ArrowRight className="h-4 w-4" />
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={claimingTrial || !trialPlan}
+                        onClick={() => void handleClaimFreeTrial()}
+                        className="flex w-full items-center justify-center gap-2 bg-[#FF5500] py-3.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00] disabled:opacity-50"
+                      >
+                        {claimingTrial ? 'ĐANG KÍCH HOẠT VÉ 0₫...' : 'NHẬN VÉ TẬP THỬ 0₫ NGAY'}{' '}
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                <p
-                  data-testid="trial-tip"
-                  className="mt-4 border-t border-[#E4E4E7] pt-3 text-xs leading-relaxed text-zinc-600"
-                >
-                  Mẹo: Nhận <strong>Vé Tập Thử{'\u00A0'}0₫</strong> rồi bấm{' '}
-                  <strong>ĐẶT HỌC{'\u00A0'}THỬ</strong> để lên danh sách điểm{'\u00A0'}danh{'\u00A0'}Studio.
-                </p>
+                {/* Right: Live Upcoming Trial Class Schedule */}
+                <div className="flex flex-col justify-between border border-[#E4E4E7] bg-white p-7 lg:col-span-7">
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-4">
+                      <div>
+                        <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
+                          LỊCH STUDIO QUẬN 1 • ĐĂNG KÝ HỌC THỬ TRỰC TIẾP
+                        </p>
+                        <h3 className="mt-1 text-lg font-extrabold uppercase tracking-tight">
+                          LỚP HỌC THỬ SẮP DIỄN RA
+                        </h3>
+                      </div>
+                      <Link
+                        href="/member/classes"
+                        className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase text-[#B53800] hover:underline"
+                      >
+                        XEM TOÀN BỘ LỊCH <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+
+                    {trialLoading ? (
+                      <p className="py-10 text-center font-mono text-xs font-bold uppercase text-zinc-600">
+                        ĐANG TẢI LỊCH LỚP HỌC THỬ...
+                      </p>
+                    ) : trialSessions.length === 0 ? (
+                      <p className="py-10 text-center text-xs text-zinc-600">
+                        Lịch lớp học thử tuần mới đang được cập nhật. Bạn vẫn có thể nhận Vé Tập Thử
+                        0₫ bên cạnh để tập tự do ngay!
+                      </p>
+                    ) : (
+                      <>
+                        <div className="flex flex-wrap gap-1.5 pt-3">
+                          {trialCategories.map((catKey) => (
+                            <button
+                              key={catKey}
+                              type="button"
+                              data-active={trialCatFilter === catKey ? 'true' : undefined}
+                              aria-pressed={trialCatFilter === catKey}
+                              onClick={() => setTrialCatFilter(catKey)}
+                              className={`border px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider transition ${
+                                trialCatFilter === catKey
+                                  ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                                  : 'border-[#E4E4E7] bg-[#F5F5F7] text-zinc-700 hover:border-[#0A0A0A]'
+                              }`}
+                            >
+                              {catKey === 'ALL' ? `TẤT CẢ (${trialSessions.length})` : catKey}
+                            </button>
+                          ))}
+                        </div>
+                        <FitCoreFixedScrollBox
+                          heightPreset="md"
+                          isEmpty={filteredTrialSessions.length === 0}
+                          className="mt-3 divide-y divide-[#E4E4E7] bg-white pr-1"
+                          emptyContent={
+                            <p className="text-xs text-zinc-600">
+                              Chưa có ca học thử nào cho bộ môn này.
+                            </p>
+                          }
+                        >
+                          {filteredTrialSessions.map((s) => {
+                            const spotsLeft = Math.max(0, s.capacity - s.bookedCount);
+                            const isBooked = bookedSessionIds.includes(s.id);
+                            const timeLabel = new Date(s.startsAt).toLocaleString('vi-VN', {
+                              timeZone: 'Asia/Ho_Chi_Minh',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              day: '2-digit',
+                              month: '2-digit',
+                            });
+                            return (
+                              <div
+                                key={s.id}
+                                className="flex flex-wrap items-center justify-between gap-4 py-3.5"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <FitTag label={s.category} surface="light" />
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedTrialSession(s)}
+                                      className="text-left text-xs font-extrabold uppercase text-[#0A0A0A] hover:text-[#B53800]"
+                                    >
+                                      {s.name}
+                                    </button>
+                                  </div>
+                                  <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-zinc-600">
+                                    <span className="inline-flex items-center gap-1 font-mono font-semibold text-zinc-700">
+                                      <Clock className="h-3 w-3 text-[#B53800]" /> {timeLabel}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1">
+                                      <Calendar className="h-3 w-3" /> {s.room} • HLV {s.trainerName}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 font-bold text-[#166534]">
+                                      <Users className="h-3 w-3" /> Còn {spotsLeft}/{s.capacity} chỗ
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                                  <button
+                                    type="button"
+                                    data-testid="trial-session-detail-btn"
+                                    onClick={() => setSelectedTrialSession(s)}
+                                    className="inline-flex items-center gap-1 border border-zinc-400 bg-[#F5F5F7] px-3 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:border-[#0A0A0A] hover:bg-white"
+                                  >
+                                    <BookOpen className="h-3 w-3" />
+                                    XEM BÀI TẬP
+                                  </button>
+
+                                  {isBooked ? (
+                                    <Link
+                                      href="/member/classes"
+                                      className="shrink-0 border border-[#166534] bg-[#16A34A]/10 px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#166534]"
+                                    >
+                                      ĐÃ ĐẶT CHỖ ✓
+                                    </Link>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={bookingSessionId === s.id}
+                                      onClick={() => void handleBookTrialClass(s)}
+                                      className="shrink-0 border border-[#0A0A0A] bg-white px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#0A0A0A] hover:text-white disabled:opacity-50"
+                                    >
+                                      {bookingSessionId === s.id
+                                        ? 'ĐANG GIỮ CHỖ...'
+                                        : spotsLeft > 0
+                                          ? 'ĐẶT HỌC THỬ'
+                                          : 'VÀO HÀNG CHỜ'}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </FitCoreFixedScrollBox>
+                      </>
+                    )}
+                  </div>
+
+                  <p
+                    data-testid="trial-tip"
+                    className="mt-4 border-t border-[#E4E4E7] pt-3 text-xs leading-relaxed text-zinc-600"
+                  >
+                    Mẹo: Nhận <strong>Vé Tập Thử{'\u00A0'}0₫</strong> rồi bấm{' '}
+                    <strong>ĐẶT HỌC{'\u00A0'}THỬ</strong> để lên danh sách điểm{'\u00A0'}danh{'\u00A0'}Studio.
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
-      </ScrollRevealSection>
+          </section>
+          <PublicFooter onScrollTop={() => setDeckIndex(0)} />
+        </div>
+      ),
+    },
+  ];
 
-      {/* Always-mounted Footer for SEO & E2E visibility */}
-      <PublicFooter />
+  return (
+    <div className="bg-[#E8ECF2] text-[#0A0A0A]">
+      <FitCoreSectionDeck
+        surface="light"
+        activeIndex={deckIndex}
+        onActiveIndexChange={setDeckIndex}
+        sections={deckSections}
+      />
 
       {/* Full 2-Tab Fixed-Geometry Voucher Popup Modal (0px jump between Guest & Member tabs) */}
       <FitCoreModal
