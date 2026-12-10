@@ -344,7 +344,7 @@ export default function CommunityHubPage() {
                 {/* Independent Scrollable Article Feed (fits 100% inside 1 desktop screen) */}
                 <div
                   ref={articleScrollRef}
-                  className="fitcore-scroll pr-1 lg:h-[calc(100vh-var(--fc-header-offset,65px)-232px)] lg:overflow-y-auto"
+                  className="fitcore-scroll pr-1 lg:h-[calc(100vh-var(--fc-header-offset,65px)-240px)] lg:overflow-y-auto"
                 >
                   {loadingPosts ? (
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -371,7 +371,7 @@ export default function CommunityHubPage() {
                               className="cv-auto group flex cursor-pointer flex-col justify-between border border-[#E4E4E7] bg-white transition duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-[#0A0A0A] hover:shadow-[0_0_0_1px_#0A0A0A,4px_4px_0px_#0A0A0A]"
                             >
                               <div>
-                                <div className="relative h-24 w-full overflow-hidden bg-[#0A0A0A] xl:h-36">
+                                <div className="relative h-24 w-full overflow-hidden bg-[#0A0A0A] [@media(min-height:760px)]:h-36">
                                   {post.imageUrl ? (
                                     <img
                                       src={post.imageUrl}
@@ -516,7 +516,7 @@ export default function CommunityHubPage() {
                 {/* Independent Scrollable 1-Column Review Feed (includes inline Write Form so page NEVER overflows) */}
                 <div
                   ref={reviewScrollRef}
-                  className="fitcore-scroll space-y-2.5 pr-1 lg:h-[calc(100vh-var(--fc-header-offset,65px)-232px)] lg:overflow-y-auto"
+                  className="fitcore-scroll space-y-2.5 pr-1 lg:h-[calc(100vh-var(--fc-header-offset,65px)-240px)] lg:overflow-y-auto"
                 >
                   {showForm && (
                     <form onSubmit={handleSubmit} className="border border-[#0A0A0A] bg-white p-3.5 text-xs">

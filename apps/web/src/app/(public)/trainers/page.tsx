@@ -106,7 +106,7 @@ export default function PublicTrainersDirectoryPage() {
         {/* Compact Portrait Header — sized so all 3 PT cards fit 100% inside 1 desktop view */}
         <Link
           href={`/trainers/${t.id}`}
-          className="fc-no-brutal relative flex h-24 items-end justify-between overflow-hidden bg-[#0A0A0A] p-2.5 xl:h-40 xl:p-3.5"
+          className="fc-no-brutal relative flex h-24 items-end justify-between overflow-hidden bg-[#0A0A0A] p-2.5 [@media(min-height:760px)]:h-40 [@media(min-height:760px)]:p-3.5"
         >
           {t.avatarUrl ? (
             <img
@@ -135,7 +135,7 @@ export default function PublicTrainersDirectoryPage() {
         </Link>
 
         {/* Body — Pixel-Locked Compact Slots (zero vertical jumping, fits 1366x600 without inner scroll) */}
-        <div className="px-3.5 py-2.5 xl:p-4">
+        <div className="px-3.5 py-2.5 [@media(min-height:760px)]:p-4">
           <Link href={`/trainers/${t.id}`} className="fc-no-brutal">
             <h2 className="h-6 truncate text-base font-extrabold uppercase tracking-tight text-white transition group-hover:text-[#FF5500]">
               {t.name}
@@ -200,7 +200,7 @@ export default function PublicTrainersDirectoryPage() {
         </div>
       </div>
 
-      <div className="border-t border-[#262626] px-3.5 py-2 xl:p-3">
+      <div className="border-t border-[#262626] px-3.5 py-2 [@media(min-height:760px)]:p-3">
         <Link
           href={`/trainers/${t.id}`}
           className="flex w-full items-center justify-center gap-2 bg-[#FF5500] py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
@@ -343,7 +343,7 @@ export default function PublicTrainersDirectoryPage() {
               id: `trainer-row-${rowIdx}-${selectedBranch}-${selectedTag}-${search}`,
               label: `NHÓM HLV ${String(startNum).padStart(2, '0')}–${String(endNum).padStart(2, '0')} / ${filtered.length} PT`,
               content: (
-                <section className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-2 xl:py-6">
+                <section className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-2 [@media(min-height:760px)]:py-6">
                   <div
                     data-testid={`trainer-row-${rowIdx}`}
                     data-fc-stagger="1"
