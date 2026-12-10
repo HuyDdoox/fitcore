@@ -7,6 +7,7 @@ import { MemberCsvImportModal } from '@/components/admin/MemberCsvImportModal';
 import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { useAuthStore } from '@/lib/auth-store';
 import { MEMBER_STATUS_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
@@ -385,6 +386,7 @@ export default function AdminMembersPage() {
       </header>
 
       <main className="space-y-6 p-6">
+        <LuxuryStageEntrance className="space-y-6">
         {showForm && (
           <form onSubmit={(e) => void handleCreate(e)} className="border border-[#0A0A0A] bg-white p-6">
             <h2 className="text-sm font-extrabold uppercase">TẠO HỒ SƠ HỘI VIÊN MỚI</h2>
@@ -605,6 +607,7 @@ export default function AdminMembersPage() {
             </div>
           </div>
         </div>
+        </LuxuryStageEntrance>
       </main>
 
       {/* Edit Member Modal */}

@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Banknote, Check, Star, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { LuxuryStageEntrance, ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
@@ -128,7 +129,8 @@ export default function TrainerOverviewPage() {
           </div>
         ) : (
           <>
-            {/* 4 High-Contrast Athletic KPI Cards */}
+            {/* Stage 1: 4 High-Contrast Athletic KPI Cards + PT 1:1 Commission Strip */}
+            <LuxuryStageEntrance className="space-y-6">
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
               <div className="fc-kpi-hero p-5">
                 <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-400">
@@ -221,7 +223,13 @@ export default function TrainerOverviewPage() {
                 </p>
               </div>
             </section>
+            </LuxuryStageEntrance>
 
+            {/* Stage 2 (Scroll-to-Load): Pending PT Requests & Upcoming Group Classes */}
+            <ScrollRevealSection
+              surface="light"
+              gateLabel="CUỘN XUỐNG ĐỂ XEM YÊU CẦU PT 1:1 & LỚP NHÓM SẮP DẠY"
+            >
             <div className="grid gap-6 lg:grid-cols-12">
               {/* Quick-Approve Pending PT Requests */}
               <section className="border border-[#E4E4E7] bg-white p-6 lg:col-span-7">
@@ -320,6 +328,7 @@ export default function TrainerOverviewPage() {
                 )}
               </section>
             </div>
+            </ScrollRevealSection>
           </>
         )}
       </main>

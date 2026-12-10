@@ -8,6 +8,7 @@ import { ChangePasswordOtpField } from '@/components/profile/ChangePasswordOtpFi
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 import { uploadImageFile } from '@/lib/upload';
@@ -236,6 +237,7 @@ export default function TrainerProfilePage() {
       </header>
 
       <main className="space-y-6 p-6">
+        <LuxuryStageEntrance className="space-y-6">
         {loading ? (
           <div className="border border-[#E4E4E7] bg-white p-8 text-xs font-bold uppercase tracking-widest text-zinc-400">
             ĐANG TẢI HỒ SƠ HUẤN LUYỆN VIÊN...
@@ -489,6 +491,7 @@ export default function TrainerProfilePage() {
             </section>
           </div>
         )}
+        </LuxuryStageEntrance>
       </main>
     </div>
   );

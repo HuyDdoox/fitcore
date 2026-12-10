@@ -7,6 +7,7 @@ import { Role, type ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { useAuthStore } from '@/lib/auth-store';
 import { formatPaymentStatusLabel, PAYMENT_METHOD_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
@@ -248,6 +249,7 @@ export default function AdminPaymentsCheckInPage() {
       </header>
 
       <main className="space-y-6 p-6">
+        <LuxuryStageEntrance className="space-y-6">
         {/* Quick QR Check-in Desk: Only rendered for RECEPTIONIST / BRANCH_MANAGER / SUPER_ADMIN */}
         {canCheckIn && (
           <div className="grid gap-6 lg:grid-cols-12">
@@ -565,6 +567,7 @@ export default function AdminPaymentsCheckInPage() {
             </div>
           )}
         </div>
+        </LuxuryStageEntrance>
       </main>
 
       {/* Sharp 0px Refund Confirmation Modal */}

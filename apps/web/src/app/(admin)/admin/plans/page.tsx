@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Lock, Package, Pencil, Plus } from 'lucide-react';
 import { Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { useAuthStore } from '@/lib/auth-store';
 import { PLAN_TYPE_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
@@ -186,6 +187,7 @@ export default function AdminPlansPage() {
       </header>
 
       <main className="space-y-6 p-6">
+        <LuxuryStageEntrance className="space-y-6">
 
         {showForm && (
           <form onSubmit={handleSubmit} className="border border-[#0A0A0A] bg-white p-6">
@@ -389,6 +391,7 @@ export default function AdminPlansPage() {
             </table>
           </div>
         </div>
+        </LuxuryStageEntrance>
       </main>
 
       <SoftDeleteModal

@@ -5,6 +5,7 @@ import { Lock, Pencil, Plus, Search, Unlock, UserCog, X } from 'lucide-react';
 import { Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { useAuthStore } from '@/lib/auth-store';
 import { ROLE_LABELS as DISPLAY_ROLE_LABELS } from '@/lib/display-labels';
 import { toast } from '@/lib/toast';
@@ -273,6 +274,7 @@ export default function AdminStaffPage() {
       </header>
 
       <main className="space-y-5 p-6">
+        <LuxuryStageEntrance className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border border-[#E4E4E7] bg-white p-4">
           <div className="flex flex-wrap gap-1.5">
             {(['ALL', ...ALL_STAFF_ROLES] as string[]).map((r) => (
@@ -424,6 +426,7 @@ export default function AdminStaffPage() {
             </table>
           </div>
         </div>
+        </LuxuryStageEntrance>
       </main>
 
       {showModal && (

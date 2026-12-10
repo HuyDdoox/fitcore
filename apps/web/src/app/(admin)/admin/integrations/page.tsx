@@ -20,6 +20,7 @@ import { API_BASE_URL, apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 import { ExpandableText } from '@/components/ui/ExpandableText';
+import { LuxuryStageEntrance, ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 
 interface IntegrationSettingsDto {
   activeGateway: 'SANDBOX' | 'SEPAY' | 'PAYOS';
@@ -95,6 +96,7 @@ export default function AdminIntegrationsPage() {
   const [sendingEmail, setSendingEmail] = useState(false);
   const [sendingZalo, setSendingZalo] = useState(false);
   const [runningJobs, setRunningJobs] = useState(false);
+  const [outboxAutoReveal, setOutboxAutoReveal] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -193,6 +195,7 @@ export default function AdminIntegrationsPage() {
             ? `Email thật đã gửi tới ${d.recipient}.`
             : `Chế độ SANDBOX: đã lưu bản ghi kiểm tra tới ${d.recipient} (điền SMTP/Resend để bắn thật).`
         );
+        setOutboxAutoReveal(true);
         await loadAll();
       }
     } catch (err) {
@@ -217,6 +220,7 @@ export default function AdminIntegrationsPage() {
           `Đã gửi Zalo ZNS thử (${d.status})`,
           `SĐT chuẩn hóa: ${d.recipient} — ${d.status === 'SENT' ? 'Đã gửi thật qua Zalo OA' : 'Chế độ SANDBOX (điền Access Token & Template ID để gửi thật)'}`
         );
+        setOutboxAutoReveal(true);
         await loadAll();
       }
     } catch (err) {
@@ -283,6 +287,7 @@ export default function AdminIntegrationsPage() {
       </header>
 
       <main className="space-y-6 p-6">
+        <LuxuryStageEntrance className="space-y-6">
         {/* SePay & PayOS Webhook Endpoints Strip */}
         <section className="border border-[#0A0A0A] bg-[#0A0A0A] p-6 text-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#262626] pb-4">
@@ -824,7 +829,14 @@ export default function AdminIntegrationsPage() {
             </div>
           </form>
         )}
+        </LuxuryStageEntrance>
 
+        {/* Stage 2 (Scroll-to-Load): Outbox Message Delivery Log */}
+        <ScrollRevealSection
+          surface="light"
+          forceReveal={outboxAutoReveal}
+          gateLabel={`CUỘN XUỐNG ĐỂ XEM NHẬT KÝ GIAO VẬN EMAIL & ZALO ZNS (${deliveries.length})`}
+        >
         {/* Outbox Message Delivery Log */}
         <section className="border border-[#E4E4E7] bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] px-6 py-4">
@@ -918,6 +930,7 @@ export default function AdminIntegrationsPage() {
             </table>
           </div>
         </section>
+        </ScrollRevealSection>
       </main>
     </div>
   );

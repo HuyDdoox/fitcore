@@ -6,6 +6,7 @@ import { Award, Download, FileSpreadsheet, RotateCcw, Search, ShieldCheck } from
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { ExpandableText } from '@/components/ui/ExpandableText';
+import { LuxuryStageEntrance, ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { PAYMENT_METHOD_LABELS } from '@/lib/display-labels';
@@ -97,6 +98,7 @@ export default function AdminFinancePage() {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [exportingComm, setExportingComm] = useState(false);
+  const [finStage2, setFinStage2] = useState(false);
 
   const loadFinance = useCallback(async () => {
     setLoading(true);
@@ -234,6 +236,8 @@ export default function AdminFinancePage() {
       </header>
 
       <main className="space-y-6 p-6">
+        {/* Stage 1: Filter Bar + 4 Finance KPI Cards + Daily Revenue Chart */}
+        <LuxuryStageEntrance className="space-y-6">
         {/* Filter Bar */}
         <div className="flex flex-wrap items-end gap-3 border border-[#E4E4E7] bg-white p-4 text-xs">
           <div>
@@ -378,7 +382,15 @@ export default function AdminFinancePage() {
             </div>
           </section>
         </div>
+        </LuxuryStageEntrance>
 
+        {/* Stage 2 (Scroll-to-Load): Trainer PT 1:1 Commission (35%) & Refund History */}
+        <ScrollRevealSection
+          surface="light"
+          gateLabel="CUỘN XUỐNG ĐỂ TẢI BẢNG HOA HỒNG HLV 35% & LỊCH SỬ HOÀN TIỀN"
+          onReveal={() => setFinStage2(true)}
+          className="space-y-6"
+        >
         {/* Trainer PT 1:1 Commission Reconciliation Table (35%) */}
         <section className="border border-[#E4E4E7] bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] px-6 py-4">
@@ -518,7 +530,15 @@ export default function AdminFinancePage() {
             </table>
           </div>
         </section>
+        </ScrollRevealSection>
 
+        {/* Stage 3 (Chained Scroll-to-Load): Append-Only Finance Audit Trail */}
+        <ScrollRevealSection
+          surface="light"
+          enabled={finStage2}
+          forceReveal={Boolean(auditSearch.trim())}
+          gateLabel={`CUỘN TIẾP ĐỂ TẢI NHẬT KÝ KIỂM TOÁN TÀI CHÍNH (${auditLogs.length})`}
+        >
         {/* Append-Only Finance Audit Trail */}
         <section className="border border-[#E4E4E7] bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] px-6 py-4">
@@ -597,6 +617,7 @@ export default function AdminFinancePage() {
             </table>
           </div>
         </section>
+        </ScrollRevealSection>
       </main>
     </div>
   );

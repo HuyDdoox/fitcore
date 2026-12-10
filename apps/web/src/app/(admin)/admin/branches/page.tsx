@@ -5,6 +5,7 @@ import { Archive, Building2, Clock, MapPin, Pencil, Phone, Plus, RotateCcw, Shie
 import { useQueryClient } from '@tanstack/react-query';
 import { BranchStatus, Role, type ApiResponse, type BranchDto } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 import { SoftDeleteModal } from '@/components/ui/SoftDeleteModal';
@@ -190,6 +191,7 @@ export default function AdminBranchesPage() {
       </header>
 
       <main className="space-y-6 p-6">
+        <LuxuryStageEntrance className="space-y-6">
         {loading ? (
           <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs font-bold uppercase text-zinc-400">
             ĐANG TẢI DANH SÁCH CHI NHÁNH...
@@ -277,6 +279,7 @@ export default function AdminBranchesPage() {
             ))}
           </div>
         )}
+        </LuxuryStageEntrance>
       </main>
 
       {(showCreate || editingBranch) && (

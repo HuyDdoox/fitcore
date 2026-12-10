@@ -67,7 +67,15 @@ test.describe('Role ACCOUNTANT End-to-End Finance, Refund & AuditLog Flows', () 
       page.getByRole('heading', { name: 'TRUNG TÂM TÀI CHÍNH & KIỂM TOÁN' })
     ).toBeVisible();
     await expect(page.getByText('DOANH THU RÒNG (NET)')).toBeVisible();
+
+    // Verify sequential scroll-to-load: AuditLog is NOT dumped at scrollY=0, reveals on scroll
+    await expect(page.getByText(/NHẬT KÝ KIỂM TOÁN TÀI CHÍNH/)).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByText(/BẢNG ĐỐI SOÁT HOA HỒNG/)).toBeVisible();
+    await page.waitForTimeout(420);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByText(/NHẬT KÝ KIỂM TOÁN TÀI CHÍNH/)).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
 
     // 2. Verify CSV export endpoint returns HTTP 200 text/csv when clicking button
     const [csvResponse] = await Promise.all([
@@ -107,8 +115,13 @@ test.describe('Role ACCOUNTANT End-to-End Finance, Refund & AuditLog Flows', () 
     await page.getByRole('button', { name: 'XÁC NHẬN HOÀN TIỀN' }).click();
     await expect(page.getByText('Hoàn tiền thành công')).toBeVisible();
 
-    // 5. Return to /admin/finance -> filter Audit Trail by PAYMENT_REFUNDED and confirm real DB entry
+    // 5. Return to /admin/finance -> scroll to reveal Audit Trail -> filter PAYMENT_REFUNDED and confirm real DB entry
     await page.goto('/admin/finance');
+    await expect(page.getByText('DOANH THU RÒNG (NET)')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByText(/BẢNG ĐỐI SOÁT HOA HỒNG/)).toBeVisible();
+    await page.waitForTimeout(420);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await page.getByPlaceholder('Lọc hành động (VD: REFUNDED)...').fill('PAYMENT_REFUNDED');
     await expect(page.getByText('PAYMENT_REFUNDED').first()).toBeVisible();
   });

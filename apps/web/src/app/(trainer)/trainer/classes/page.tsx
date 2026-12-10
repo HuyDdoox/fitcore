@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronDown, ChevronUp, Search, UserX } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { toast } from '@/lib/toast';
 
 interface RosterMember {
@@ -106,6 +107,7 @@ export default function TrainerClassesPage() {
       </header>
 
       <main className="space-y-4 p-6">
+        <LuxuryStageEntrance className="space-y-4">
         {isLoading ? (
           <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs font-bold uppercase tracking-widest text-zinc-400">
             ĐANG TẢI DANH SÁCH LỚP PHỤ TRÁCH...
@@ -231,6 +233,7 @@ export default function TrainerClassesPage() {
             );
           })
         )}
+        </LuxuryStageEntrance>
       </main>
     </div>
   );

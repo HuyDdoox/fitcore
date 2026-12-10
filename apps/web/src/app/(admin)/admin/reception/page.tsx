@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { LuxuryStageEntrance, ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
@@ -607,6 +608,7 @@ export default function ReceptionDeskPage() {
       </header>
 
       <main className="space-y-6 p-6">
+        <LuxuryStageEntrance>
         {/* Top Row: Quick Check-in Desk + Counter POS Sale */}
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Check-in Station (QR + Manual) */}
@@ -974,7 +976,13 @@ export default function ReceptionDeskPage() {
             </form>
           </section>
         </div>
+        </LuxuryStageEntrance>
 
+        {/* Stage 2 (Scroll-to-Load): Book Class on Behalf + Recent Check-ins */}
+        <ScrollRevealSection
+          surface="light"
+          gateLabel="CUỘN XUỐNG ĐỂ MỞ ĐẶT LỚP HỘ KHÁCH & NHẬT KÝ CHECK-IN GẦN NHẤT"
+        >
         {/* Bottom Row: Book Class on Behalf + Recent Check-ins */}
         <div className="grid gap-6 lg:grid-cols-12">
           <section className="min-w-0 border border-[#E4E4E7] bg-white p-6 lg:col-span-5">
@@ -1092,6 +1100,7 @@ export default function ReceptionDeskPage() {
             </div>
           </section>
         </div>
+        </ScrollRevealSection>
       </main>
 
       {/* K80 80mm Thermal POS Receipt Modal */}

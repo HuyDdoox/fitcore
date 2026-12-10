@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, CheckCircle2, Search, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { toast } from '@/lib/toast';
 
 interface TrainerPtItem {
@@ -126,6 +127,7 @@ export default function TrainerPtBookingsPage() {
       </header>
 
       <main className="space-y-5 p-6">
+        <LuxuryStageEntrance className="space-y-5">
         <div className="flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
           {(
             [
@@ -249,6 +251,7 @@ export default function TrainerPtBookingsPage() {
             })
           )}
         </div>
+        </LuxuryStageEntrance>
       </main>
 
       {/* Sharp 0px Modal for Completion / Cancellation Note */}

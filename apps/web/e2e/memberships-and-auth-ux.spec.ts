@@ -34,10 +34,11 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.getByTestId('plan-card')).toHaveCount(3);
     await expect(page.getByTestId('plans-grid')).toContainText('PT 1:1');
 
-    // 2. Scroll down to Stage 2 -> Compact Scrollable Voucher Box reveals & opens 2-Tab Popup
+    // 2. Scroll down to Stage 2 -> Compact Scrollable Voucher Box reveals & bottom 0đ trial STILL unmounted
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const compactVoucherBox = page.getByTestId('compact-voucher-box');
     await expect(compactVoucherBox).toBeVisible();
+    await expect(page.getByTestId('bottom-trial-section')).toHaveCount(0);
 
     await page.getByTestId('open-voucher-popup-btn').click();
     const popup = page.getByTestId('voucher-popup-modal');
@@ -54,6 +55,7 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(popup).toHaveCount(0);
 
     // 3. Scroll down to bottom Stage 3 -> 0đ Free Trial Pass & Trial Classes reveal at end of page
+    await page.waitForTimeout(420);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const trialSection = page.getByTestId('bottom-trial-section');
     await expect(trialSection).toBeVisible();
@@ -65,9 +67,11 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     if (fitTagCount > 0) {
       const tagStyle = await trialSection.locator('[data-fit-tag="true"]').first().evaluate((el) => {
         const cs = window.getComputedStyle(el);
-        return { bg: cs.backgroundColor, blw: cs.borderLeftWidth };
+        return { bg: cs.backgroundColor, blw: parseFloat(cs.borderLeftWidth) };
       });
-      expect(tagStyle.blw).toBe('3px');
+      // Account for Windows HiDPI (125%/150% scaling) sub-pixel border rounding (e.g. 3px -> 2.4px)
+      expect(tagStyle.blw).toBeGreaterThanOrEqual(2);
+      expect(tagStyle.blw).toBeLessThanOrEqual(3.5);
       expect(tagStyle.bg).not.toBe('rgb(10, 10, 10)');
     }
 
@@ -227,22 +231,28 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
 
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByTestId('story-section-02')).toBeVisible();
+    await expect(page.getByTestId('story-section-03')).toHaveCount(0);
     await expect(page.getByTestId('story-section-04')).toHaveCount(0);
 
+    await page.waitForTimeout(420);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByTestId('story-section-03')).toBeVisible();
+    await expect(page.getByTestId('story-section-04')).toHaveCount(0);
 
+    await page.waitForTimeout(420);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByTestId('story-section-04')).toBeVisible();
 
-    // 2. / (Home): Only Stage 1 Hero mounts at scrollY=0; scrolling unlocks Reviews -> Metrics sequentially
+    // 2. / (Home): Only Stage 1 Hero mounts at scrollY=0; scrolling unlocks Reviews -> Metrics sequentially (zero cascade)
     await page.goto('/', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('home-reviews-section')).toHaveCount(0);
     await expect(page.getByTestId('home-metrics-section')).toHaveCount(0);
 
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByTestId('home-reviews-section')).toBeVisible();
+    await expect(page.getByTestId('home-metrics-section')).toHaveCount(0);
 
+    await page.waitForTimeout(420);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByTestId('home-metrics-section')).toBeVisible();
 
@@ -255,7 +265,9 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByTestId('trainer-row-1')).toBeVisible();
     await expect(page.locator('article')).toHaveCount(6);
+    await expect(page.getByTestId('trainer-row-2')).toHaveCount(0);
 
+    await page.waitForTimeout(420);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByTestId('trainer-row-2')).toBeVisible();
     const finalCardCount = await page.locator('article').count();

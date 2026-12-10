@@ -3,7 +3,29 @@ import { loginViaUi } from './helpers';
 
 test.describe('Role MEMBER End-to-End Flows', () => {
   test('Profile QR renders, health note persists across F5 reload', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 850 });
     await loginViaUi(page, 'member@gmail.com', '12345678', /\/member$/);
+
+    // Verify /member does NOT auto-dump Row 2 & Row 3 at scrollY=0 (1-scroll-1-section anti-cascade)
+    await expect(page.getByText(/CHUỖI ĐI TẬP TRONG TUẦN/)).toHaveCount(0);
+    await expect(page.getByText(/ĐẶC QUYỀN HỘI VIÊN FITCORE/)).toHaveCount(0);
+
+    // Verify Notification Bell renders unified Icon+Text single-cluster button
+    await page.getByTestId('notification-bell').click();
+    const cluster = page.getByTestId('notification-item-cluster').first();
+    if ((await cluster.count()) > 0) {
+      await expect(cluster).toBeVisible();
+      const clusterTag = await cluster.evaluate((el) => ({
+        tag: el.tagName,
+        hasSvg: Boolean(el.querySelector('svg')),
+        textLen: (el.textContent ?? '').trim().length,
+      }));
+      expect(clusterTag.tag).toBe('BUTTON');
+      expect(clusterTag.hasSvg).toBe(true);
+      expect(clusterTag.textLen).toBeGreaterThan(10);
+    }
+    await page.keyboard.press('Escape');
+
     await page.goto('/member/profile');
 
     await expect(page.getByRole('heading', { name: 'HỒ SƠ CÁ NHÂN & CHECK-IN' })).toBeVisible();

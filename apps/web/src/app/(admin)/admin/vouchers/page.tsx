@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Ban, Gift, Plus, Search, X } from 'lucide-react';
 import { Role, type ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { useAuthStore } from '@/lib/auth-store';
 import { toast } from '@/lib/toast';
 import { ExpandableText } from '@/components/ui/ExpandableText';
@@ -211,6 +212,7 @@ export default function AdminVouchersPage() {
       </header>
 
       <main className="space-y-6 p-6">
+        <LuxuryStageEntrance className="space-y-6">
         {/* 4 Real Dynamic KPI Cards (Zero Hardcoded Numbers) */}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#FF5500] bg-white p-5">
@@ -413,6 +415,7 @@ export default function AdminVouchersPage() {
             </table>
           </div>
         </div>
+        </LuxuryStageEntrance>
       </main>
 
       {/* Create Voucher Modal (SUPER_ADMIN / BRANCH_MANAGER only) */}

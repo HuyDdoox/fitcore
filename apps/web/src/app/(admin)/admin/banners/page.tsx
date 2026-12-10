@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Lock, Pencil, Plus, Upload } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
 import { uploadImageFile } from '@/lib/upload';
@@ -199,6 +200,7 @@ export default function AdminBannersPage() {
       </header>
 
       <main className="space-y-6 p-6">
+        <LuxuryStageEntrance className="space-y-6">
 
         {showForm && (
           <form onSubmit={handleSubmit} className="border border-[#0A0A0A] bg-white p-6">
@@ -419,6 +421,7 @@ export default function AdminBannersPage() {
             </table>
           </div>
         </div>
+        </LuxuryStageEntrance>
       </main>
 
       <SoftDeleteModal

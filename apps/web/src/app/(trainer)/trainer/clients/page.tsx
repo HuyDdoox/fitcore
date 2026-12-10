@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Activity, ClipboardList, Plus, Search, X } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { toast } from '@/lib/toast';
 
 interface MetricItem {
@@ -163,6 +164,7 @@ export default function TrainerClientsPage() {
       </header>
 
       <main className="space-y-5 p-6">
+        <LuxuryStageEntrance className="space-y-5">
         {isLoading ? (
           <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs font-bold uppercase tracking-widest text-zinc-400">
             ĐANG TẢI DANH SÁCH HỌC VIÊN...
@@ -311,6 +313,7 @@ export default function TrainerClientsPage() {
             })}
           </div>
         )}
+        </LuxuryStageEntrance>
       </main>
 
       {/* Sharp 0px Modal for Logging Client InBody */}

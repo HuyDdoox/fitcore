@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 import { toast } from '@/lib/toast';
 import { useLazySlice } from '@/lib/use-lazy-slice';
@@ -377,6 +378,7 @@ export default function AdminCommunityPage() {
       </header>
 
       <main className="space-y-4 p-6">
+        <LuxuryStageEntrance className="space-y-4">
         {section === 'REVIEWS' ? (
           <>
             <div className="flex flex-wrap gap-1.5">
@@ -633,6 +635,7 @@ export default function AdminCommunityPage() {
             ))}
           </div>
         )}
+        </LuxuryStageEntrance>
       </main>
 
       {/* Modal: Create Official Gym Article */}

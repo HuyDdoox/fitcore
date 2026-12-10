@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Activity, Building2, CreditCard, Download, FileText, Flame, Search, Ticket, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { LuxuryStageEntrance, ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { useAdminBranchStore } from '@/lib/admin-branch-store';
 import { apiClient } from '@/lib/api';
 import { formatPaymentStatusLabel } from '@/lib/display-labels';
@@ -64,6 +65,7 @@ export default function AdminOverviewPage() {
   const { selectedBranchId } = useAdminBranchStore();
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [search, setSearch] = useState('');
+  const [adminStage2, setAdminStage2] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null);
 
@@ -151,7 +153,8 @@ export default function AdminOverviewPage() {
           </div>
         )}
 
-        {/* 4 High-Contrast Athletic KPI Cards */}
+        {/* Stage 1: 4 High-Contrast Athletic KPI Cards + Distribution Chart */}
+        <LuxuryStageEntrance className="space-y-6">
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
           <div className="fc-kpi-hero p-5">
             <div className="flex items-center justify-between">
@@ -249,9 +252,15 @@ export default function AdminOverviewPage() {
             </p>
           </div>
         </div>
+        </LuxuryStageEntrance>
 
-        {/* Multi-Branch Performance & Class Occupancy Leaderboard */}
+        {/* Stage 2 (Scroll-to-Load): Multi-Branch Performance & Class Occupancy Leaderboard */}
         {(overview?.branchComparison ?? []).length > 0 && (
+          <ScrollRevealSection
+            surface="light"
+            gateLabel="CUỘN XUỐNG ĐỂ XEM BẢNG HIỆU SUẤT LIÊN CHI NHÁNH"
+            onReveal={() => setAdminStage2(true)}
+          >
           <section className="border border-[#0A0A0A] bg-white">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] px-6 py-4">
               <div className="flex items-center gap-2">
@@ -308,9 +317,16 @@ export default function AdminOverviewPage() {
               </table>
             </div>
           </section>
+          </ScrollRevealSection>
         )}
 
-        {/* Recent Transactions Table */}
+        {/* Stage 3 (Chained Scroll-to-Load): Recent Transactions Table */}
+        <ScrollRevealSection
+          surface="light"
+          enabled={(overview?.branchComparison ?? []).length === 0 || adminStage2}
+          forceReveal={Boolean(search.trim())}
+          gateLabel="CUỘN TIẾP ĐỂ TẢI DANH SÁCH GIAO DỊCH GẦN NHẤT"
+        >
         <div id="members" className="border border-[#E4E4E7] bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] px-6 py-4">
             <h2 className="text-base font-extrabold uppercase tracking-tight">
@@ -394,6 +410,7 @@ export default function AdminOverviewPage() {
             </table>
           </div>
         </div>
+        </ScrollRevealSection>
       </main>
 
       {detailInvoiceId && (
