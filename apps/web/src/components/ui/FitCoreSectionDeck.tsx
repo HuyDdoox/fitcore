@@ -228,9 +228,25 @@ export function FitCoreSectionDeck({
 
     const onWheel = (e: WheelEvent) => {
       if (shouldIgnoreForOverlayOrNested(e.target, e.deltaY)) return;
+      const vp = viewportRef.current;
+      const targetInsideVp = Boolean(vp && e.target instanceof Node && vp.contains(e.target));
       tryStep(e.deltaY, () => {
         if (e.cancelable) e.preventDefault();
       });
+      // If wheel happened over sticky header/controller bar while active section has inner overflow, forward scroll cleanly
+      if (
+        !lockedRef.current &&
+        vp &&
+        !targetInsideVp &&
+        vp.scrollHeight > vp.clientHeight + 10
+      ) {
+        const atBottom = vp.scrollTop + vp.clientHeight >= vp.scrollHeight - 8;
+        const atTop = vp.scrollTop <= 8;
+        if ((e.deltaY > 0 && !atBottom) || (e.deltaY < 0 && !atTop)) {
+          if (e.cancelable) e.preventDefault();
+          vp.scrollTop += e.deltaY;
+        }
+      }
     };
 
     const onTouchStart = (e: TouchEvent) => {

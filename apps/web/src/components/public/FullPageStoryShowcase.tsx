@@ -54,9 +54,9 @@ export function FullPageStoryShowcase({
         className="flex flex-1 items-stretch bg-[#0A0A0A] sm:pl-16"
       >
         <div className="mx-auto grid w-full max-w-7xl lg:grid-cols-12">
-          {/* Image Column — Compact & Full-Stretch so 100% fits 1366x600 Edge viewport */}
+          {/* Image Column — Absolute-fill on lg+ so intrinsic photo height NEVER inflates or overflows 1366x600 viewport */}
           <div
-            className={`relative min-h-[220px] overflow-hidden border-[#262626] bg-[#161616] lg:col-span-6 lg:h-full ${
+            className={`relative h-[220px] overflow-hidden border-[#262626] bg-[#161616] lg:col-span-6 lg:h-auto lg:min-h-0 ${
               isImageLeft
                 ? 'border-b lg:order-1 lg:border-b-0 lg:border-r'
                 : 'border-b lg:order-2 lg:border-b-0 lg:border-l'
@@ -70,7 +70,7 @@ export function FullPageStoryShowcase({
               initial={{ scale: 1.06, opacity: 0.6 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover lg:absolute lg:inset-0"
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A]/80 via-transparent to-[#0A0A0A]/30" />
 
