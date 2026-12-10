@@ -1,12 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { BlurText } from '@/components/ui/BlurText';
 import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
+import {
+  getStickyHeaderOffsetPx,
+  notifyManualGateUnlock,
+  notifyProgrammaticAlign,
+} from '@/lib/scroll-step-arbiter';
 
 export interface StorySection {
   num: string;
@@ -46,15 +51,59 @@ export function FullPageStoryShowcase({
   const [unlockedCount, setUnlockedCount] = useState(1);
   const [activeIdx, setActiveIdx] = useState(0);
 
+  // Track which unlocked section currently dominates the viewport so the left index rail stays accurate
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
+    const ratios = new Map<number, number>();
+    const elements: Array<{ idx: number; el: HTMLElement }> = [];
+    for (let i = 0; i < Math.min(unlockedCount, sections.length); i += 1) {
+      const sec = sections[i];
+      if (!sec) continue;
+      const el = document.getElementById(`story-section-${sec.num}`);
+      if (el) elements.push({ idx: i, el });
+    }
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const matched = elements.find((item) => item.el === entry.target);
+          if (matched) {
+            ratios.set(matched.idx, entry.isIntersecting ? entry.intersectionRatio : 0);
+          }
+        }
+        let bestIdx = -1;
+        let bestRatio = 0;
+        ratios.forEach((ratio, idx) => {
+          if (ratio > bestRatio) {
+            bestRatio = ratio;
+            bestIdx = idx;
+          }
+        });
+        if (bestIdx >= 0 && bestRatio >= 0.3) {
+          setActiveIdx(bestIdx);
+        }
+      },
+      { threshold: [0.3, 0.5, 0.7] }
+    );
+
+    elements.forEach(({ el }) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [unlockedCount, sections]);
+
   const jumpToSection = (idx: number) => {
     const targetSection = sections[idx];
     if (!targetSection) return;
+    notifyManualGateUnlock();
+    notifyProgrammaticAlign(560);
     setUnlockedCount((prev) => Math.max(prev, idx + 1));
     setActiveIdx(idx);
     window.setTimeout(() => {
-      document
-        .getElementById(`story-section-${targetSection.num}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const targetEl = document.getElementById(`story-section-${targetSection.num}`);
+      if (!targetEl) return;
+      const headerOffset = getStickyHeaderOffsetPx();
+      const top = Math.max(0, Math.round(targetEl.getBoundingClientRect().top + window.scrollY - headerOffset));
+      window.scrollTo({ top, behavior: 'smooth' });
     }, 60);
   };
 
@@ -67,14 +116,12 @@ export function FullPageStoryShowcase({
         id={`story-section-${section.num}`}
         data-testid={`story-section-${section.num}`}
         onMouseEnter={() => setActiveIdx(idx)}
-        className={`border-b border-[#262626] bg-[#0A0A0A] sm:pl-16 ${
-          isFirst ? 'flex min-h-[calc(100vh-65px)] items-stretch' : 'min-h-[540px] lg:min-h-[600px]'
-        }`}
+        className="flex min-h-[calc(100vh-var(--fc-header-offset,65px))] scroll-mt-[var(--fc-header-offset,65px)] items-stretch border-b border-[#262626] bg-[#0A0A0A] sm:pl-16"
       >
         <div className="mx-auto grid w-full max-w-7xl lg:grid-cols-12">
-          {/* Image Column — Zig-Zag Left / Right */}
+          {/* Image Column — Zig-Zag Left / Right (stretches full stage height, zero black void) */}
           <div
-            className={`relative min-h-[340px] overflow-hidden border-[#262626] bg-[#161616] lg:col-span-6 lg:min-h-[560px] ${
+            className={`relative min-h-[320px] overflow-hidden border-[#262626] bg-[#161616] lg:col-span-6 lg:h-full ${
               isImageLeft
                 ? 'border-b lg:order-1 lg:border-b-0 lg:border-r'
                 : 'border-b lg:order-2 lg:border-b-0 lg:border-l'
@@ -186,7 +233,7 @@ export function FullPageStoryShowcase({
   const restSections = sections.slice(1);
 
   return (
-    <div className="relative min-h-[calc(100vh-65px)] w-full bg-[#0A0A0A] text-white">
+    <div className="relative min-h-[calc(100vh-var(--fc-header-offset,65px))] w-full bg-[#0A0A0A] text-white">
       {/* Left Floating Swiss Index Rail (01 -> 04) — Click unlocks & smooth scrolls */}
       <aside
         aria-label="Mục lục section"

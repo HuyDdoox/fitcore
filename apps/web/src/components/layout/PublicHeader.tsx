@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowLeft, LogOut, Menu, User, X } from 'lucide-react';
 import { Role } from '@gympilot/shared';
@@ -26,10 +26,27 @@ export function PublicHeader() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el || typeof document === 'undefined') return;
+
+    const syncHeaderOffset = () => {
+      const h = Math.max(56, Math.round(el.getBoundingClientRect().height));
+      document.documentElement.style.setProperty('--fc-header-offset', `${h}px`);
+    };
+
+    syncHeaderOffset();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(syncHeaderOffset);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [user, pathname, mobileOpen]);
 
   const portalHref = !user
     ? '/member'
@@ -77,7 +94,7 @@ export function PublicHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#262626] bg-[#0A0A0A]">
+    <header ref={headerRef} className="sticky top-0 z-40 border-b border-[#262626] bg-[#0A0A0A]">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-6">
         <FitCoreLogo href="/" />
 

@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
-import { notifyManualGateUnlock, registerScrollStepGate } from '@/lib/scroll-step-arbiter';
+import {
+  getStickyHeaderOffsetPx,
+  notifyManualGateUnlock,
+  notifyProgrammaticAlign,
+  registerScrollStepGate,
+} from '@/lib/scroll-step-arbiter';
 
 interface ScrollRevealSectionProps {
   id?: string;
@@ -12,6 +17,7 @@ interface ScrollRevealSectionProps {
   placeholderHeightClass?: string;
   enabled?: boolean;
   forceReveal?: boolean;
+  autoAlignOnReveal?: boolean;
   surface?: 'dark' | 'light';
   gateLabel?: string;
   onReveal?: () => void;
@@ -43,19 +49,24 @@ export function ScrollRevealSection({
   placeholderHeightClass = '',
   enabled = true,
   forceReveal = false,
+  autoAlignOnReveal = true,
   surface = 'dark',
   gateLabel = 'CUỘN XUỐNG ĐỂ TẢI PHẦN TIẾP THEO',
   onReveal,
 }: ScrollRevealSectionProps) {
   const [revealed, setRevealed] = useState(forceReveal);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const revealedContainerRef = useRef<HTMLDivElement | null>(null);
   const isIntersectingRef = useRef(false);
+  const revealedViaForceRef = useRef(forceReveal);
+  const alignedOnceRef = useRef(false);
   const onRevealRef = useRef(onReveal);
   const firedRef = useRef(false);
   onRevealRef.current = onReveal;
 
   useEffect(() => {
     if (forceReveal && !revealed) {
+      revealedViaForceRef.current = true;
       setRevealed(true);
     }
   }, [forceReveal, revealed]);
@@ -65,6 +76,28 @@ export function ScrollRevealSection({
       if (!firedRef.current) {
         firedRef.current = true;
         onRevealRef.current?.();
+      }
+      if (
+        !alignedOnceRef.current &&
+        autoAlignOnReveal &&
+        !revealedViaForceRef.current &&
+        typeof window !== 'undefined'
+      ) {
+        alignedOnceRef.current = true;
+        notifyProgrammaticAlign(520);
+        const frameId = window.requestAnimationFrame(() => {
+          const el = revealedContainerRef.current;
+          if (!el) return;
+          const headerOffset = getStickyHeaderOffsetPx();
+          const targetTop = Math.max(
+            0,
+            Math.round(el.getBoundingClientRect().top + window.scrollY - headerOffset)
+          );
+          if (Math.abs(window.scrollY - targetTop) > 8) {
+            window.scrollTo({ top: targetTop, behavior: 'smooth' });
+          }
+        });
+        return () => window.cancelAnimationFrame(frameId);
       }
       return;
     }
@@ -85,6 +118,7 @@ export function ScrollRevealSection({
       getElement: () => sentinelRef.current,
       isIntersecting: () => isIntersectingRef.current,
       onUnlock: () => {
+        revealedViaForceRef.current = false;
         setRevealed(true);
       },
     });
@@ -107,7 +141,7 @@ export function ScrollRevealSection({
       observer.disconnect();
       gateHandle.unregister();
     };
-  }, [revealed, enabled]);
+  }, [revealed, enabled, autoAlignOnReveal]);
 
   if (!revealed) {
     if (!enabled) {
@@ -145,6 +179,7 @@ export function ScrollRevealSection({
           <button
             type="button"
             onClick={() => {
+              revealedViaForceRef.current = false;
               notifyManualGateUnlock();
               setRevealed(true);
             }}
@@ -163,21 +198,26 @@ export function ScrollRevealSection({
   }
 
   return (
-    <motion.div
+    <div
+      ref={revealedContainerRef}
       id={id}
-      initial={{ opacity: 0, y: 44, scale: 0.985, filter: 'blur(3px)' }}
-      animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-      transition={{ duration: 0.56, ease: [0.16, 1, 0.3, 1] }}
-      className={`relative ${className}`}
+      className={`relative scroll-mt-[var(--fc-header-offset,65px)] ${className}`}
     >
       <motion.div
-        aria-hidden="true"
-        initial={{ scaleX: 0, opacity: 0.95 }}
-        animate={{ scaleX: 1, opacity: 0 }}
-        transition={{ duration: 0.85, ease: 'easeOut' }}
-        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] origin-left bg-[#FF5500]"
-      />
-      {children}
-    </motion.div>
+        initial={{ opacity: 0, y: 28, scale: 0.99, filter: 'blur(2px)' }}
+        animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+        transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
+        className="relative"
+      >
+        <motion.div
+          aria-hidden="true"
+          initial={{ scaleX: 0, opacity: 0.95 }}
+          animate={{ scaleX: 1, opacity: 0 }}
+          transition={{ duration: 0.85, ease: 'easeOut' }}
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] origin-left bg-[#FF5500]"
+        />
+        {children}
+      </motion.div>
+    </div>
   );
 }
