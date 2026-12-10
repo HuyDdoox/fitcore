@@ -460,13 +460,13 @@ export default function MembershipsPage() {
           </section>
 
           {/* STAGE 1 CONTENT: Crisp 3-Column Pricing Grid (Good - Better - Best — fits 1366x600 in 1 view) */}
-          <section className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-2.5 xl:py-6">
+          <section className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-2.5 [@media(min-height:760px)]:py-6">
             {plansLoading ? (
               <div className="grid w-full gap-5 md:grid-cols-3">
                 {[0, 1, 2].map((i) => (
                   <div
                     key={i}
-                    className="h-[324px] animate-pulse border border-[#E4E4E7] bg-white p-5 xl:h-[380px]"
+                    className="h-[324px] animate-pulse border border-[#E4E4E7] bg-white p-5 [@media(min-height:760px)]:h-[388px]"
                   />
                 ))}
               </div>
@@ -523,7 +523,7 @@ export default function MembershipsPage() {
                     <article
                       key={plan.id}
                       data-testid="plan-card"
-                      className={`fc-card relative flex min-h-[324px] flex-col justify-between p-4 lg:h-[324px] xl:h-[388px] xl:p-6 ${
+                      className={`fc-card relative flex min-h-[324px] flex-col justify-between p-4 lg:h-[324px] [@media(min-height:760px)]:h-[388px] [@media(min-height:760px)]:p-6 ${
                         featured
                           ? '!border-[#0A0A0A] !bg-[#0A0A0A] text-white'
                           : 'bg-white text-[#0A0A0A]'
@@ -545,7 +545,7 @@ export default function MembershipsPage() {
                         >
                           0{idx + 1} / {PLAN_TYPE_LABELS[plan.type] ?? plan.type}
                         </p>
-                        <h2 className="mt-1 h-7 truncate text-base font-extrabold uppercase leading-7 tracking-tight xl:text-lg">
+                        <h2 className="mt-1 h-7 truncate text-base font-extrabold uppercase leading-7 tracking-tight [@media(min-height:760px)]:text-lg">
                           {plan.name}
                         </h2>
                         <p
@@ -556,13 +556,13 @@ export default function MembershipsPage() {
                           {plan.description ?? 'Gói hội viên tiêu chuẩn FitCore'}
                         </p>
 
-                        <div className="mt-2 flex h-9 items-baseline gap-1.5 border-y border-current/10 py-1 xl:mt-3 xl:h-10">
-                          <span className="text-xl font-extrabold tabular-nums xl:text-2xl">
+                        <div className="mt-2 flex h-9 items-baseline gap-1.5 border-y border-current/10 py-1 [@media(min-height:760px)]:mt-3 [@media(min-height:760px)]:h-10">
+                          <span className="text-xl font-extrabold tabular-nums [@media(min-height:760px)]:text-2xl">
                             {formatVnd(plan.price)}
                           </span>
                         </div>
 
-                        <ul className="mt-2 h-[88px] space-y-1 overflow-hidden text-[11px] leading-[20px] xl:mt-3 xl:h-[116px] xl:space-y-2 xl:text-xs">
+                        <ul className="mt-2 h-[88px] space-y-1 overflow-hidden text-[11px] leading-[20px] [@media(min-height:760px)]:mt-3 [@media(min-height:760px)]:h-[116px] [@media(min-height:760px)]:space-y-2 [@media(min-height:760px)]:text-xs">
                           {features.map((feat) => (
                             <li key={feat} className="flex items-start gap-1.5">
                               <Check
@@ -580,7 +580,7 @@ export default function MembershipsPage() {
 
                       <Link
                         href={`/checkout?planId=${encodeURIComponent(plan.id)}`}
-                        className={`mt-2.5 block w-full py-2.5 text-center text-xs font-extrabold uppercase tracking-wider transition xl:py-3 ${
+                        className={`mt-2.5 block w-full py-2.5 text-center text-xs font-extrabold uppercase tracking-wider transition [@media(min-height:760px)]:py-3 ${
                           featured
                             ? 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
                             : 'border-2 border-[#0A0A0A] bg-white text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white'
@@ -689,7 +689,7 @@ export default function MembershipsPage() {
         <section
           id="trial"
           data-testid="bottom-trial-section"
-          className="flex flex-1 flex-col justify-center bg-[#F5F5F7] px-6 py-3 xl:py-6"
+          className="flex flex-1 flex-col justify-center bg-[#F5F5F7] px-6 py-3 [@media(min-height:760px)]:py-6"
         >
           <div className="mx-auto w-full max-w-7xl">
             <div
@@ -711,7 +711,7 @@ export default function MembershipsPage() {
 
             <div data-fc-stagger="2" className="grid gap-4 lg:grid-cols-12">
               {/* Left: Free 0 VND Trial Pass Card */}
-              <div className="flex flex-col justify-between border border-[#0A0A0A] border-t-[3px] border-t-[#FF5500] bg-[#0A0A0A] p-4 text-white lg:col-span-5 xl:p-6">
+              <div className="flex flex-col justify-between border border-[#0A0A0A] border-t-[3px] border-t-[#FF5500] bg-[#0A0A0A] p-4 text-white lg:col-span-5 [@media(min-height:760px)]:p-6">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1 bg-[#FF5500] px-2 py-0.5 font-mono text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A]">
@@ -779,7 +779,7 @@ export default function MembershipsPage() {
               </div>
 
               {/* Right: Live Upcoming Trial Class Schedule */}
-              <div className="flex flex-col justify-between border border-[#E4E4E7] bg-white p-4 lg:col-span-7 xl:p-6">
+              <div className="flex flex-col justify-between border border-[#E4E4E7] bg-white p-4 lg:col-span-7 [@media(min-height:760px)]:p-6">
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-2">
                     <div>
@@ -830,7 +830,7 @@ export default function MembershipsPage() {
                       <FitCoreFixedScrollBox
                         heightPreset="xs"
                         isEmpty={filteredTrialSessions.length === 0}
-                        className="mt-2 !h-[168px] divide-y divide-[#E4E4E7] bg-white pr-1 xl:!h-[230px]"
+                        className="mt-2 !h-[160px] divide-y divide-[#E4E4E7] bg-white pr-1 [@media(min-height:760px)]:!h-[230px]"
                         emptyContent={
                           <p className="text-xs text-zinc-600">
                             Chưa có ca học thử nào cho bộ môn này.
