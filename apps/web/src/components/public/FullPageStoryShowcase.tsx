@@ -274,6 +274,7 @@ export function FullPageStoryShowcase({
             key={section.num}
             enabled={unlockedCount >= realIdx}
             forceReveal={unlockedCount > realIdx}
+            autoAlignOnReveal={true}
             gateLabel={`CUỘN XUỐNG ĐỂ TẢI SECTION ${section.num} — ${section.tag}`}
             onReveal={() => {
               setUnlockedCount((prev) => Math.max(prev, realIdx + 1));

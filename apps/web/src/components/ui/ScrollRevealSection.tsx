@@ -49,7 +49,7 @@ export function ScrollRevealSection({
   placeholderHeightClass = '',
   enabled = true,
   forceReveal = false,
-  autoAlignOnReveal = true,
+  autoAlignOnReveal = false,
   surface = 'dark',
   gateLabel = 'CUỘN XUỐNG ĐỂ TẢI PHẦN TIẾP THEO',
   onReveal,
