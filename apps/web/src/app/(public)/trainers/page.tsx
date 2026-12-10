@@ -84,10 +84,16 @@ export default function PublicTrainersDirectoryPage() {
   }, [trainers, selectedBranch, selectedTag, search]);
 
   const [deckIndex, setDeckIndex] = useState(0);
+  const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
 
   useEffect(() => {
     setDeckIndex(0);
+    setExpandedCardId(null);
   }, [selectedBranch, selectedTag, search]);
+
+  useEffect(() => {
+    setExpandedCardId(null);
+  }, [deckIndex]);
 
   const trainerRows = useMemo(() => {
     const rows: PublicTrainerItem[][] = [];
@@ -97,16 +103,21 @@ export default function PublicTrainersDirectoryPage() {
     return rows;
   }, [filtered]);
 
-  const renderTrainerCard = (t: PublicTrainerItem) => (
-    <article
-      key={t.id}
-      className="cv-auto group flex flex-col justify-between border border-[#262626] bg-[#161616] transition duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-[#FF5500] hover:shadow-[0_0_0_1.5px_#FF5500,4px_4px_0px_#FF5500]"
-    >
-      <div>
-        {/* Compact Portrait Header — sized so all 3 PT cards fit 100% inside 1 desktop view */}
+  const renderTrainerCard = (t: PublicTrainerItem) => {
+    const isExpanded = expandedCardId === t.id;
+    return (
+      <article
+        key={t.id}
+        data-testid="trainer-portrait-card"
+        onClick={() => setExpandedCardId((prev) => (prev === t.id ? null : t.id))}
+        className="cv-auto group relative h-[364px] overflow-hidden border border-[#262626] bg-[#161616] transition duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] hover:border-[#FF5500] hover:shadow-[0_0_0_1.5px_#FF5500,4px_4px_0px_#FF5500] [@media(min-height:760px)]:h-[448px]"
+      >
+        {/* Full-Card Studio Portrait Link (100% uncropped PT face & upper body by default) */}
         <Link
           href={`/trainers/${t.id}`}
-          className="fc-no-brutal relative flex h-24 items-end justify-between overflow-hidden bg-[#0A0A0A] p-2.5 [@media(min-height:760px)]:h-40 [@media(min-height:760px)]:p-3.5"
+          aria-label={`Xem hồ sơ ${t.name}`}
+          onClick={(e) => e.stopPropagation()}
+          className="fc-no-brutal absolute inset-0 block overflow-hidden bg-[#0A0A0A]"
         >
           {t.avatarUrl ? (
             <img
@@ -114,51 +125,93 @@ export default function PublicTrainersDirectoryPage() {
               alt={t.name}
               loading="lazy"
               decoding="async"
-              className="absolute inset-0 h-full w-full object-cover object-top opacity-90 transition duration-500 group-hover:scale-105"
+              className="h-full w-full object-cover object-top transition duration-500 ease-out group-hover:scale-105 group-focus-within:scale-105"
             />
           ) : (
-            <div className="absolute inset-0 flex items-center justify-center bg-[#111111] text-4xl font-black tracking-tighter text-zinc-800">
+            <div className="flex h-full w-full items-center justify-center bg-[#111111] text-6xl font-black tracking-tighter text-zinc-800">
               {t.name.slice(0, 2).toUpperCase()}
             </div>
           )}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/25 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/20 to-transparent" />
+        </Link>
 
-          <span className="relative z-10 inline-flex items-center gap-1 border-l-[3px] border-[#FF5500] bg-[#0A0A0A]/85 px-2 py-0.5 text-[11px] font-bold uppercase text-zinc-200">
+        {/* Top Floating Badges — Branch & Star Rating */}
+        <div className="pointer-events-none absolute inset-x-3.5 top-3.5 z-10 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1 border-l-[3px] border-[#FF5500] bg-[#0A0A0A]/85 px-2.5 py-1 text-[11px] font-bold uppercase text-zinc-200 backdrop-blur-sm">
             <MapPin className="h-3 w-3 text-[#FF5500]" />
             {t.branchCode ?? t.branchName}
           </span>
 
-          <span className="relative z-10 inline-flex items-center gap-1 bg-[#0A0A0A]/90 px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-white">
-            <Star className="h-3 w-3 fill-[#FF5500] text-[#FF5500]" />
+          <span className="inline-flex items-center gap-1 bg-[#0A0A0A]/90 px-2.5 py-1 text-xs font-extrabold tabular-nums text-white backdrop-blur-sm">
+            <Star className="h-3.5 w-3.5 fill-[#FF5500] text-[#FF5500]" />
             {t.rating !== null ? `${t.rating.toFixed(1)} (${t.reviewCount})` : 'Mới'}
           </span>
-        </Link>
+        </div>
 
-        {/* Body — Pixel-Locked Compact Slots (zero vertical jumping, fits 1366x600 without inner scroll) */}
-        <div className="px-3.5 py-2.5 [@media(min-height:760px)]:p-4">
-          <Link href={`/trainers/${t.id}`} className="fc-no-brutal">
-            <h2 className="h-6 truncate text-base font-extrabold uppercase tracking-tight text-white transition group-hover:text-[#FF5500]">
+        {/* Default Resting Bottom Identity Strip — fades smoothly as hover drawer glides up */}
+        <div
+          data-testid="trainer-resting-summary"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 p-4 transition duration-200 ${
+            isExpanded
+              ? 'translate-y-2 opacity-0'
+              : 'group-hover:translate-y-2 group-hover:opacity-0 group-focus-within:translate-y-2 group-focus-within:opacity-0'
+          }`}
+        >
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-extrabold uppercase tracking-tight text-white">
+                {t.name}
+              </h2>
+              <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
+                <Award className="h-3.5 w-3.5 shrink-0 text-[#FF5500]" />
+                <span className="truncate">{t.spec}</span>
+              </p>
+            </div>
+            <div className="shrink-0 border border-[#262626] bg-[#0A0A0A]/90 px-2.5 py-1 text-right backdrop-blur-sm">
+              <p className="text-xs font-extrabold tabular-nums text-[#FF5500]">
+                {formatVnd(t.price)}
+              </p>
+              <p className="font-mono text-[11px] text-zinc-400">/ buổi</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Hover-Reveal Architectural Slide-Up Details Drawer (0px card-height shift) */}
+        <div
+          data-testid="trainer-hover-drawer"
+          onClick={(e) => e.stopPropagation()}
+          className={`absolute inset-x-0 bottom-0 z-20 border-t-2 border-[#FF5500] bg-[#0A0A0A]/95 p-3.5 backdrop-blur-md transition-all duration-200 ease-out ${
+            isExpanded
+              ? 'pointer-events-auto translate-y-0 opacity-100'
+              : 'pointer-events-none translate-y-full opacity-0 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100'
+          }`}
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="truncate text-sm font-extrabold uppercase tracking-tight text-white">
               {t.name}
-            </h2>
-          </Link>
+            </span>
+            <span className="shrink-0 text-xs font-extrabold tabular-nums text-[#FF5500]">
+              {formatVnd(t.price)}
+              <span className="font-normal text-zinc-400"> / buổi</span>
+            </span>
+          </div>
 
-          <p className="mt-0.5 flex h-4 items-center gap-1.5 text-[11px] font-semibold text-zinc-300">
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-zinc-300">
             <Award className="h-3 w-3 shrink-0 text-[#FF5500]" />
             <span className="truncate">{t.spec}</span>
           </p>
 
-          <p className="mt-1 h-4 truncate text-[11px] text-zinc-400">
+          <p className="mt-1.5 line-clamp-2 text-xs leading-4 text-zinc-400">
             {t.bio || 'Huấn luyện viên cá nhân FitCore đạt chứng chỉ quốc tế.'}
           </p>
 
-          {/* Compact Combined Specialty Tags + Classes Row */}
-          <div className="mt-1.5 flex h-6 items-center justify-between gap-2 overflow-hidden">
+          <div className="mt-2 flex items-center justify-between gap-2 overflow-hidden">
             <div className="flex shrink-0 items-center gap-1.5">
               {t.tags.slice(0, 2).map((tag) => (
                 <FitTag key={tag} label={tag} surface="dark" />
               ))}
             </div>
-            <div className="flex min-w-0 items-center gap-1 text-[11px] text-zinc-400">
+            <div className="flex min-w-0 items-center gap-1 text-xs text-zinc-400">
               <Dumbbell className="h-3 w-3 shrink-0 text-zinc-500" />
               <span className="truncate">
                 {(t.classesTaught ?? []).length > 0 ? t.classesTaught!.join(', ') : 'PT 1:1'}
@@ -166,8 +219,7 @@ export default function PublicTrainersDirectoryPage() {
             </div>
           </div>
 
-          {/* Compact Locked Review Snippet */}
-          <div className="mt-1.5 flex h-[46px] flex-col justify-center border-l-2 border-[#FF5500] bg-[#0A0A0A] px-2.5 py-1 text-[11px]">
+          <div className="mt-2 border-l-2 border-[#FF5500] bg-[#141414] px-2.5 py-1.5 text-xs">
             {t.latestReview ? (
               <>
                 <div className="flex items-center justify-between gap-2">
@@ -181,36 +233,29 @@ export default function PublicTrainersDirectoryPage() {
                 <p className="truncate text-zinc-400">— {t.latestReview.memberName}</p>
               </>
             ) : (
-              <div className="truncate text-zinc-400">
+              <p className="truncate text-zinc-400">
                 Chưa có đánh giá công khai — trải nghiệm cùng {t.name}.
-              </div>
+              </p>
             )}
           </div>
 
-          <div className="mt-1.5 flex h-6 items-center justify-between border-t border-[#262626] pt-1.5 text-[11px]">
-            <span className="inline-flex items-center gap-1 truncate font-mono text-zinc-400">
+          <div className="mt-2.5 space-y-2 border-t border-[#262626] pt-2">
+            <span className="inline-flex items-center gap-1 truncate font-mono text-xs text-zinc-400">
               <Clock className="h-3 w-3 shrink-0 text-[#FF5500]" />
               <span className="truncate">{t.nextSlot}</span>
             </span>
-            <span className="shrink-0 font-extrabold tabular-nums text-white">
-              {formatVnd(t.price)}
-              <span className="font-normal text-zinc-400"> / buổi</span>
-            </span>
+            <Link
+              href={`/trainers/${t.id}`}
+              className="flex w-full items-center justify-center gap-2 bg-[#FF5500] py-2 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
+            >
+              <span>XEM ĐÁNH GIÁ &amp; BOOK PT</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
         </div>
-      </div>
-
-      <div className="border-t border-[#262626] px-3.5 py-2 [@media(min-height:760px)]:p-3">
-        <Link
-          href={`/trainers/${t.id}`}
-          className="flex w-full items-center justify-center gap-2 bg-[#FF5500] py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00]"
-        >
-          <span>XEM ĐÁNH GIÁ &amp; BOOK PT</span>
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      </div>
-    </article>
-  );
+      </article>
+    );
+  };
 
   const isOnFooterSection = !loading && trainerRows.length > 0 && deckIndex >= trainerRows.length;
   const activeRowLabel =
@@ -309,7 +354,7 @@ export default function PublicTrainersDirectoryPage() {
                     {[1, 2, 3].map((k) => (
                       <div
                         key={k}
-                        className="h-[340px] animate-pulse border border-[#262626] bg-[#161616]"
+                        className="h-[364px] animate-pulse border border-[#262626] bg-[#161616] [@media(min-height:760px)]:h-[448px]"
                       />
                     ))}
                   </div>
