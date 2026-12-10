@@ -72,8 +72,9 @@ test.describe('Role ACCOUNTANT End-to-End Finance, Refund & AuditLog Flows', () 
     await expect(page.getByText(/NHẬT KÝ KIỂM TOÁN TÀI CHÍNH/)).toHaveCount(0);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByText(/BẢNG ĐỐI SOÁT HOA HỒNG/)).toBeVisible();
-    await page.waitForTimeout(420);
+    await page.waitForTimeout(950);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.mouse.wheel(0, 360);
     await expect(page.getByText(/NHẬT KÝ KIỂM TOÁN TÀI CHÍNH/)).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
 
@@ -120,8 +121,9 @@ test.describe('Role ACCOUNTANT End-to-End Finance, Refund & AuditLog Flows', () 
     await expect(page.getByText('DOANH THU RÒNG (NET)')).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByText(/BẢNG ĐỐI SOÁT HOA HỒNG/)).toBeVisible();
-    await page.waitForTimeout(420);
+    await page.waitForTimeout(950);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.mouse.wheel(0, 360);
     await page.getByPlaceholder('Lọc hành động (VD: REFUNDED)...').fill('PAYMENT_REFUNDED');
     await expect(page.getByText('PAYMENT_REFUNDED').first()).toBeVisible();
   });

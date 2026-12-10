@@ -164,7 +164,7 @@ test.describe('2-Way MEMBER <-> TRAINER Live Sync (Parallel Chrome Contexts)', (
       await memberPage.waitForTimeout(150);
       await memberPage.mouse.wheel(0, 450);
       await expect(memberPage.getByText(/GIÁO ÁN TẬP LUYỆN TỪ HUẤN LUYỆN VIÊN/)).toBeVisible();
-      await memberPage.waitForTimeout(420);
+      await memberPage.waitForTimeout(950);
       await memberPage.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await memberPage.mouse.wheel(0, 450);
       await expect(memberPage.getByText(inbodyNote)).toBeVisible();

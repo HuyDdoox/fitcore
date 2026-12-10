@@ -19,31 +19,56 @@ export interface ScrollStepArbiterOptions {
   idleQuietMs?: number;
   minStepGapMs?: number;
   pendingIntentTtlMs?: number;
+  alignHoldMs?: number;
   now?: () => number;
   getScrollY?: () => number;
   getPathname?: () => string;
 }
 
-const DEFAULT_IDLE_QUIET_MS = 160;
-const DEFAULT_MIN_STEP_GAP_MS = 340;
+const DEFAULT_IDLE_QUIET_MS = 450;
+const DEFAULT_MIN_STEP_GAP_MS = 850;
 const DEFAULT_PENDING_INTENT_TTL_MS = 260;
+const DEFAULT_ALIGN_HOLD_MS = 520;
+
+/**
+ * Returns the live pixel height of the pinned top sticky header (65px for guests,
+ * ~105px when logged in with the Portal shortcut sub-bar, or 0px if no sticky header).
+ */
+export function getStickyHeaderOffsetPx(): number {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return 65;
+  const stickyHeader = document.querySelector('header.sticky') as HTMLElement | null;
+  if (stickyHeader) {
+    const rect = stickyHeader.getBoundingClientRect();
+    if (rect.top <= 4 && rect.height > 0 && rect.height < 220) {
+      return Math.round(rect.height);
+    }
+    return 0;
+  }
+  const raw = window
+    .getComputedStyle(document.documentElement)
+    .getPropertyValue('--fc-header-offset')
+    .trim();
+  const parsed = parseFloat(raw);
+  return Number.isFinite(parsed) && parsed > 0 && parsed < 220 ? Math.round(parsed) : 0;
+}
 
 /**
  * ScrollStepArbiter — Global Single-Step Scroll Gesture Controller.
  *
- * Guarantees that 1 discrete downward user scroll gesture (even a hard mouse-wheel
- * flick or trackpad momentum stream lasting 500ms-1200ms) unlocks AT MOST 1 section
- * (always the topmost unrevealed gate in DOM order).
+ * Guarantees that 1 discrete downward user scroll action (including physical
+ * mouse-wheel multi-notch rolls spaced 200-350ms apart or trackpad inertia)
+ * unlocks AT MOST 1 section (always the topmost unrevealed gate in DOM order).
  *
- * Once a section unlocks, the arbiter locks globally (`lockedUntilIdle = true`),
- * absorbing all remaining wheel/smooth-scroll/touchmove events until scrolling goes
- * completely quiet for `idleQuietMs` (and at least `minStepGapMs` after unlock).
- * Only a fresh downward gesture AFTER idle can unlock the next section.
+ * When a section unlocks and glides into viewport alignment (`alignHoldUntil`),
+ * residual downward wheel notches during that 520ms entrance settle window are
+ * cleanly absorbed so they cannot cancel the glide or shove the newly loaded
+ * section halfway off-screen.
  */
 export class ScrollStepArbiter {
   private readonly idleQuietMs: number;
   private readonly minStepGapMs: number;
   private readonly pendingIntentTtlMs: number;
+  private readonly alignHoldMs: number;
   private readonly nowFn: () => number;
   private readonly getScrollYFn: () => number;
   private readonly getPathnameFn: () => string;
@@ -56,6 +81,7 @@ export class ScrollStepArbiter {
   private lastUnlockAt = 0;
   private lastActivityAt = 0;
   private pendingIntentAt = 0;
+  private alignHoldUntil = 0;
   private restingScrollY = 0;
   private touchStartY: number | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -65,6 +91,7 @@ export class ScrollStepArbiter {
     this.idleQuietMs = options.idleQuietMs ?? DEFAULT_IDLE_QUIET_MS;
     this.minStepGapMs = options.minStepGapMs ?? DEFAULT_MIN_STEP_GAP_MS;
     this.pendingIntentTtlMs = options.pendingIntentTtlMs ?? DEFAULT_PENDING_INTENT_TTL_MS;
+    this.alignHoldMs = options.alignHoldMs ?? DEFAULT_ALIGN_HOLD_MS;
     this.nowFn = options.now ?? (() => Date.now());
     this.getScrollYFn =
       options.getScrollY ?? (() => (typeof window !== 'undefined' ? window.scrollY : 0));
@@ -77,6 +104,10 @@ export class ScrollStepArbiter {
     return this.lockedUntilIdle;
   }
 
+  public isAlignHolding(): boolean {
+    return this.nowFn() < this.alignHoldUntil;
+  }
+
   public reset(): void {
     if (this.idleTimer !== null) {
       clearTimeout(this.idleTimer);
@@ -86,6 +117,7 @@ export class ScrollStepArbiter {
     this.lastUnlockAt = 0;
     this.lastActivityAt = 0;
     this.pendingIntentAt = 0;
+    this.alignHoldUntil = 0;
     this.touchStartY = null;
     this.restingScrollY = this.getScrollYFn();
     this.lastPathname = this.getPathnameFn();
@@ -127,6 +159,12 @@ export class ScrollStepArbiter {
     this.scheduleIdleRelease();
   }
 
+  public notifyProgrammaticAlign(durationMs = this.alignHoldMs): void {
+    this.syncPathnameIfChanged();
+    const now = this.nowFn();
+    this.alignHoldUntil = Math.max(this.alignHoldUntil, now + durationMs);
+  }
+
   public handleWheelInput(deltaY: number): void {
     this.syncPathnameIfChanged();
     if (this.lockedUntilIdle) {
@@ -142,6 +180,10 @@ export class ScrollStepArbiter {
 
   public handleScrollInput(currentScrollY = this.getScrollYFn()): void {
     this.syncPathnameIfChanged();
+    // Ignore browser smooth-scroll frames emitted while auto-aligning a newly revealed section
+    if (this.nowFn() < this.alignHoldUntil) {
+      return;
+    }
     if (this.lockedUntilIdle) {
       this.bumpActivity();
       return;
@@ -200,13 +242,18 @@ export class ScrollStepArbiter {
     const now = this.nowFn();
     const waitQuiet = this.idleQuietMs;
     const waitMinGap = Math.max(0, this.minStepGapMs - (now - this.lastUnlockAt));
-    const delay = Math.max(waitQuiet, waitMinGap);
+    const waitAlign = Math.max(0, this.alignHoldUntil - now);
+    const delay = Math.max(waitQuiet, waitMinGap, waitAlign);
 
     this.idleTimer = setTimeout(() => {
       const current = this.nowFn();
       const quietElapsed = current - this.lastActivityAt;
       const unlockElapsed = current - this.lastUnlockAt;
-      if (quietElapsed < this.idleQuietMs - 5 || unlockElapsed < this.minStepGapMs - 5) {
+      if (
+        quietElapsed < this.idleQuietMs - 5 ||
+        unlockElapsed < this.minStepGapMs - 5 ||
+        current < this.alignHoldUntil
+      ) {
         this.scheduleIdleRelease();
         return;
       }
@@ -272,6 +319,13 @@ export class ScrollStepArbiter {
 
   private readonly onWindowWheel = (e: WheelEvent) => {
     if (this.shouldIgnoreTarget(e.target)) return;
+    // During the brief 520ms entrance glide right after unlocking a new section, absorb
+    // residual downward wheel notches so they cannot cancel the glide or overshoot the section.
+    if (e.deltaY > 0 && this.nowFn() < this.alignHoldUntil && e.cancelable) {
+      e.preventDefault();
+      this.bumpActivity();
+      return;
+    }
     this.handleWheelInput(e.deltaY);
   };
 
@@ -309,7 +363,7 @@ export class ScrollStepArbiter {
     if (this.listenersAttached || typeof window === 'undefined') return;
     this.listenersAttached = true;
     window.addEventListener('scroll', this.onWindowScroll, { passive: true });
-    window.addEventListener('wheel', this.onWindowWheel, { passive: true });
+    window.addEventListener('wheel', this.onWindowWheel, { passive: false });
     window.addEventListener('touchstart', this.onWindowTouchStart, { passive: true });
     window.addEventListener('touchmove', this.onWindowTouchMove, { passive: true });
     window.addEventListener('touchend', this.onWindowTouchEnd, { passive: true });
@@ -336,6 +390,10 @@ export function registerScrollStepGate(entry: ScrollStepGateEntry): ScrollStepGa
 
 export function notifyManualGateUnlock(): void {
   globalScrollStepArbiter.notifyManualUnlock();
+}
+
+export function notifyProgrammaticAlign(durationMs?: number): void {
+  globalScrollStepArbiter.notifyProgrammaticAlign(durationMs);
 }
 
 export function resetScrollStepArbiter(): void {

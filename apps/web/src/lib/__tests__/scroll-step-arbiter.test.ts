@@ -11,12 +11,9 @@ describe('ScrollStepArbiter (1-scroll-gesture = strictly 1 section)', () => {
     vi.useRealTimers();
   });
 
-  it('unlocks ONLY 1 section during a continuous 600ms mouse-wheel momentum burst, even when 3 gates intersect', () => {
+  it('unlocks ONLY 1 section during 5 physical mouse-wheel notches spaced 240ms apart (1.2s roll)', () => {
     let scrollY = 0;
     const arbiter = new ScrollStepArbiter({
-      idleQuietMs: 160,
-      minStepGapMs: 340,
-      pendingIntentTtlMs: 260,
       now: () => Date.now(),
       getScrollY: () => scrollY,
       getPathname: () => '/spaces',
@@ -28,6 +25,7 @@ describe('ScrollStepArbiter (1-scroll-gesture = strictly 1 section)', () => {
       isIntersecting: () => true,
       onUnlock: () => {
         unlocked.push('section-02');
+        arbiter.notifyProgrammaticAlign(520);
         g1.unregister();
       },
     });
@@ -36,6 +34,7 @@ describe('ScrollStepArbiter (1-scroll-gesture = strictly 1 section)', () => {
       isIntersecting: () => true,
       onUnlock: () => {
         unlocked.push('section-03');
+        arbiter.notifyProgrammaticAlign(520);
         g2.unregister();
       },
     });
@@ -53,22 +52,22 @@ describe('ScrollStepArbiter (1-scroll-gesture = strictly 1 section)', () => {
     g2.notifyIntersection();
     expect(unlocked).toEqual([]);
 
-    // Simulate 15 rapid mouse-wheel / smooth-scroll frames every 40ms (600ms total burst)
-    for (let i = 0; i < 15; i += 1) {
-      scrollY += 110;
-      arbiter.handleWheelInput(110);
+    // Simulate 5 human physical mouse-wheel notches spaced 240ms apart (1.2s total roll)
+    for (let i = 0; i < 5; i += 1) {
+      scrollY += 160;
+      arbiter.handleWheelInput(160);
       arbiter.handleScrollInput(scrollY);
       g2.notifyIntersection();
       g3.notifyIntersection();
-      vi.advanceTimersByTime(40);
+      vi.advanceTimersByTime(240);
     }
 
-    // MUST have unlocked STRICTLY 1 section across the entire 600ms burst!
+    // MUST have unlocked STRICTLY 1 section across the entire 5-notch human roll!
     expect(unlocked).toEqual(['section-02']);
     expect(arbiter.isLocked()).toBe(true);
 
-    // Wait until scrolling stops completely (> 160ms quiet + > 340ms since unlock)
-    vi.advanceTimersByTime(220);
+    // Wait until hand stops completely (>= 450ms quiet after last notch)
+    vi.advanceTimersByTime(300);
     expect(arbiter.isLocked()).toBe(false);
 
     // Still zero auto-cascade while idle!
@@ -76,30 +75,29 @@ describe('ScrollStepArbiter (1-scroll-gesture = strictly 1 section)', () => {
     expect(unlocked).toEqual(['section-02']);
 
     // Now user performs a SECOND discrete downward wheel gesture -> unlocks ONLY section-03
-    arbiter.handleWheelInput(120);
+    arbiter.handleWheelInput(160);
     expect(unlocked).toEqual(['section-02', 'section-03']);
     expect(arbiter.isLocked()).toBe(true);
+    expect(arbiter.isAlignHolding()).toBe(true);
 
-    // Immediate continuation of wheel burst #2 does NOT open section-04
-    for (let i = 0; i < 6; i += 1) {
-      vi.advanceTimersByTime(50);
-      arbiter.handleWheelInput(120);
+    // Continuation notches during roll #2 do NOT open section-04
+    for (let i = 0; i < 4; i += 1) {
+      vi.advanceTimersByTime(220);
+      arbiter.handleWheelInput(160);
       g3.notifyIntersection();
     }
     expect(unlocked).toEqual(['section-02', 'section-03']);
 
-    // Pause until idle, then 3rd gesture unlocks section-04
-    vi.advanceTimersByTime(220);
+    // Stop rolling (>= 450ms quiet), then 3rd gesture unlocks section-04
+    vi.advanceTimersByTime(500);
     expect(arbiter.isLocked()).toBe(false);
-    arbiter.handleWheelInput(120);
+    arbiter.handleWheelInput(160);
     expect(unlocked).toEqual(['section-02', 'section-03', 'section-04']);
   });
 
-  it('tracks restingScrollY when scrolling upward and supports Playwright window.scrollTo + 420ms pause cadence', () => {
+  it('ignores programmatic smooth-scroll frames during alignHold and unlocks after 850ms quiet gap', () => {
     let scrollY = 0;
     const arbiter = new ScrollStepArbiter({
-      idleQuietMs: 160,
-      minStepGapMs: 340,
       now: () => Date.now(),
       getScrollY: () => scrollY,
       getPathname: () => '/memberships',
@@ -114,6 +112,7 @@ describe('ScrollStepArbiter (1-scroll-gesture = strictly 1 section)', () => {
       isIntersecting: () => stage2Intersecting,
       onUnlock: () => {
         unlocked.push('stage-2');
+        arbiter.notifyProgrammaticAlign(520);
         g2.unregister();
       },
     });
@@ -134,18 +133,22 @@ describe('ScrollStepArbiter (1-scroll-gesture = strictly 1 section)', () => {
     g2.notifyIntersection();
     expect(unlocked).toEqual(['stage-2']);
 
-    // Even if stage-3 immediately intersects 16ms later, it stays locked
-    vi.advanceTimersByTime(16);
+    // Programmatic smooth-scroll frames during the next 400ms do NOT artificially extend lock past 850ms
+    for (let f = 0; f < 10; f += 1) {
+      vi.advanceTimersByTime(40);
+      scrollY += 25;
+      arbiter.handleScrollInput(scrollY);
+    }
     stage3Intersecting = true;
     g3.notifyIntersection();
     expect(unlocked).toEqual(['stage-2']);
 
-    // Wait 420ms (same as Playwright E2E waitForTimeout(420)) -> arbiter unlocks for next step
-    vi.advanceTimersByTime(420);
+    // Advance remaining time up to 900ms after unlock -> arbiter releases cleanly
+    vi.advanceTimersByTime(500);
     expect(arbiter.isLocked()).toBe(false);
 
-    // Step 2: window.scrollTo scrolls down to new bottom -> unlocks stage-3 cleanly
-    scrollY = 640;
+    // Step 2: fresh downward scroll unlocks stage-3 cleanly
+    scrollY += 200;
     arbiter.handleScrollInput(scrollY);
     expect(unlocked).toEqual(['stage-2', 'stage-3']);
   });
@@ -153,8 +156,6 @@ describe('ScrollStepArbiter (1-scroll-gesture = strictly 1 section)', () => {
   it('unlocks final section on downward wheel even when scrollY is already pinned at page bottom', () => {
     const scrollY = 1800; // Already at maxScrollY
     const arbiter = new ScrollStepArbiter({
-      idleQuietMs: 160,
-      minStepGapMs: 340,
       now: () => Date.now(),
       getScrollY: () => scrollY,
       getPathname: () => '/spaces',
