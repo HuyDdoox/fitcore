@@ -27,6 +27,7 @@ import { ChangePasswordOtpField } from '@/components/profile/ChangePasswordOtpFi
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { apiClient } from '@/lib/api';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { useAuthStore } from '@/lib/auth-store';
 import { computeBmiInfo, FITNESS_GOAL_OPTIONS } from '@/lib/personal-utils';
 import { useRealtimeListener } from '@/lib/realtime-sync';
@@ -503,6 +504,7 @@ export default function MemberProfilePage() {
       </header>
 
       <main className="space-y-6 p-6">
+        <LuxuryStageEntrance className="space-y-6">
         {loading ? (
           <div className="border border-slate-300 bg-white p-8 text-xs font-bold uppercase tracking-widest text-slate-500">
             ĐANG TẢI THÔNG TIN HỒ SƠ...
@@ -1112,6 +1114,7 @@ export default function MemberProfilePage() {
             </div>
           </div>
         )}
+        </LuxuryStageEntrance>
       </main>
 
       {/* Fullscreen High-Contrast Gate Pass Modal */}

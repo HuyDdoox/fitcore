@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
-import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
+import { LuxuryStageEntrance, ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 
@@ -182,6 +182,7 @@ export default function MemberOverviewPage() {
 
       <main className="space-y-6 p-6">
         {/* Row 1: 4 High-Contrast Athletic Editorial KPI Cards */}
+        <LuxuryStageEntrance>
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {/* KPI 1: Obsidian Hero Membership Card with Duration Progress Bar */}
           <div className="fc-kpi-hero flex flex-col justify-between p-5">
@@ -344,6 +345,7 @@ export default function MemberOverviewPage() {
             </div>
           </Link>
         </div>
+        </LuxuryStageEntrance>
 
         {/* Row 2 (Scroll-to-Load): Weekly Workout Streak (T2 -> CN) & Latest InBody Snapshot */}
         <ScrollRevealSection

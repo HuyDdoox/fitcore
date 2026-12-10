@@ -104,6 +104,7 @@ export default function MemberTrainersPage() {
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [forceRevealPtTable, setForceRevealPtTable] = useState(false);
 
   const openBookingModal = (t: ApiTrainer) => {
     setSelectedTrainer(t);
@@ -252,6 +253,7 @@ export default function MemberTrainersPage() {
         );
         setSelectedTrainer(null);
         setNote('');
+        setForceRevealPtTable(true);
         await Promise.all([refetchBookings(), refetchQuota()]);
       }
     } catch (err) {
@@ -502,9 +504,10 @@ export default function MemberTrainersPage() {
           </>
         )}
 
-        {/* Persisted Member PT Bookings Table (Scroll-to-Load) */}
+        {/* Persisted Member PT Bookings Table (Scroll-to-Load; auto-opens right after booking) */}
         <ScrollRevealSection
           surface="light"
+          forceReveal={forceRevealPtTable}
           gateLabel={`CUỘN XUỐNG ĐỂ XEM LỊCH HẸN PT 1:1 CỦA TÔI (${ptBookings.length})`}
         >
         <section className="border border-[#E4E4E7] bg-white p-6">

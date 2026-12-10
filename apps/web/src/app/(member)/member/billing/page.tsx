@@ -6,6 +6,7 @@ import { Clock, Copy, CreditCard, ExternalLink, FileText, Plus, QrCode, X, XCirc
 import type { ApiResponse } from '@gympilot/shared';
 import { InvoiceDetailModal } from '@/components/invoices/InvoiceDetailModal';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { LuxuryStageEntrance } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { formatPaymentStatusLabel } from '@/lib/display-labels';
 import { useRealtimeListener } from '@/lib/realtime-sync';
@@ -189,6 +190,7 @@ export default function MemberBillingPage() {
       </header>
 
       <main className="space-y-6 p-6">
+        <LuxuryStageEntrance className="space-y-6">
         {/* 3 Summary KPI Cards */}
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="border border-[#E4E4E7] border-t-[3px] border-t-[#16A34A] bg-white p-5">
@@ -346,6 +348,7 @@ export default function MemberBillingPage() {
             </table>
           </div>
         </div>
+        </LuxuryStageEntrance>
       </main>
 
       {/* VietQR Modal for Pending Invoices */}

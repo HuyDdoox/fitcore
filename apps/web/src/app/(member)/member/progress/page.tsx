@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ClipboardList, Plus, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { LuxuryStageEntrance, ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 
 const MemberInBodyLineChart = dynamic(
@@ -43,6 +44,7 @@ interface WorkoutPlanItem {
 
 export default function MemberProgressPage() {
   const [records, setRecords] = useState<BodyMetric[]>([]);
+  const [stage2Revealed, setStage2Revealed] = useState(false);
   const [workoutPlans, setWorkoutPlans] = useState<WorkoutPlanItem[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [weightKg, setWeightKg] = useState('68.0');
@@ -191,7 +193,8 @@ export default function MemberProgressPage() {
           </form>
         )}
 
-        {/* 4 InBody KPI Cards */}
+        {/* Stage 1: 4 InBody KPI Cards + Progress Chart */}
+        <LuxuryStageEntrance className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
             { label: 'CÂN NẶNG', val: latest ? `${latest.weightKg} kg` : '—', top: 'border-t-[#FF5500]' },
@@ -215,8 +218,14 @@ export default function MemberProgressPage() {
             <MemberInBodyLineChart data={chartData} />
           </div>
         </div>
+        </LuxuryStageEntrance>
 
-        {/* Trainer Prescribed Workout Plans */}
+        {/* Stage 2 (Scroll-to-Load): Trainer Prescribed Workout Plans */}
+        <ScrollRevealSection
+          surface="light"
+          gateLabel={`CUỘN XUỐNG ĐỂ XEM GIÁO ÁN TỪ HLV (${workoutPlans.length})`}
+          onReveal={() => setStage2Revealed(true)}
+        >
         <section className="border border-[#0A0A0A] bg-white p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-3">
             <div className="flex items-center gap-2">
@@ -273,8 +282,14 @@ export default function MemberProgressPage() {
             </div>
           )}
         </section>
+        </ScrollRevealSection>
 
-        {/* InBody History Table */}
+        {/* Stage 3 (Chained Scroll-to-Load): InBody History Table */}
+        <ScrollRevealSection
+          surface="light"
+          enabled={stage2Revealed}
+          gateLabel={`CUỘN TIẾP ĐỂ XEM LỊCH SỬ ĐO INBODY (${records.length} LẦN)`}
+        >
         <div className="border border-[#E4E4E7] bg-white">
           <div className="border-b border-[#E4E4E7] px-6 py-4">
             <h2 className="text-sm font-extrabold uppercase tracking-tight">LỊCH SỬ ĐO INBODY</h2>
@@ -314,6 +329,7 @@ export default function MemberProgressPage() {
             </table>
           </div>
         </div>
+        </ScrollRevealSection>
       </main>
     </div>
   );

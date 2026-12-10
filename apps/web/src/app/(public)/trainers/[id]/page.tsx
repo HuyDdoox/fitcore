@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Role, type ApiResponse } from '@gympilot/shared';
 import { PublicFooter } from '@/components/layout/PublicFooter';
+import { ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { useAuthStore } from '@/lib/auth-store';
 import {
@@ -404,7 +405,11 @@ export default function PublicTrainerDetailPage() {
               </div>
             </section>
 
-            {/* Specialties, Subjects & Working Schedule */}
+            {/* Stage 2 (Scroll-to-Load): Specialties, Subjects & Working Schedule */}
+            <ScrollRevealSection
+              surface="dark"
+              gateLabel="CUỘN XUỐNG ĐỂ XEM CHUYÊN MÔN & LỊCH DẠY CỦA HLV"
+            >
             <section className="border border-[#262626] bg-[#161616] p-6">
               <div className="flex items-center gap-2 border-b border-[#262626] pb-3">
                 <Dumbbell className="h-4 w-4 text-[#FF5500]" />
@@ -510,8 +515,13 @@ export default function PublicTrainerDetailPage() {
                 )}
               </div>
             </section>
+            </ScrollRevealSection>
 
-            {/* Full Trainee Reviews Section */}
+            {/* Stage 3 (Scroll-to-Load): Full Trainee Reviews Section */}
+            <ScrollRevealSection
+              surface="dark"
+              gateLabel={`CUỘN TIẾP ĐỂ XEM ĐÁNH GIÁ CỦA HỌC VIÊN (${trainer.reviews.length})`}
+            >
             <section className="border border-[#262626] bg-[#161616] p-6">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262626] pb-3">
                 <div className="flex items-center gap-2">
@@ -580,6 +590,7 @@ export default function PublicTrainerDetailPage() {
                 </div>
               )}
             </section>
+            </ScrollRevealSection>
           </div>
 
           {/* RIGHT COLUMN: Sticky Direct PT 1:1 Booking Panel */}

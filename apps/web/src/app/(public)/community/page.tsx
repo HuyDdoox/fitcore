@@ -184,9 +184,10 @@ export default function CommunityHubPage() {
   const distinctMembersCount =
     firstReviewMeta?.distinctMembersCount ?? new Set(reviews.map((r) => r.memberName)).size;
 
-  // Viewport IntersectionObserver for Left Column (Articles — row by row on scroll)
+  // Viewport IntersectionObserver for Left Column (Articles — strictly on user scroll, never auto-dump at scrollY=0)
   const postSentinelRef = useIntersectionSentinel({
     onIntersect: () => {
+      if (typeof window !== 'undefined' && window.scrollY <= 24) return;
       if (hasMorePosts && !fetchingMorePosts) void fetchMorePosts();
     },
     enabled: Boolean(hasMorePosts) && !fetchingMorePosts,

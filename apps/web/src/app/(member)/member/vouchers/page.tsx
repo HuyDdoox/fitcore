@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Crown, Gift, Search, TicketPlus, User } from 'lucide-react';
 import type { ApiResponse } from '@gympilot/shared';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { LuxuryStageEntrance, ScrollRevealSection } from '@/components/ui/ScrollRevealSection';
 import { apiClient } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { formatVnd } from '@/lib/utils';
@@ -215,7 +216,8 @@ export default function MemberVouchersPage() {
       </header>
 
       <main className="space-y-6 p-6">
-        {/* Claim Voucher by Code Bar */}
+        {/* Stage 1: Claim Voucher by Code Bar + My Voucher Wallet */}
+        <LuxuryStageEntrance className="space-y-6">
         <form
           onSubmit={(e) => void handleClaim(e)}
           className="flex flex-wrap items-center justify-between gap-4 border border-[#0A0A0A] bg-[#0A0A0A] p-5 text-white"
@@ -226,7 +228,7 @@ export default function MemberVouchersPage() {
               <p className="text-xs font-extrabold uppercase tracking-wider">
                 NHẬP MÃ ƯU ĐÃI ĐỂ LƯU VÀO VÍ
               </p>
-              <p className="mt-0.5 text-[11px] text-zinc-400">
+              <p className="mt-0.5 text-xs text-zinc-400">
                 Nhập mã khuyến mãi từ FitCore (ví dụ: FITCORE20, GYMNEW150K) để áp dụng giảm giá gói tập.
               </p>
             </div>
@@ -242,96 +244,12 @@ export default function MemberVouchersPage() {
             <button
               type="submit"
               disabled={claiming}
-              className="shrink-0 bg-[#FF5500] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#E04B00] disabled:opacity-50"
+              className="shrink-0 bg-[#FF5500] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A0A0A] transition hover:bg-[#E04B00] disabled:opacity-50"
             >
               {claiming ? 'ĐANG LƯU...' : 'LƯU VÀO VÍ'}
             </button>
           </div>
         </form>
-
-        {/* Discoverable 2-Tier Promotions (Public + Member Exclusive) */}
-        {discoverVouchers.length > 0 && (
-          <section className="border border-[#E4E4E7] bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-3">
-              <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FF5500]">
-                  ƯU ĐÃI CHUNG &amp; ĐẶC QUYỀN THÀNH VIÊN FITCORE
-                </p>
-                <h2 className="text-sm font-extrabold uppercase">
-                  KHO MÃ GIẢM GIÁ ĐANG MỞ ({discoverVouchers.length})
-                </h2>
-              </div>
-            </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
-              {discoverVouchers.map((dv) => {
-                const isMemberOnly = dv.audience === 'MEMBER_ONLY';
-                const alreadyOwned = ownedCodes.has(dv.code);
-                return (
-                  <div
-                    key={dv.id}
-                    className={`flex flex-wrap items-center justify-between gap-3 border p-4 text-xs ${
-                      isMemberOnly
-                        ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                        : 'border-[#E4E4E7] bg-[#F5F5F7] text-[#0A0A0A]'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="bg-[#FF5500] px-2 py-0.5 font-mono text-[10px] font-extrabold text-white">
-                          {dv.discountType === 'PERCENT'
-                            ? `-${dv.discountValue}%`
-                            : `-${formatVnd(dv.discountValue)}`}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 font-mono text-[10px] font-bold ${
-                            isMemberOnly ? 'bg-[#161616] text-white' : 'bg-white text-[#0A0A0A]'
-                          }`}
-                        >
-                          {dv.code}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${
-                            isMemberOnly
-                              ? 'border border-[#FF5500]/60 text-[#FF5500]'
-                              : 'bg-[#16A34A]/15 text-[#16A34A]'
-                          }`}
-                        >
-                          {isMemberOnly ? (
-                            <>
-                              <Crown className="h-2.5 w-2.5" /> ĐẶC QUYỀN HỘI VIÊN
-                            </>
-                          ) : (
-                            <>
-                              <Gift className="h-2.5 w-2.5" /> ƯU ĐÃI CHUNG
-                            </>
-                          )}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 font-bold">{dv.campaignName}</p>
-                      <p className={`mt-0.5 text-[11px] ${isMemberOnly ? 'text-zinc-400' : 'text-zinc-500'}`}>
-                        {dv.description ?? `Đơn tối thiểu ${formatVnd(dv.minOrderAmount)}`}
-                      </p>
-                    </div>
-                    {alreadyOwned ? (
-                      <span className="border border-[#16A34A] px-3 py-1.5 text-[10px] font-extrabold uppercase text-[#16A34A]">
-                        ĐÃ TRONG VÍ
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={claimingCatalogCode === dv.code}
-                        onClick={() => void handleQuickClaim(dv.code)}
-                        className="shrink-0 bg-[#FF5500] px-3.5 py-2 text-[10px] font-extrabold uppercase tracking-wider text-white hover:bg-[#E04B00] disabled:opacity-50"
-                      >
-                        {claimingCatalogCode === dv.code ? 'ĐANG LƯU...' : 'LƯU NGAY'}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
@@ -369,13 +287,13 @@ export default function MemberVouchersPage() {
         </div>
 
         {isLoading ? (
-          <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs font-bold uppercase tracking-widest text-zinc-400">
+          <div className="border border-[#E4E4E7] bg-white p-8 text-center text-xs font-bold uppercase tracking-widest text-zinc-600">
             ĐANG TẢI VÍ VOUCHER...
           </div>
         ) : visible.length === 0 ? (
           <div className="border border-[#E4E4E7] bg-white p-10 text-center">
             <p className="text-sm font-extrabold uppercase">CHƯA CÓ VOUCHER Ở MỤC NÀY</p>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-zinc-600">
               {tab === 'AVAILABLE'
                 ? 'Hãy nhập mã ưu đãi ở khung phía trên (VD: FITCORE20 hoặc GYMNEW150K) để lưu vào ví của bạn.'
                 : 'Chưa có lịch sử voucher ở trạng thái này.'}
@@ -386,8 +304,8 @@ export default function MemberVouchersPage() {
             {visible.map((v) => (
               <div key={v.id} className="grid grid-cols-12 border border-[#E4E4E7] bg-white">
                 <div
-                  className={`col-span-4 flex items-center justify-center p-4 text-center text-2xl font-extrabold uppercase tracking-tight text-white ${
-                    v.accent === 'orange' ? 'bg-[#FF5500]' : 'bg-[#0A0A0A]'
+                  className={`col-span-4 flex items-center justify-center p-4 text-center text-2xl font-extrabold uppercase tracking-tight ${
+                    v.accent === 'orange' ? 'bg-[#FF5500] text-[#0A0A0A]' : 'bg-[#0A0A0A] text-white'
                   }`}
                 >
                   {v.value}
@@ -407,22 +325,112 @@ export default function MemberVouchersPage() {
                     {v.status === 'AVAILABLE' ? (
                       <Link
                         href={`/checkout?voucherId=${encodeURIComponent(v.id)}`}
-                        className={`px-4 py-2 text-xs font-bold uppercase tracking-wider text-white ${
+                        className={`px-4 py-2 text-xs font-bold uppercase tracking-wider ${
                           v.accent === 'orange'
-                            ? 'bg-[#FF5500] hover:bg-[#E04B00]'
-                            : 'bg-[#0A0A0A] hover:bg-zinc-800'
+                            ? 'bg-[#FF5500] text-[#0A0A0A] hover:bg-[#E04B00]'
+                            : 'bg-[#0A0A0A] text-white hover:bg-zinc-800'
                         }`}
                       >
                         SỬ DỤNG NGAY
                       </Link>
                     ) : (
-                      <span className="text-xs font-bold uppercase text-zinc-400">{v.status}</span>
+                      <span className="text-xs font-bold uppercase text-zinc-500">{v.status}</span>
                     )}
                   </div>
                 </div>
               </div>
             ))}
           </div>
+        )}
+        </LuxuryStageEntrance>
+
+        {/* Stage 2 (Scroll-to-Load): Discoverable 2-Tier Promotions (Public + Member Exclusive) */}
+        {discoverVouchers.length > 0 && (
+          <ScrollRevealSection
+            surface="light"
+            gateLabel={`CUỘN XUỐNG ĐỂ KHÁM PHÁ KHO MÃ GIẢM GIÁ (${discoverVouchers.length} MÃ)`}
+          >
+            <section className="border border-[#E4E4E7] bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-3">
+                <div>
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#B53800]">
+                    ƯU ĐÃI CHUNG &amp; ĐẶC QUYỀN THÀNH VIÊN FITCORE
+                  </p>
+                  <h2 className="text-sm font-extrabold uppercase">
+                    KHO MÃ GIẢM GIÁ ĐANG MỞ ({discoverVouchers.length})
+                  </h2>
+                </div>
+              </div>
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                {discoverVouchers.map((dv) => {
+                  const isMemberOnly = dv.audience === 'MEMBER_ONLY';
+                  const alreadyOwned = ownedCodes.has(dv.code);
+                  return (
+                    <div
+                      key={dv.id}
+                      className={`flex flex-wrap items-center justify-between gap-3 border p-4 text-xs ${
+                        isMemberOnly
+                          ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                          : 'border-[#E4E4E7] bg-[#F5F5F7] text-[#0A0A0A]'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="bg-[#FF5500] px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#0A0A0A]">
+                            {dv.discountType === 'PERCENT'
+                              ? `-${dv.discountValue}%`
+                              : `-${formatVnd(dv.discountValue)}`}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 font-mono text-[11px] font-bold ${
+                              isMemberOnly ? 'bg-[#161616] text-white' : 'bg-white text-[#0A0A0A]'
+                            }`}
+                          >
+                            {dv.code}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-extrabold uppercase ${
+                              isMemberOnly
+                                ? 'border border-[#FF5500]/60 text-[#FF5500]'
+                                : 'bg-[#166534]/12 text-[#166534]'
+                            }`}
+                          >
+                            {isMemberOnly ? (
+                              <>
+                                <Crown className="h-3 w-3" /> ĐẶC QUYỀN HỘI VIÊN
+                              </>
+                            ) : (
+                              <>
+                                <Gift className="h-3 w-3" /> ƯU ĐÃI CHUNG
+                              </>
+                            )}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 font-bold">{dv.campaignName}</p>
+                        <p className={`mt-0.5 text-xs ${isMemberOnly ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                          {dv.description ?? `Đơn tối thiểu ${formatVnd(dv.minOrderAmount)}`}
+                        </p>
+                      </div>
+                      {alreadyOwned ? (
+                        <span className="border border-[#166534] px-3 py-1.5 text-[11px] font-extrabold uppercase text-[#166534]">
+                          ĐÃ TRONG VÍ
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={claimingCatalogCode === dv.code}
+                          onClick={() => void handleQuickClaim(dv.code)}
+                          className="shrink-0 bg-[#FF5500] px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#E04B00] disabled:opacity-50"
+                        >
+                          {claimingCatalogCode === dv.code ? 'ĐANG LƯU...' : 'LƯU NGAY'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </ScrollRevealSection>
         )}
       </main>
     </div>

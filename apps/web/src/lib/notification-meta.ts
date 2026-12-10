@@ -47,9 +47,9 @@ export function resolveNotificationMeta(
   ) {
     return {
       kind: 'PAYMENT',
-      accentBg: 'bg-[#059669] text-white',
+      accentBg: 'bg-[#166534] text-white',
       badgeText: 'THANH TOÁN',
-      badgeCls: 'bg-[#059669]/12 text-[#047857]',
+      badgeCls: 'bg-[#166534]/12 text-[#166534]',
       href: isStaff ? '/admin/payments' : '/member/billing',
     };
   }
@@ -62,9 +62,9 @@ export function resolveNotificationMeta(
   ) {
     return {
       kind: 'PT',
-      accentBg: 'bg-[#FF5500] text-white',
+      accentBg: 'bg-[#FF5500] text-[#0A0A0A]',
       badgeText: 'PT 1:1',
-      badgeCls: 'bg-[#FF5500]/12 text-[#C2410C]',
+      badgeCls: 'bg-[#FF5500]/15 text-[#B53800]',
       href: role === 'TRAINER' ? '/trainer/pt-bookings' : '/member/trainers',
     };
   }
@@ -86,9 +86,9 @@ export function resolveNotificationMeta(
 
   return {
     kind: 'PROMO',
-    accentBg: 'bg-[#D97706] text-white',
+    accentBg: 'bg-[#B45309] text-white',
     badgeText: 'ƯU ĐÃI & NHẮC LỊCH',
-    badgeCls: 'bg-[#D97706]/12 text-[#B45309]',
+    badgeCls: 'bg-[#D97706]/15 text-[#92400E]',
     href: isStaff ? '/admin' : role === 'TRAINER' ? '/trainer' : '/member/vouchers',
   };
 }
