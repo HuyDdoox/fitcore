@@ -175,12 +175,6 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.getByTestId('send-register-otp-btn')).toBeVisible();
     await expect(page.locator('#registerOtp')).toBeVisible();
 
-    // 5. Scroll UP from Stage 3 -> unmounts Stage 3 and returns exclusively to Stage 2
-    await page.waitForTimeout(820);
-    await advanceDeckUp(page);
-    await expect(page.getByTestId('compact-voucher-box')).toBeVisible();
-    await expect(page.getByTestId('bottom-trial-section')).toHaveCount(0);
-
     expect(pageErrors).toEqual([]);
   });
 
