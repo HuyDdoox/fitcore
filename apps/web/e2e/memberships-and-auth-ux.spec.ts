@@ -365,11 +365,12 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.getByTestId('story-section-04')).toBeVisible();
     await assertFitsOneView(page);
 
-    // 2. / (Home): Every section fits 100% in 1 view; 5 wheel notches opens ONLY Reviews; next notch opens ONLY Metrics+Footer
+    // 2. / (Home): Every section fits 100% in 1 view; 5 wheel notches opens combined Metrics+Reviews; next notch opens Footer with no double bottom bar
     await page.goto('/', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('hero-tab-1')).toBeVisible();
     await expect(page.getByTestId('home-reviews-section')).toHaveCount(0);
     await expect(page.getByTestId('home-metrics-section')).toHaveCount(0);
+    await expect(page.getByTestId('deck-bottom-bar')).toBeVisible();
     await assertFitsOneView(page);
 
     for (let i = 0; i < 5; i += 1) {
@@ -377,20 +378,23 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
       await page.waitForTimeout(180);
     }
     await expect(page.getByTestId('hero-tab-1')).toHaveCount(0);
+    await expect(page.getByTestId('home-metrics-section')).toBeVisible();
     await expect(page.getByTestId('home-reviews-section')).toBeVisible();
-    await expect(page.getByTestId('home-metrics-section')).toHaveCount(0);
     await assertFitsOneView(page);
 
     await page.waitForTimeout(860);
     await page.mouse.wheel(0, 360);
+    await expect(page.getByTestId('home-metrics-section')).toHaveCount(0);
     await expect(page.getByTestId('home-reviews-section')).toHaveCount(0);
-    await expect(page.getByTestId('home-metrics-section')).toBeVisible();
+    await expect(page.locator('footer')).toBeVisible();
+    await expect(page.getByTestId('deck-bottom-bar')).toHaveCount(0);
     await assertFitsOneView(page);
 
-    // Wheel UP returns to ONLY Reviews
+    // Wheel UP returns to combined Metrics + Reviews section
     await page.waitForTimeout(860);
     await page.mouse.wheel(0, -360);
-    await expect(page.getByTestId('home-metrics-section')).toHaveCount(0);
+    await expect(page.locator('footer')).toHaveCount(0);
+    await expect(page.getByTestId('home-metrics-section')).toBeVisible();
     await expect(page.getByTestId('home-reviews-section')).toBeVisible();
 
     // 3. /memberships at 1366x600: Every stage fits 100% in 1 view and switches on 1 wheel notch
@@ -440,9 +444,16 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     expect(pinnedBox2).not.toBeNull();
     expect(Math.abs(pinnedBox2!.y - pinnedBox0!.y)).toBeLessThanOrEqual(1);
 
-    // 5. /community at 1366x600: Fits 100% in 1 view, scrollbars stay hidden globally, 1 wheel notch switches Stage 1 -> Stage 2 CTA+Footer
+    // 5. /community at 1366x600: Full-bleed adaptive light->dark rail contrast, hidden scrollbars, 1 wheel notch switches Stage 1 -> Stage 2 CTA+Footer
     await page.goto('/community', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('community-bottom-cta')).toHaveCount(0);
+    await expect(page.getByTestId('deck-side-rail')).toHaveAttribute('data-rail-surface', 'light');
+    await expect
+      .poll(() => page.getByTestId('deck-step-1').evaluate((el) => window.getComputedStyle(el).boxShadow))
+      .toContain('rgb(10, 10, 10)');
+    await expect
+      .poll(() => page.getByTestId('deck-prev-btn').evaluate((el) => window.getComputedStyle(el).opacity))
+      .toBe('1');
     await assertFitsOneView(page);
     const scrollCheck = await page.evaluate(() => {
       const rootSb = window.getComputedStyle(document.documentElement).scrollbarWidth;
@@ -457,6 +468,30 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await page.mouse.wheel(0, 360);
     await expect(page.getByTestId('community-bottom-cta')).toBeVisible();
     await expect(page.locator('#gym-articles')).toHaveCount(0);
+    await expect(page.getByTestId('deck-side-rail')).toHaveAttribute('data-rail-surface', 'dark');
+    await expect
+      .poll(() =>
+        page.getByTestId('fitcore-section-deck').evaluate((el) => window.getComputedStyle(el).backgroundColor)
+      )
+      .toBe('rgb(10, 10, 10)');
+    const viewportBox = await page.getByTestId('fitcore-deck-viewport').boundingBox();
+    expect(viewportBox).not.toBeNull();
+    expect(viewportBox!.x).toBe(0);
+    const darkStageBox = await page.getByTestId('community-bottom-cta').locator('..').boundingBox();
+    expect(darkStageBox).not.toBeNull();
+    expect(darkStageBox!.x).toBe(0);
+    await expect
+      .poll(() => page.getByTestId('deck-step-2').evaluate((el) => window.getComputedStyle(el).boxShadow))
+      .toContain('rgb(255, 255, 255)');
+    await expect
+      .poll(() =>
+        page.getByTestId('deck-next-btn').evaluate((el) => ({
+          opacity: window.getComputedStyle(el).opacity,
+          bg: window.getComputedStyle(el).backgroundColor,
+        }))
+      )
+      .toEqual({ opacity: '1', bg: 'rgb(17, 17, 17)' });
+    await expect(page.getByTestId('deck-bottom-bar')).toHaveCount(0);
     await assertFitsOneView(page);
 
     // 6. Cross-page Deep-Link CTA verification: clicking a feature button opens that exact page + section/tab/form immediately
