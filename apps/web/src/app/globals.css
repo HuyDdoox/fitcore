@@ -238,3 +238,52 @@ select:not(:disabled):not(.fc-no-brutal):is(:active, :focus),
     animation-delay: 145ms;
   }
 }
+
+/* ==========================================================================
+   Home Hero Auto-Slide Progress Bar & Seamless Reviews Marquee (GPU 60fps)
+   ========================================================================== */
+@keyframes fcHeroProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.fc-hero-progress-bar {
+  transform-origin: left center;
+  animation: fcHeroProgress 4000ms linear forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes fcHeroCopyFade {
+    from {
+      opacity: 0.4;
+      transform: translate3d(0, 6px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .fc-hero-copy-enter {
+    animation: fcHeroCopyFade 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes fcHeroPhotoFade {
+    from {
+      opacity: 0.6;
+      transform: scale(1.03);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .fc-hero-photo-enter {
+    animation: fcHeroPhotoFade 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}

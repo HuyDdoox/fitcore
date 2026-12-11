@@ -195,7 +195,7 @@ const DEFAULT_STATS = [
   { value: '—', label: 'HỘI VIÊN HỆ THỐNG' },
 ];
 
-const AUTO_SLIDE_MS = 5000;
+const AUTO_SLIDE_MS = 4000;
 
 function renderIcon(iconKey: string, active: boolean) {
   const cls = `h-5 w-5 shrink-0 transition ${active ? 'text-[#FF5500]' : 'text-zinc-400'}`;
@@ -215,7 +215,6 @@ export default function PublicHomePage() {
   const router = useRouter();
   const [payload, setPayload] = useState<HomePayload | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
 
   useEffect(() => {
@@ -243,12 +242,12 @@ export default function PublicHomePage() {
   const bannerImg = activeBanner.imageUrl || FALLBACK_IMAGES[activeBanner.dataSource];
 
   useEffect(() => {
-    if (paused || modalOpen || banners.length <= 1) return;
-    const timer = window.setInterval(() => {
+    if (modalOpen || banners.length <= 1) return;
+    const timer = window.setTimeout(() => {
       setActiveIndex((prev) => (prev + 1) % banners.length);
     }, AUTO_SLIDE_MS);
-    return () => window.clearInterval(timer);
-  }, [paused, modalOpen, banners.length]);
+    return () => window.clearTimeout(timer);
+  }, [safeIndex, modalOpen, banners.length]);
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -270,6 +269,11 @@ export default function PublicHomePage() {
   );
 
   const resolvedCtaHref = resolveLandingHref(activeBanner);
+  const featuredReviews = payload?.featuredReviews ?? [];
+  const marqueeReviews =
+    featuredReviews.length > 0 && featuredReviews.length < 4
+      ? [...featuredReviews, ...featuredReviews]
+      : featuredReviews;
 
   const handleImageAction = () => {
     if (activeBanner.dataSource === 'BRANCHES' || activeBanner.dataSource === 'PLANS') {
@@ -285,12 +289,8 @@ export default function PublicHomePage() {
       <section data-impeccable-ignore="cramped-padding" className="border-b border-[#262626] bg-[#0A0A0A]">
         <div className="mx-auto grid w-full max-w-7xl border-x border-[#262626] lg:min-h-[500px] lg:grid-cols-12">
           {/* Left Hero Copy — fixed vertical rhythm so height never jumps */}
-          <div
-            className="flex min-h-[320px] flex-col justify-between border-b border-[#262626] px-6 py-8 lg:col-span-5 lg:border-b-0 lg:border-r lg:px-10 lg:py-10"
-            onMouseEnter={() => setPaused(true)}
-            onMouseLeave={() => setPaused(false)}
-          >
-            <div>
+          <div className="flex min-h-[320px] flex-col justify-between border-b border-[#262626] px-6 py-8 lg:col-span-5 lg:border-b-0 lg:border-r lg:px-10 lg:py-10">
+            <div key={`copy-${activeBanner.id}-${safeIndex}`} className="fc-hero-copy-enter">
               <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-400">
                 <span className="font-mono text-[#FF5500]">
                   {String(activeBanner.sortOrder).padStart(2, '0')} / {String(banners.length).padStart(2, '0')}
@@ -336,8 +336,6 @@ export default function PublicHomePage() {
             role="button"
             tabIndex={0}
             aria-label={`Khám phá ${activeBanner.tabLabel}`}
-            onMouseEnter={() => setPaused(true)}
-            onMouseLeave={() => setPaused(false)}
             onClick={handleImageAction}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -348,11 +346,12 @@ export default function PublicHomePage() {
             className="group relative h-[340px] cursor-pointer overflow-hidden border-b border-[#262626] bg-[#161616] lg:col-span-4 lg:h-auto lg:border-b-0 lg:border-r"
           >
             <img
+              key={`img-${activeBanner.id}-${safeIndex}`}
               src={bannerImg}
               alt={activeBanner.tabLabel}
               decoding="async"
               fetchPriority="high"
-              className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+              className="fc-hero-photo-enter h-full w-full object-cover transition duration-700 group-hover:scale-105"
             />
 
             {/* Subtle top/bottom gradient so badges stay legible */}
@@ -384,13 +383,13 @@ export default function PublicHomePage() {
                   key={item.id}
                   type="button"
                   data-testid={`hero-tab-${idx + 1}`}
+                  data-slide-active={isActive ? 'true' : 'false'}
                   onClick={() => {
                     if (isActive) {
                       router.push(targetHref);
                       return;
                     }
                     setActiveIndex(idx);
-                    setPaused(true);
                   }}
                   onDoubleClick={() => router.push(targetHref)}
                   className={`group relative flex items-center justify-between border-l-[3px] px-5 py-4 text-left transition ${
@@ -414,7 +413,13 @@ export default function PublicHomePage() {
                   {renderIcon(item.iconKey, isActive)}
 
                   {isActive && (
-                    <span className="absolute bottom-0 left-0 h-[2px] w-full bg-[#FF5500]" />
+                    <span className="pointer-events-none absolute bottom-0 left-0 h-[3px] w-full bg-[#262626]">
+                      <span
+                        key={`progress-${activeBanner.id}-${safeIndex}`}
+                        data-testid="hero-active-progress"
+                        className="fc-hero-progress-bar block h-full w-full bg-[#FF5500]"
+                      />
+                    </span>
                   )}
                 </button>
               );
@@ -453,9 +458,10 @@ export default function PublicHomePage() {
         </div>
       </section>
 
-      {/* Section 3: Verified Member Reviews */}
+      {/* Section 3: Verified Member Reviews — Seamless GPU Infinite Horizontal Marquee */}
       <section
         data-testid="home-reviews-section"
+        data-impeccable-ignore="marquee"
         className="overflow-hidden border-b border-[#262626] bg-[#0A0A0A] py-10"
       >
         <div className="mx-auto mb-4 flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-6 text-xs font-bold uppercase tracking-widest">
@@ -471,44 +477,92 @@ export default function PublicHomePage() {
             XEM TẤT CẢ &amp; VIẾT ĐÁNH GIÁ <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
-        {(payload?.featuredReviews?.length ?? 0) > 0 ? (
-          <div className="mx-auto flex w-full max-w-7xl snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2">
-            {(payload?.featuredReviews ?? []).map((rev) => (
-              <Link
-                key={rev.id}
-                href={rev.type === 'TRAINER' && rev.trainerId ? `/trainers/${rev.trainerId}` : '/community'}
-                className="fc-no-brutal flex w-[340px] shrink-0 snap-start flex-col justify-between border border-[#262626] bg-[#161616] p-5 transition hover:border-[#FF5500]"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-0.5">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`h-3.5 w-3.5 ${
-                            i < rev.rating ? 'fill-[#FF5500] text-[#FF5500]' : 'text-zinc-700'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <FitTag
-                      label={rev.type === 'TRAINER' ? `PT: ${rev.trainerName ?? 'HLV'}` : 'DỊCH VỤ'}
-                      surface="dark"
-                    />
-                  </div>
-                  <p className="mt-3 line-clamp-1 text-xs font-extrabold uppercase text-white">
-                    {rev.title}
-                  </p>
-                  <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-zinc-400">
-                    {rev.content}
-                  </p>
+        {marqueeReviews.length > 0 ? (
+          <div className="relative mx-auto w-full max-w-7xl overflow-hidden">
+            <style>{`
+              @keyframes fcReviewsMarquee {
+                0% { transform: translate3d(0, 0, 0); }
+                100% { transform: translate3d(-50%, 0, 0); }
+              }
+              .fc-reviews-marquee-belt {
+                display: flex;
+                width: max-content;
+                will-change: transform;
+                animation: fcReviewsMarquee 34s linear infinite;
+              }
+              .fc-reviews-marquee-belt:hover,
+              .fc-reviews-marquee-belt:focus-within {
+                animation-play-state: paused;
+              }
+              @media (prefers-reduced-motion: reduce) {
+                .fc-reviews-marquee-belt { animation-duration: 80s; }
+              }
+            `}</style>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[#0A0A0A] to-transparent sm:w-20"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[#0A0A0A] to-transparent sm:w-20"
+            />
+            <div
+              data-testid="home-reviews-marquee"
+              data-impeccable-ignore="marquee"
+              className="fc-reviews-marquee-belt py-1"
+            >
+              {[0, 1].map((trackIdx) => (
+                <div
+                  key={trackIdx}
+                  aria-hidden={trackIdx === 1 ? 'true' : undefined}
+                  className="flex shrink-0 items-stretch gap-4 pr-4"
+                >
+                  {marqueeReviews.map((rev, cardIdx) => (
+                    <Link
+                      key={`${trackIdx}-${rev.id}-${cardIdx}`}
+                      tabIndex={trackIdx === 1 ? -1 : undefined}
+                      href={
+                        rev.type === 'TRAINER' && rev.trainerId
+                          ? `/trainers/${rev.trainerId}`
+                          : '/community'
+                      }
+                      className="fc-no-brutal flex w-[340px] shrink-0 flex-col justify-between border border-[#262626] bg-[#161616] p-5 transition hover:border-[#FF5500]"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-0.5">
+                            {Array.from({ length: 5 }).map((_, i) => (
+                              <Star
+                                key={i}
+                                className={`h-3.5 w-3.5 ${
+                                  i < rev.rating ? 'fill-[#FF5500] text-[#FF5500]' : 'text-zinc-700'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <FitTag
+                            label={
+                              rev.type === 'TRAINER' ? `PT: ${rev.trainerName ?? 'HLV'}` : 'DỊCH VỤ'
+                            }
+                            surface="dark"
+                          />
+                        </div>
+                        <p className="mt-3 line-clamp-1 text-xs font-extrabold uppercase text-white">
+                          {rev.title}
+                        </p>
+                        <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-zinc-400">
+                          {rev.content}
+                        </p>
+                      </div>
+                      <div className="mt-4 flex items-center gap-1.5 border-t border-[#262626] pt-3 text-xs font-bold text-zinc-300">
+                        <BadgeCheck className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>{rev.memberName}</span>
+                      </div>
+                    </Link>
+                  ))}
                 </div>
-                <div className="mt-4 flex items-center gap-1.5 border-t border-[#262626] pt-3 text-xs font-bold text-zinc-300">
-                  <BadgeCheck className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>{rev.memberName}</span>
-                </div>
-              </Link>
-            ))}
+              ))}
+            </div>
           </div>
         ) : (
           <div className="mx-auto w-full max-w-7xl px-6">
