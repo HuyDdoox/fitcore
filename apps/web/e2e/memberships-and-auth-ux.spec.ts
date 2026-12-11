@@ -384,8 +384,10 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
       .toBe('true');
 
     // Verify Reviews continuous horizontal marquee glides seamlessly & pauses on hover
+    await page.mouse.move(8, 8);
+    const reviewsSection = page.getByTestId('home-reviews-section');
+    await reviewsSection.scrollIntoViewIfNeeded();
     const marqueeBelt = page.getByTestId('home-reviews-marquee');
-    await marqueeBelt.scrollIntoViewIfNeeded();
     await expect(marqueeBelt).toBeVisible();
     const marqueeAnim = await marqueeBelt.evaluate((el) => {
       const cs = window.getComputedStyle(el);
@@ -411,7 +413,9 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     const xAfter = await getTranslateX();
     expect(xAfter).toBeLessThan(xBefore);
 
-    await marqueeBelt.locator('a').first().hover();
+    const reviewsBox = await reviewsSection.boundingBox();
+    expect(reviewsBox).not.toBeNull();
+    await page.mouse.move(reviewsBox!.x + reviewsBox!.width / 2, reviewsBox!.y + reviewsBox!.height - 80);
     await expect
       .poll(() => marqueeBelt.evaluate((el) => window.getComputedStyle(el).animationPlayState))
       .toBe('paused');
