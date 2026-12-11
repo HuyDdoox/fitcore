@@ -268,7 +268,7 @@ export default function PublicTrainersDirectoryPage() {
   const pinnedTopBar = (
     <section
       data-testid="trainers-pinned-filter-bar"
-      className="border-b border-[#262626] bg-[#0A0A0A] px-6 py-2.5"
+      className="border-b border-[#262626] bg-[#0A0A0A] px-6 py-2.5 sm:pl-14 xl:px-6"
     >
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -349,7 +349,7 @@ export default function PublicTrainersDirectoryPage() {
             id: 'trainers-initial',
             label: 'ĐỘI NGŨ HUẤN LUYỆN VIÊN',
             content: (
-              <section className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-4">
+              <section className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-4 sm:pl-14 xl:px-6">
                 {loading ? (
                   <div className="grid w-full gap-5 md:grid-cols-2 lg:grid-cols-3">
                     {[1, 2, 3].map((k) => (
@@ -389,7 +389,7 @@ export default function PublicTrainersDirectoryPage() {
               id: `trainer-row-${rowIdx}-${selectedBranch}-${selectedTag}-${search}`,
               label: `NHÓM HLV ${String(startNum).padStart(2, '0')}–${String(endNum).padStart(2, '0')} / ${filtered.length} PT`,
               content: (
-                <section className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-2 [@media(min-height:760px)]:py-6">
+                <section className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-2 sm:pl-14 xl:px-6 [@media(min-height:760px)]:py-6">
                   <div
                     data-testid={`trainer-row-${rowIdx}`}
                     data-fc-stagger="1"

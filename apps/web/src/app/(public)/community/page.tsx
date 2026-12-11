@@ -271,10 +271,12 @@ function CommunityHubPageContent() {
     {
       id: 'community-hub',
       label: 'CẨM NANG & ĐÁNH GIÁ',
+      surface: 'light',
+      bgClass: 'bg-[#E8ECF2] text-[#0A0A0A]',
       content: (
         <div className="flex flex-1 flex-col bg-[#E8ECF2] text-[#0A0A0A]">
           {/* Compact Dark Editorial Header — fits 1366x600 cleanly in 1 view */}
-          <section className="border-b border-[#262626] bg-[#0A0A0A] px-6 py-3 text-white">
+          <section className="border-b border-[#262626] bg-[#0A0A0A] px-6 py-3 text-white sm:pl-14 xl:px-6">
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
@@ -317,7 +319,7 @@ function CommunityHubPageContent() {
           </section>
 
           {/* Split 2-Column Main Hub — Both columns lock cleanly inside 1 desktop viewport */}
-          <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-3">
+          <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-3 sm:pl-14 xl:px-6">
             <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
               {/* ================================================================ */}
               {/* LEFT COLUMN (7/12): OFFICIAL GYM ARTICLES — 2 CARDS PER ROW      */}
@@ -762,12 +764,14 @@ function CommunityHubPageContent() {
     {
       id: 'community-cta',
       label: 'ĐĂNG KÝ TRẢI NGHIỆM',
+      surface: 'dark',
+      bgClass: 'bg-[#0A0A0A] text-white',
       hasEmbeddedFooter: true,
       content: (
         <div className="flex flex-1 flex-col justify-between bg-[#0A0A0A] text-white">
           <section
             data-testid="community-bottom-cta"
-            className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-4"
+            className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-4 sm:pl-14 xl:px-6"
           >
             <div
               data-fc-stagger="1"
@@ -813,7 +817,7 @@ function CommunityHubPageContent() {
   ];
 
   return (
-    <div className="bg-[#E8ECF2] text-[#0A0A0A]">
+    <div className="w-full">
       <FitCoreSectionDeck
         surface="light"
         activeIndex={deckIndex}

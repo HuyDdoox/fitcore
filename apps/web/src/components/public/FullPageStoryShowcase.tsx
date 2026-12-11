@@ -86,7 +86,11 @@ export function FullPageStoryShowcase({
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A]/80 via-transparent to-[#0A0A0A]/30" />
 
-            <div className="absolute bottom-5 left-5 flex items-end gap-3">
+            <div
+              className={`absolute bottom-5 left-5 flex items-end gap-3 ${
+                isImageLeft ? 'sm:left-14 xl:left-5' : ''
+              }`}
+            >
               <span className="font-mono text-5xl font-extrabold leading-none text-white/90 sm:text-6xl">
                 {section.num}
               </span>
@@ -98,8 +102,10 @@ export function FullPageStoryShowcase({
 
           {/* Description Column — Balanced compact rhythm to fit 1 screen cleanly */}
           <div
-            className={`flex flex-col justify-center px-6 py-3 lg:col-span-6 lg:px-10 lg:py-4 ${
-              isImageLeft ? 'lg:order-2' : 'lg:order-1'
+            className={`flex flex-col justify-center px-6 py-3 sm:pl-14 lg:col-span-6 lg:py-4 ${
+              isImageLeft
+                ? 'lg:order-2 lg:px-10'
+                : 'lg:order-1 lg:pl-14 lg:pr-10 xl:px-10'
             }`}
           >
             <div data-fc-stagger="1">

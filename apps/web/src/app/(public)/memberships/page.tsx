@@ -411,9 +411,11 @@ function MembershipsPageContent() {
     {
       id: 'memberships-plans',
       label: 'BẢNG GIÁ GÓI TẬP',
+      surface: 'light',
+      bgClass: 'bg-[#E8ECF2] text-[#0A0A0A]',
       content: (
         <div data-testid="memberships-stage-1" className="flex flex-1 flex-col bg-[#E8ECF2]">
-          <section className="bg-[#0A0A0A] px-6 py-2.5 text-white">
+          <section className="bg-[#0A0A0A] px-6 py-2.5 text-white sm:pl-14 xl:px-6">
             <div className="mx-auto flex max-w-7xl flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
               <div className="text-left">
                 <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
@@ -461,7 +463,7 @@ function MembershipsPageContent() {
           </section>
 
           {/* Compact Free-Gym vs PT 1:1 Clarity Strip */}
-          <section className="border-b border-[#E4E4E7] bg-white px-6 py-1.5">
+          <section className="border-b border-[#E4E4E7] bg-white px-6 py-1.5 sm:pl-14 xl:px-6">
             <div className="mx-auto grid max-w-7xl gap-2.5 text-xs sm:grid-cols-2">
               <div className="flex items-center gap-2.5 border-l-[3px] border-[#166534] bg-[#F5F5F7] px-3 py-1.5">
                 <QrCode className="h-3.5 w-3.5 shrink-0 text-[#166534]" />
@@ -485,7 +487,7 @@ function MembershipsPageContent() {
           </section>
 
           {/* STAGE 1 CONTENT: Crisp 3-Column Pricing Grid (Good - Better - Best — fits 1366x600 in 1 view) */}
-          <section className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-2.5 [@media(min-height:760px)]:py-6">
+          <section className="mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-2.5 sm:pl-14 xl:px-6 [@media(min-height:760px)]:py-6">
             {plansLoading ? (
               <div className="grid w-full gap-5 md:grid-cols-3">
                 {[0, 1, 2].map((i) => (
@@ -625,11 +627,13 @@ function MembershipsPageContent() {
     {
       id: 'memberships-vouchers',
       label: 'KHO MÃ VOUCHER',
+      surface: 'light',
+      bgClass: 'bg-white text-[#0A0A0A]',
       onEnter: handleRevealVouchers,
       content: (
         <section
           data-testid="compact-voucher-box"
-          className="flex flex-1 flex-col justify-center bg-white px-6 py-4"
+          className="flex flex-1 flex-col justify-center bg-white px-6 py-4 sm:pl-14 xl:px-6"
         >
           <div data-fc-stagger="1" className="mx-auto w-full max-w-7xl border-2 border-[#0A0A0A] bg-white">
             {/* Compact Header Bar */}
@@ -709,12 +713,14 @@ function MembershipsPageContent() {
     {
       id: 'memberships-trial',
       label: 'TẬP THỬ 0₫ & LỚP HỌC THỬ',
+      surface: 'light',
+      bgClass: 'bg-[#F5F5F7] text-[#0A0A0A]',
       onEnter: handleRevealTrial,
       content: (
         <section
           id="trial"
           data-testid="bottom-trial-section"
-          className="flex flex-1 flex-col justify-center bg-[#F5F5F7] px-6 py-3 [@media(min-height:760px)]:py-6"
+          className="flex flex-1 flex-col justify-center bg-[#F5F5F7] px-6 py-3 sm:pl-14 xl:px-6 [@media(min-height:760px)]:py-6"
         >
           <div className="mx-auto w-full max-w-7xl">
             <div
@@ -958,6 +964,8 @@ function MembershipsPageContent() {
     {
       id: 'memberships-footer',
       label: 'HỆ THỐNG CHI NHÁNH & LIÊN HỆ',
+      surface: 'dark',
+      bgClass: 'bg-[#0A0A0A] text-white',
       hasEmbeddedFooter: true,
       content: (
         <div className="flex flex-1 flex-col justify-center bg-[#0A0A0A]">
@@ -968,7 +976,7 @@ function MembershipsPageContent() {
   ];
 
   return (
-    <div className="bg-[#E8ECF2] text-[#0A0A0A]">
+    <div className="w-full">
       <FitCoreSectionDeck
         surface="light"
         activeIndex={deckIndex}

@@ -285,13 +285,14 @@ export default function PublicHomePage() {
     {
       id: 'home-hero',
       label: 'TRƯNG BÀY TRỌNG TÂM',
+      surface: 'dark',
       content: (
         <section className="flex flex-1 flex-col justify-center bg-[#0A0A0A]">
           <div className="mx-auto grid w-full max-w-7xl border-y border-[#262626] lg:h-[min(440px,calc(100vh-var(--fc-header-offset,65px)-56px))] lg:grid-cols-12 lg:overflow-hidden">
             {/* Left Hero Copy — fixed vertical budget so height never jumps */}
             <div
               data-fc-stagger="1"
-              className="flex min-h-[300px] flex-col justify-between border-b border-[#262626] px-6 py-5 lg:col-span-5 lg:h-full lg:min-h-0 lg:border-b-0 lg:border-r lg:px-8 lg:py-6"
+              className="flex min-h-[300px] flex-col justify-between border-b border-[#262626] px-6 py-5 sm:pl-14 lg:col-span-5 lg:h-full lg:min-h-0 lg:border-b-0 lg:border-r lg:pl-14 lg:pr-8 lg:py-6 xl:px-8"
               onMouseEnter={() => setPaused(true)}
               onMouseLeave={() => setPaused(false)}
             >
@@ -430,115 +431,119 @@ export default function PublicHomePage() {
       ),
     },
     {
-      id: 'home-reviews',
-      label: 'ĐÁNH GIÁ HỘI VIÊN',
+      id: 'home-proof',
+      label: 'CHỈ SỐ & ĐÁNH GIÁ HỘI VIÊN',
+      surface: 'dark',
       content: (
-        <section
-          data-testid="home-reviews-section"
-          className="flex flex-1 flex-col justify-center overflow-hidden bg-[#0A0A0A] py-5"
-        >
-          <div
-            data-fc-stagger="1"
-            className="mx-auto mb-4 flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-6 text-[11px] font-bold uppercase tracking-widest"
-          >
-            <span className="inline-flex items-center gap-2 text-zinc-300">
-              <span className="h-2 w-2 bg-[#FF5500]" />
-              ĐÁNH GIÁ TỐT TỪ HỘI VIÊN ĐÃ MUA GÓI
-            </span>
-            <Link
-              href="/community?action=write-review"
-              data-testid="home-write-review-cta"
-              className="inline-flex items-center gap-1 text-[#FF5500] hover:underline"
-            >
-              XEM TẤT CẢ &amp; VIẾT ĐÁNH GIÁ <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-          {(payload?.featuredReviews?.length ?? 0) > 0 ? (
-            <div
-              data-fc-stagger="2"
-              className="mx-auto flex w-full max-w-7xl snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2"
-            >
-              {(payload?.featuredReviews ?? []).map((rev) => (
-                <Link
-                  key={rev.id}
-                  href={rev.type === 'TRAINER' && rev.trainerId ? `/trainers/${rev.trainerId}` : '/community'}
-                  className="fc-no-brutal flex w-[340px] shrink-0 snap-start flex-col justify-between border border-[#262626] bg-[#161616] p-5 transition hover:border-[#FF5500]"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-0.5">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <Star
-                            key={i}
-                            className={`h-3.5 w-3.5 ${
-                              i < rev.rating ? 'fill-[#FF5500] text-[#FF5500]' : 'text-zinc-700'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <FitTag
-                        label={rev.type === 'TRAINER' ? `PT: ${rev.trainerName ?? 'HLV'}` : 'DỊCH VỤ'}
-                        surface="dark"
-                      />
-                    </div>
-                    <p className="mt-3 line-clamp-1 text-xs font-extrabold uppercase text-white">
-                      {rev.title}
-                    </p>
-                    <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-zinc-400">
-                      {rev.content}
-                    </p>
-                  </div>
-                  <div className="mt-4 flex items-center gap-1.5 border-t border-[#262626] pt-3 text-xs font-bold text-zinc-300">
-                    <BadgeCheck className="h-3.5 w-3.5 text-emerald-400" />
-                    <span>{rev.memberName}</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="mx-auto w-full max-w-7xl px-6">
-              <div className="border border-[#262626] bg-[#161616] p-6 text-center text-xs text-zinc-400">
-                Hội viên xác thực đánh giá trực tiếp dịch vụ phòng tập và từng Huấn luyện viên 1:1 tại mục Cộng đồng.
-              </div>
-            </div>
-          )}
-        </section>
-      ),
-    },
-    {
-      id: 'home-metrics',
-      label: 'CHỈ SỐ VẬN HÀNH',
-      hasEmbeddedFooter: true,
-      content: (
-        <div className="flex flex-1 flex-col justify-between bg-[#0A0A0A]">
+        <div className="flex flex-1 flex-col justify-center gap-5 bg-[#0A0A0A] py-4 [@media(min-height:760px)]:gap-8 [@media(min-height:760px)]:py-8">
           <section
             data-testid="home-metrics-section"
-            className="flex flex-1 flex-col justify-center border-b border-[#262626] px-6 py-4"
+            data-fc-stagger="1"
+            className="px-6 sm:pl-14 xl:px-6"
           >
-            <div data-fc-stagger="1" className="mx-auto mb-3 w-full max-w-7xl text-center">
-              <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#FF5500]">
-                HỆ THỐNG FITCORE STUDIO • VẬN HÀNH THỜI GIAN THỰC
-              </p>
-              <h2 className="mt-1 text-xl font-extrabold uppercase tracking-tight text-white sm:text-2xl">
-                CHỈ SỐ QUY MÔ &amp; HỘI VIÊN TOÀN HỆ THỐNG
-              </h2>
+            <div className="mx-auto mb-2.5 flex w-full max-w-7xl flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 bg-[#FF5500]" />
+                <h2 className="text-xs font-extrabold uppercase tracking-widest text-white sm:text-sm">
+                  CHỈ SỐ QUY MÔ &amp; HỘI VIÊN TOÀN HỆ THỐNG
+                </h2>
+              </div>
+              <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#FF5500]">
+                HỆ THỐNG FITCORE STUDIO • THỜI GIAN THỰC
+              </span>
             </div>
-            <div
-              data-fc-stagger="2"
-              className="mx-auto grid w-full max-w-7xl grid-cols-2 divide-x divide-y divide-[#262626] border border-[#262626] bg-[#161616] md:grid-cols-4 md:divide-y-0"
-            >
+            <div className="mx-auto grid w-full max-w-7xl grid-cols-2 divide-x divide-y divide-[#262626] border border-[#262626] bg-[#161616] md:grid-cols-4 md:divide-y-0">
               {stats.map((stat) => (
-                <div key={stat.label} className="px-5 py-4 text-center">
-                  <p className="text-2xl font-extrabold tabular-nums text-[#FF5500] sm:text-3xl">
+                <div
+                  key={stat.label}
+                  className="px-4 py-3 text-center [@media(min-height:760px)]:px-5 [@media(min-height:760px)]:py-5"
+                >
+                  <p className="text-2xl font-extrabold tabular-nums text-[#FF5500] [@media(min-height:760px)]:text-3xl">
                     {stat.value}
                   </p>
-                  <p className="mt-1 text-[11px] font-bold uppercase tracking-widest text-zinc-300">
+                  <p className="mt-0.5 text-xs font-bold uppercase tracking-wider text-zinc-300">
                     {stat.label}
                   </p>
                 </div>
               ))}
             </div>
           </section>
+
+          <section
+            data-testid="home-reviews-section"
+            data-fc-stagger="2"
+            className="overflow-hidden"
+          >
+            <div className="mx-auto mb-2.5 flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-6 text-xs font-bold uppercase tracking-widest sm:pl-14 xl:px-6">
+              <span className="inline-flex items-center gap-2 text-zinc-300">
+                <span className="h-2 w-2 bg-[#FF5500]" />
+                ĐÁNH GIÁ TỐT TỪ HỘI VIÊN ĐÃ MUA GÓI
+              </span>
+              <Link
+                href="/community?action=write-review"
+                data-testid="home-write-review-cta"
+                className="inline-flex items-center gap-1 text-[#FF5500] hover:underline"
+              >
+                XEM TẤT CẢ &amp; VIẾT ĐÁNH GIÁ <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+            {(payload?.featuredReviews?.length ?? 0) > 0 ? (
+              <div className="mx-auto flex w-full max-w-7xl snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-1 sm:pl-14 xl:px-6">
+                {(payload?.featuredReviews ?? []).map((rev) => (
+                  <Link
+                    key={rev.id}
+                    href={rev.type === 'TRAINER' && rev.trainerId ? `/trainers/${rev.trainerId}` : '/community'}
+                    className="fc-no-brutal flex w-[332px] shrink-0 snap-start flex-col justify-between border border-[#262626] bg-[#161616] p-4 transition hover:border-[#FF5500] [@media(min-height:760px)]:w-[340px] [@media(min-height:760px)]:p-5"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-0.5">
+                          {Array.from({ length: 5 }).map((_, i) => (
+                            <Star
+                              key={i}
+                              className={`h-3.5 w-3.5 ${
+                                i < rev.rating ? 'fill-[#FF5500] text-[#FF5500]' : 'text-zinc-700'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <FitTag
+                          label={rev.type === 'TRAINER' ? `PT: ${rev.trainerName ?? 'HLV'}` : 'DỊCH VỤ'}
+                          surface="dark"
+                        />
+                      </div>
+                      <p className="mt-2.5 line-clamp-1 text-xs font-extrabold uppercase text-white">
+                        {rev.title}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400 [@media(min-height:760px)]:line-clamp-3">
+                        {rev.content}
+                      </p>
+                    </div>
+                    <div className="mt-3 flex items-center gap-1.5 border-t border-[#262626] pt-2.5 text-xs font-bold text-zinc-300">
+                      <BadgeCheck className="h-3.5 w-3.5 text-emerald-400" />
+                      <span>{rev.memberName}</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="mx-auto w-full max-w-7xl px-6 sm:pl-14 xl:px-6">
+                <div className="border border-[#262626] bg-[#161616] p-5 text-center text-xs text-zinc-400">
+                  Hội viên xác thực đánh giá trực tiếp dịch vụ phòng tập và từng Huấn luyện viên 1:1 tại mục Cộng đồng.
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      ),
+    },
+    {
+      id: 'home-footer',
+      label: 'HỆ THỐNG CHI NHÁNH & LIÊN HỆ',
+      surface: 'dark',
+      hasEmbeddedFooter: true,
+      content: (
+        <div className="flex flex-1 flex-col justify-center bg-[#0A0A0A]">
           <PublicFooter compact onScrollTop={() => setDeckIndex(0)} />
         </div>
       ),
