@@ -239,7 +239,6 @@ export default function PublicHomePage() {
   const stats = payload?.stats && payload.stats.length > 0 ? payload.stats : DEFAULT_STATS;
   const safeIndex = activeIndex % banners.length;
   const activeBanner = banners[safeIndex];
-  const bannerImg = activeBanner.imageUrl || FALLBACK_IMAGES[activeBanner.dataSource];
 
   useEffect(() => {
     if (modalOpen || banners.length <= 1) return;
@@ -332,7 +331,7 @@ export default function PublicHomePage() {
 
           {/* Center Full-Bleed Architectural Photo */}
           <div
-            data-impeccable-ignore="cramped-padding"
+            data-impeccable-ignore="cramped-padding, buried-raster"
             role="button"
             tabIndex={0}
             aria-label={`Khám phá ${activeBanner.tabLabel}`}
@@ -345,20 +344,30 @@ export default function PublicHomePage() {
             }}
             className="group relative h-[340px] cursor-pointer overflow-hidden border-b border-[#262626] bg-[#161616] lg:col-span-4 lg:h-auto lg:border-b-0 lg:border-r"
           >
-            <img
-              key={`img-${activeBanner.id}-${safeIndex}`}
-              src={bannerImg}
-              alt={activeBanner.tabLabel}
-              decoding="async"
-              fetchPriority="high"
-              className="fc-hero-photo-enter h-full w-full object-cover transition duration-700 group-hover:scale-105"
-            />
+            {banners.slice(0, 4).map((b, idx) => {
+              const imgSrc = b.imageUrl || FALLBACK_IMAGES[b.dataSource];
+              const isCurrent = idx === safeIndex;
+              return (
+                <img
+                  key={b.id}
+                  src={imgSrc}
+                  alt={b.tabLabel}
+                  decoding="async"
+                  fetchPriority={idx === 0 ? 'high' : 'auto'}
+                  className={`absolute inset-0 h-full w-full object-cover transition-all duration-500 ease-out group-hover:scale-105 ${
+                    isCurrent
+                      ? 'z-[1] scale-100 opacity-100'
+                      : 'pointer-events-none z-0 scale-[1.03] opacity-0'
+                  }`}
+                />
+              );
+            })}
 
             {/* Subtle top/bottom gradient so badges stay legible */}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A]/75 via-transparent to-[#0A0A0A]/50" />
+            <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-[#0A0A0A]/75 via-transparent to-[#0A0A0A]/50" />
 
             {/* Top Studio & Status Badges */}
-            <div className="absolute left-5 right-5 top-5 flex items-center justify-between text-[11px] font-bold uppercase tracking-widest">
+            <div className="absolute left-5 right-5 top-5 z-10 flex items-center justify-between text-[11px] font-bold uppercase tracking-widest">
               <span className="bg-[#0A0A0A]/80 px-2.5 py-1 text-zinc-200 backdrop-blur-sm">
                 {activeBanner.studioTag}
               </span>
@@ -368,7 +377,7 @@ export default function PublicHomePage() {
             </div>
 
             {/* Clean Minimal Footer Indicator */}
-            <div className="pointer-events-none absolute inset-x-5 bottom-5 flex items-center justify-between text-[11px] text-zinc-300">
+            <div className="pointer-events-none absolute inset-x-5 bottom-5 z-10 flex items-center justify-between text-[11px] text-zinc-300">
               <span className="font-bold uppercase tracking-wider">{activeBanner.tabLabel}</span>
             </div>
           </div>
