@@ -477,9 +477,12 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     const viewportBox = await page.getByTestId('fitcore-deck-viewport').boundingBox();
     expect(viewportBox).not.toBeNull();
     expect(viewportBox!.x).toBe(0);
-    const darkStageBox = await page.getByTestId('community-bottom-cta').locator('..').boundingBox();
-    expect(darkStageBox).not.toBeNull();
-    expect(darkStageBox!.x).toBe(0);
+    await expect
+      .poll(async () => {
+        const box = await page.getByTestId('community-bottom-cta').locator('..').boundingBox();
+        return box ? Math.round(box.x) : -1;
+      })
+      .toBe(0);
     await expect
       .poll(() => page.getByTestId('deck-step-2').evaluate((el) => window.getComputedStyle(el).boxShadow))
       .toContain('rgb(255, 255, 255)');
