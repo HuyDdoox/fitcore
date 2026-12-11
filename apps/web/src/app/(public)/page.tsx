@@ -7,7 +7,6 @@ import { ArrowRight, BadgeCheck, Dumbbell, Layers, Settings, Star, Users, X } fr
 import type { ApiResponse } from '@gympilot/shared';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { FitTag } from '@/components/ui/FitTag';
-import { FitCoreSectionDeck, type FitCoreDeckSection } from '@/components/ui/FitCoreSectionDeck';
 import { apiClient } from '@/lib/api';
 import { useRealtimeListener } from '@/lib/realtime-sync';
 
@@ -215,7 +214,6 @@ function renderIcon(iconKey: string, active: boolean) {
 export default function PublicHomePage() {
   const router = useRouter();
   const [payload, setPayload] = useState<HomePayload | null>(null);
-  const [deckIndex, setDeckIndex] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -281,284 +279,247 @@ export default function PublicHomePage() {
     setModalOpen(true);
   };
 
-  const deckSections: FitCoreDeckSection[] = [
-    {
-      id: 'home-hero',
-      label: 'TRƯNG BÀY TRỌNG TÂM',
-      surface: 'dark',
-      content: (
-        <section className="flex flex-1 flex-col justify-center bg-[#0A0A0A]">
-          <div className="mx-auto grid w-full max-w-7xl border-y border-[#262626] lg:h-[min(440px,calc(100vh-var(--fc-header-offset,65px)-56px))] lg:grid-cols-12 lg:overflow-hidden">
-            {/* Left Hero Copy — fixed vertical budget so height never jumps */}
-            <div
-              data-fc-stagger="1"
-              className="flex min-h-[300px] flex-col justify-between border-b border-[#262626] px-6 py-5 sm:pl-14 lg:col-span-5 lg:h-full lg:min-h-0 lg:border-b-0 lg:border-r lg:pl-14 lg:pr-8 lg:py-6 xl:px-8"
-              onMouseEnter={() => setPaused(true)}
-              onMouseLeave={() => setPaused(false)}
-            >
-              <div>
-                <div className="mb-2.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-zinc-400">
-                  <span className="font-mono text-[#FF5500]">
-                    {String(activeBanner.sortOrder).padStart(2, '0')} / {String(banners.length).padStart(2, '0')}
-                  </span>
-                  <span>•</span>
-                  <span className="truncate">{activeBanner.tabLabel}</span>
-                </div>
-
-                <h1 className="line-clamp-4 min-h-[76px] text-[clamp(1.4rem,2vw,1.95rem)] font-extrabold uppercase leading-[1.28] tracking-tight text-balance">
-                  <span className={`block text-white ${activeBanner.headlineWhite.length <= 20 ? 'sm:whitespace-nowrap' : ''}`}>
-                    {activeBanner.headlineWhite}
-                  </span>
-                  <span className={`mt-2 block text-[#FF5500] ${activeBanner.headlineOrange.length <= 20 ? 'sm:whitespace-nowrap' : ''}`}>
-                    {activeBanner.headlineOrange}
-                  </span>
-                </h1>
-
-                <p className="mt-2 line-clamp-3 min-h-[48px] max-w-md text-xs leading-relaxed text-zinc-400 sm:text-sm">
-                  {activeBanner.description}
-                </p>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-wider sm:flex-nowrap">
-                <Link
-                  href={resolvedCtaHref}
-                  className="inline-flex items-center gap-2 whitespace-nowrap bg-[#FF5500] px-5 py-2.5 text-[#0A0A0A] transition hover:bg-[#E04B00]"
-                >
-                  {activeBanner.ctaLabel} <ArrowRight className="h-4 w-4 shrink-0" />
-                </Link>
-                <Link
-                  href="/memberships?section=trial"
-                  data-testid="home-trial-cta"
-                  className="inline-flex items-center gap-2 whitespace-nowrap border border-[#262626] bg-transparent px-5 py-2.5 text-white transition hover:border-[#FF5500] hover:text-[#FF5500]"
-                >
-                  TẬP THỬ 0₫
-                </Link>
-              </div>
-            </div>
-
-            {/* Center Full-Bleed Architectural Photo */}
-            <div
-              data-fc-stagger="2"
-              data-impeccable-ignore="cramped-padding"
-              role="button"
-              tabIndex={0}
-              aria-label={`Khám phá ${activeBanner.tabLabel}`}
-              onMouseEnter={() => setPaused(true)}
-              onMouseLeave={() => setPaused(false)}
-              onClick={handleImageAction}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleImageAction();
-                }
-              }}
-              className="group relative h-[320px] cursor-pointer overflow-hidden border-b border-[#262626] bg-[#161616] lg:col-span-4 lg:h-full lg:border-b-0 lg:border-r"
-            >
-              <img
-                src={bannerImg}
-                alt={activeBanner.tabLabel}
-                decoding="async"
-                fetchPriority="high"
-                className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-              />
-
-              {/* Subtle top/bottom gradient so badges stay legible */}
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A]/75 via-transparent to-[#0A0A0A]/50" />
-
-              {/* Top Studio & Status Badges */}
-              <div className="absolute left-5 right-5 top-5 flex items-center justify-between text-[11px] font-bold uppercase tracking-widest">
-                <span className="bg-[#0A0A0A]/80 px-2.5 py-1 text-zinc-200 backdrop-blur-sm">
-                  {activeBanner.studioTag}
-                </span>
-                <span className="bg-[#FF5500] px-2.5 py-1 text-[#0A0A0A]">
-                  {activeBanner.badgeText}
-                </span>
-              </div>
-
-              {/* Clean Minimal Footer Indicator */}
-              <div className="pointer-events-none absolute inset-x-5 bottom-5 flex items-center justify-between text-[11px] text-zinc-300">
-                <span className="font-bold uppercase tracking-wider">{activeBanner.tabLabel}</span>
-              </div>
-            </div>
-
-            {/* Right 01–04 Fixed-Height Interactive Tab Stack */}
-            <div data-fc-stagger="3" className="grid grid-rows-4 divide-y divide-[#262626] lg:col-span-3 lg:h-full">
-              {banners.slice(0, 4).map((item, idx) => {
-                const isActive = idx === safeIndex;
-                const targetHref = resolveLandingHref(item);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-testid={`hero-tab-${idx + 1}`}
-                    onClick={() => {
-                      if (isActive) {
-                        router.push(targetHref);
-                        return;
-                      }
-                      setActiveIndex(idx);
-                      setPaused(true);
-                    }}
-                    onDoubleClick={() => router.push(targetHref)}
-                    className={`group relative flex items-center justify-between border-l-[3px] px-5 py-3 text-left transition ${
-                      isActive
-                        ? 'border-l-[#FF5500] bg-[#161616]'
-                        : 'border-l-transparent bg-[#0A0A0A] hover:bg-[#161616]/60'
-                    }`}
-                  >
-                    <div className="min-w-0 pr-3">
-                      <p className="font-mono text-xs font-bold text-[#FF5500]">
-                        {String(item.sortOrder).padStart(2, '0')}
-                      </p>
-                      <p
-                        className={`mt-1 truncate text-sm font-extrabold uppercase tracking-tight ${
-                          isActive ? 'text-white' : 'text-zinc-300'
-                        }`}
-                      >
-                        {item.tabLabel}
-                      </p>
-                    </div>
-                    {renderIcon(item.iconKey, isActive)}
-
-                    {isActive && (
-                      <span className="absolute bottom-0 left-0 h-[2px] w-full bg-[#FF5500]" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      ),
-    },
-    {
-      id: 'home-proof',
-      label: 'CHỈ SỐ & ĐÁNH GIÁ HỘI VIÊN',
-      surface: 'dark',
-      content: (
-        <div className="flex flex-1 flex-col justify-center gap-5 bg-[#0A0A0A] py-4 [@media(min-height:760px)]:gap-8 [@media(min-height:760px)]:py-8">
-          <section
-            data-testid="home-metrics-section"
-            data-fc-stagger="1"
-            className="px-6 sm:pl-14 xl:px-6"
+  return (
+    <div className="min-h-[calc(100vh-var(--fc-header-offset,65px))] bg-[#0A0A0A] text-white">
+      {/* Section 1: 3-Column Architectural Hero Showcase */}
+      <section data-impeccable-ignore="cramped-padding" className="border-b border-[#262626] bg-[#0A0A0A]">
+        <div className="mx-auto grid w-full max-w-7xl border-x border-[#262626] lg:min-h-[500px] lg:grid-cols-12">
+          {/* Left Hero Copy — fixed vertical rhythm so height never jumps */}
+          <div
+            className="flex min-h-[320px] flex-col justify-between border-b border-[#262626] px-6 py-8 lg:col-span-5 lg:border-b-0 lg:border-r lg:px-10 lg:py-10"
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
           >
-            <div className="mx-auto mb-2.5 flex w-full max-w-7xl flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 bg-[#FF5500]" />
-                <h2 className="text-xs font-extrabold uppercase tracking-widest text-white sm:text-sm">
-                  CHỈ SỐ QUY MÔ &amp; HỘI VIÊN TOÀN HỆ THỐNG
-                </h2>
+            <div>
+              <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-400">
+                <span className="font-mono text-[#FF5500]">
+                  {String(activeBanner.sortOrder).padStart(2, '0')} / {String(banners.length).padStart(2, '0')}
+                </span>
+                <span>•</span>
+                <span className="truncate">{activeBanner.tabLabel}</span>
               </div>
-              <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#FF5500]">
-                HỆ THỐNG FITCORE STUDIO • THỜI GIAN THỰC
-              </span>
-            </div>
-            <div className="mx-auto grid w-full max-w-7xl grid-cols-2 divide-x divide-y divide-[#262626] border border-[#262626] bg-[#161616] md:grid-cols-4 md:divide-y-0">
-              {stats.map((stat) => (
-                <div
-                  key={stat.label}
-                  className="px-4 py-3 text-center [@media(min-height:760px)]:px-5 [@media(min-height:760px)]:py-5"
-                >
-                  <p className="text-2xl font-extrabold tabular-nums text-[#FF5500] [@media(min-height:760px)]:text-3xl">
-                    {stat.value}
-                  </p>
-                  <p className="mt-0.5 text-xs font-bold uppercase tracking-wider text-zinc-300">
-                    {stat.label}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
 
-          <section
-            data-testid="home-reviews-section"
-            data-fc-stagger="2"
-            className="overflow-hidden"
-          >
-            <div className="mx-auto mb-2.5 flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-6 text-xs font-bold uppercase tracking-widest sm:pl-14 xl:px-6">
-              <span className="inline-flex items-center gap-2 text-zinc-300">
-                <span className="h-2 w-2 bg-[#FF5500]" />
-                ĐÁNH GIÁ TỐT TỪ HỘI VIÊN ĐÃ MUA GÓI
-              </span>
+              <h1 className="line-clamp-4 min-h-[76px] text-[clamp(1.45rem,2.1vw,2rem)] font-extrabold uppercase leading-[1.28] tracking-tight text-balance">
+                <span className={`block text-white ${activeBanner.headlineWhite.length <= 20 ? 'sm:whitespace-nowrap' : ''}`}>
+                  {activeBanner.headlineWhite}
+                </span>
+                <span className={`mt-2 block text-[#FF5500] ${activeBanner.headlineOrange.length <= 20 ? 'sm:whitespace-nowrap' : ''}`}>
+                  {activeBanner.headlineOrange}
+                </span>
+              </h1>
+
+              <p className="mt-4 line-clamp-3 min-h-[60px] max-w-md text-xs leading-relaxed text-zinc-400 sm:text-sm">
+                {activeBanner.description}
+              </p>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-wider sm:flex-nowrap">
               <Link
-                href="/community?action=write-review"
-                data-testid="home-write-review-cta"
-                className="inline-flex items-center gap-1 text-[#FF5500] hover:underline"
+                href={resolvedCtaHref}
+                className="inline-flex items-center gap-2 whitespace-nowrap bg-[#FF5500] px-5 py-3 text-[#0A0A0A] transition hover:bg-[#E04B00]"
               >
-                XEM TẤT CẢ &amp; VIẾT ĐÁNH GIÁ <ArrowRight className="h-3.5 w-3.5" />
+                {activeBanner.ctaLabel} <ArrowRight className="h-4 w-4 shrink-0" />
+              </Link>
+              <Link
+                href="/memberships?section=trial"
+                data-testid="home-trial-cta"
+                className="inline-flex items-center gap-2 whitespace-nowrap border border-[#262626] bg-transparent px-5 py-3 text-white transition hover:border-[#FF5500] hover:text-[#FF5500]"
+              >
+                TẬP THỬ 0₫
               </Link>
             </div>
-            {(payload?.featuredReviews?.length ?? 0) > 0 ? (
-              <div className="mx-auto flex w-full max-w-7xl snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-1 sm:pl-14 xl:px-6">
-                {(payload?.featuredReviews ?? []).map((rev) => (
-                  <Link
-                    key={rev.id}
-                    href={rev.type === 'TRAINER' && rev.trainerId ? `/trainers/${rev.trainerId}` : '/community'}
-                    className="fc-no-brutal flex w-[332px] shrink-0 snap-start flex-col justify-between border border-[#262626] bg-[#161616] p-4 transition hover:border-[#FF5500] [@media(min-height:760px)]:w-[340px] [@media(min-height:760px)]:p-5"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-0.5">
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <Star
-                              key={i}
-                              className={`h-3.5 w-3.5 ${
-                                i < rev.rating ? 'fill-[#FF5500] text-[#FF5500]' : 'text-zinc-700'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                        <FitTag
-                          label={rev.type === 'TRAINER' ? `PT: ${rev.trainerName ?? 'HLV'}` : 'DỊCH VỤ'}
-                          surface="dark"
-                        />
-                      </div>
-                      <p className="mt-2.5 line-clamp-1 text-xs font-extrabold uppercase text-white">
-                        {rev.title}
-                      </p>
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400 [@media(min-height:760px)]:line-clamp-3">
-                        {rev.content}
-                      </p>
-                    </div>
-                    <div className="mt-3 flex items-center gap-1.5 border-t border-[#262626] pt-2.5 text-xs font-bold text-zinc-300">
-                      <BadgeCheck className="h-3.5 w-3.5 text-emerald-400" />
-                      <span>{rev.memberName}</span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="mx-auto w-full max-w-7xl px-6 sm:pl-14 xl:px-6">
-                <div className="border border-[#262626] bg-[#161616] p-5 text-center text-xs text-zinc-400">
-                  Hội viên xác thực đánh giá trực tiếp dịch vụ phòng tập và từng Huấn luyện viên 1:1 tại mục Cộng đồng.
-                </div>
-              </div>
-            )}
-          </section>
-        </div>
-      ),
-    },
-    {
-      id: 'home-footer',
-      label: 'HỆ THỐNG CHI NHÁNH & LIÊN HỆ',
-      surface: 'dark',
-      hasEmbeddedFooter: true,
-      content: (
-        <div className="flex flex-1 flex-col justify-center bg-[#0A0A0A]">
-          <PublicFooter compact onScrollTop={() => setDeckIndex(0)} />
-        </div>
-      ),
-    },
-  ];
+          </div>
 
-  return (
-    <div className="bg-[#0A0A0A] text-white">
-      <FitCoreSectionDeck
-        surface="dark"
-        activeIndex={deckIndex}
-        onActiveIndexChange={setDeckIndex}
-        sections={deckSections}
-      />
+          {/* Center Full-Bleed Architectural Photo */}
+          <div
+            data-impeccable-ignore="cramped-padding"
+            role="button"
+            tabIndex={0}
+            aria-label={`Khám phá ${activeBanner.tabLabel}`}
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+            onClick={handleImageAction}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleImageAction();
+              }
+            }}
+            className="group relative h-[340px] cursor-pointer overflow-hidden border-b border-[#262626] bg-[#161616] lg:col-span-4 lg:h-auto lg:border-b-0 lg:border-r"
+          >
+            <img
+              src={bannerImg}
+              alt={activeBanner.tabLabel}
+              decoding="async"
+              fetchPriority="high"
+              className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+            />
+
+            {/* Subtle top/bottom gradient so badges stay legible */}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A]/75 via-transparent to-[#0A0A0A]/50" />
+
+            {/* Top Studio & Status Badges */}
+            <div className="absolute left-5 right-5 top-5 flex items-center justify-between text-[11px] font-bold uppercase tracking-widest">
+              <span className="bg-[#0A0A0A]/80 px-2.5 py-1 text-zinc-200 backdrop-blur-sm">
+                {activeBanner.studioTag}
+              </span>
+              <span className="bg-[#FF5500] px-2.5 py-1 text-[#0A0A0A]">
+                {activeBanner.badgeText}
+              </span>
+            </div>
+
+            {/* Clean Minimal Footer Indicator */}
+            <div className="pointer-events-none absolute inset-x-5 bottom-5 flex items-center justify-between text-[11px] text-zinc-300">
+              <span className="font-bold uppercase tracking-wider">{activeBanner.tabLabel}</span>
+            </div>
+          </div>
+
+          {/* Right 01–04 Fixed-Height Interactive Tab Stack */}
+          <div className="grid grid-rows-4 divide-y divide-[#262626] lg:col-span-3">
+            {banners.slice(0, 4).map((item, idx) => {
+              const isActive = idx === safeIndex;
+              const targetHref = resolveLandingHref(item);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`hero-tab-${idx + 1}`}
+                  onClick={() => {
+                    if (isActive) {
+                      router.push(targetHref);
+                      return;
+                    }
+                    setActiveIndex(idx);
+                    setPaused(true);
+                  }}
+                  onDoubleClick={() => router.push(targetHref)}
+                  className={`group relative flex items-center justify-between border-l-[3px] px-5 py-4 text-left transition ${
+                    isActive
+                      ? 'border-l-[#FF5500] bg-[#161616]'
+                      : 'border-l-transparent bg-[#0A0A0A] hover:bg-[#161616]/60'
+                  }`}
+                >
+                  <div className="min-w-0 pr-3">
+                    <p className="font-mono text-xs font-bold text-[#FF5500]">
+                      {String(item.sortOrder).padStart(2, '0')}
+                    </p>
+                    <p
+                      className={`mt-1 truncate text-sm font-extrabold uppercase tracking-tight ${
+                        isActive ? 'text-white' : 'text-zinc-300'
+                      }`}
+                    >
+                      {item.tabLabel}
+                    </p>
+                  </div>
+                  {renderIcon(item.iconKey, isActive)}
+
+                  {isActive && (
+                    <span className="absolute bottom-0 left-0 h-[2px] w-full bg-[#FF5500]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Section 2: 4-Column Architectural Real-Time Metrics */}
+      <section
+        data-testid="home-metrics-section"
+        className="border-b border-[#262626] bg-[#0A0A0A] px-6 py-10"
+      >
+        <div className="mx-auto mb-4 flex w-full max-w-7xl flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 bg-[#FF5500]" />
+            <h2 className="text-xs font-extrabold uppercase tracking-widest text-white sm:text-sm">
+              CHỈ SỐ QUY MÔ &amp; HỘI VIÊN TOÀN HỆ THỐNG
+            </h2>
+          </div>
+          <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#FF5500]">
+            HỆ THỐNG FITCORE STUDIO • THỜI GIAN THỰC
+          </span>
+        </div>
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-2 divide-x divide-y divide-[#262626] border border-[#262626] bg-[#161616] md:grid-cols-4 md:divide-y-0">
+          {stats.map((stat) => (
+            <div key={stat.label} className="px-5 py-6 text-center">
+              <p className="text-3xl font-extrabold tabular-nums text-[#FF5500] sm:text-4xl">
+                {stat.value}
+              </p>
+              <p className="mt-1.5 text-xs font-bold uppercase tracking-wider text-zinc-300">
+                {stat.label}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Section 3: Verified Member Reviews */}
+      <section
+        data-testid="home-reviews-section"
+        className="overflow-hidden border-b border-[#262626] bg-[#0A0A0A] py-10"
+      >
+        <div className="mx-auto mb-4 flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-6 text-xs font-bold uppercase tracking-widest">
+          <span className="inline-flex items-center gap-2 text-zinc-300">
+            <span className="h-2 w-2 bg-[#FF5500]" />
+            ĐÁNH GIÁ TỐT TỪ HỘI VIÊN ĐÃ MUA GÓI
+          </span>
+          <Link
+            href="/community?action=write-review"
+            data-testid="home-write-review-cta"
+            className="inline-flex items-center gap-1 text-[#FF5500] hover:underline"
+          >
+            XEM TẤT CẢ &amp; VIẾT ĐÁNH GIÁ <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        {(payload?.featuredReviews?.length ?? 0) > 0 ? (
+          <div className="mx-auto flex w-full max-w-7xl snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2">
+            {(payload?.featuredReviews ?? []).map((rev) => (
+              <Link
+                key={rev.id}
+                href={rev.type === 'TRAINER' && rev.trainerId ? `/trainers/${rev.trainerId}` : '/community'}
+                className="fc-no-brutal flex w-[340px] shrink-0 snap-start flex-col justify-between border border-[#262626] bg-[#161616] p-5 transition hover:border-[#FF5500]"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-0.5">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`h-3.5 w-3.5 ${
+                            i < rev.rating ? 'fill-[#FF5500] text-[#FF5500]' : 'text-zinc-700'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <FitTag
+                      label={rev.type === 'TRAINER' ? `PT: ${rev.trainerName ?? 'HLV'}` : 'DỊCH VỤ'}
+                      surface="dark"
+                    />
+                  </div>
+                  <p className="mt-3 line-clamp-1 text-xs font-extrabold uppercase text-white">
+                    {rev.title}
+                  </p>
+                  <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-zinc-400">
+                    {rev.content}
+                  </p>
+                </div>
+                <div className="mt-4 flex items-center gap-1.5 border-t border-[#262626] pt-3 text-xs font-bold text-zinc-300">
+                  <BadgeCheck className="h-3.5 w-3.5 text-emerald-400" />
+                  <span>{rev.memberName}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="mx-auto w-full max-w-7xl px-6">
+            <div className="border border-[#262626] bg-[#161616] p-6 text-center text-xs text-zinc-400">
+              Hội viên xác thực đánh giá trực tiếp dịch vụ phòng tập và từng Huấn luyện viên 1:1 tại mục Cộng đồng.
+            </div>
+          </div>
+        )}
+      </section>
+
+      <PublicFooter />
 
       {/* Detail Popup Modal (0px Swiss) — Live Supabase Data */}
       {modalOpen && (

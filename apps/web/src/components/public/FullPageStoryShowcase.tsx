@@ -68,6 +68,7 @@ export function FullPageStoryShowcase({
         <div className="mx-auto grid w-full max-w-7xl lg:grid-cols-12">
           {/* Image Column — Absolute-fill on lg+ so intrinsic photo height NEVER inflates or overflows 1366x600 viewport */}
           <div
+            data-impeccable-ignore="cramped-padding"
             className={`relative h-[220px] overflow-hidden border-[#262626] bg-[#161616] lg:col-span-6 lg:h-auto lg:min-h-0 ${
               isImageLeft
                 ? 'border-b lg:order-1 lg:border-b-0 lg:border-r'

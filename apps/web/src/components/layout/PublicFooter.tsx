@@ -49,7 +49,7 @@ export function PublicFooter({
   return (
     <footer className="border-t border-[#262626] bg-[#0A0A0A] text-white">
       <div
-        className={`mx-auto grid max-w-7xl px-6 sm:pl-14 xl:px-6 md:grid-cols-12 ${
+        className={`mx-auto grid max-w-7xl px-6 md:grid-cols-12 ${
           compact ? 'gap-6 py-5' : 'gap-10 py-12'
         }`}
       >
@@ -148,7 +148,7 @@ export function PublicFooter({
         </div>
       </div>
 
-      <div className={`border-t border-[#262626] px-6 sm:pl-14 xl:px-6 ${compact ? 'py-2.5' : 'py-4'}`}>
+      <div className={`border-t border-[#262626] px-6 ${compact ? 'py-2.5' : 'py-4'}`}>
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 text-xs font-bold uppercase tracking-wider text-zinc-400">
           <span>© 2026 FITCORE STUDIO VIETNAM</span>
           <div className="flex items-center gap-4">
