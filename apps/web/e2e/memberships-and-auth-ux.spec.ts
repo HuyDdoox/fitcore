@@ -364,7 +364,7 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.getByTestId('story-section-02')).toBeVisible();
     await assertFitsOneView(page);
 
-    // 2. / (Home): Natural continuous vertical scroll (ZERO section deck / left rail; Hero + Metrics + Reviews + Footer all mounted)
+    // 2. / (Home): Natural continuous vertical scroll (ZERO section deck / left rail; Hero auto-advances every 4s & Reviews glide seamlessly)
     await page.goto('/', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('fitcore-section-deck')).toHaveCount(0);
     await expect(page.getByTestId('deck-side-rail')).toHaveCount(0);
@@ -372,6 +372,49 @@ test.describe('Memberships Progressive Lazy-Load (Tier A), 2-Tab Voucher Popup &
     await expect(page.getByTestId('home-metrics-section')).toBeVisible();
     await expect(page.getByTestId('home-reviews-section')).toBeVisible();
     await expect(page.locator('footer')).toBeVisible();
+
+    // Verify Hero 01-04 auto-advances after ~4s even after clicking a tab (no permanent pause lock)
+    await page.getByTestId('hero-tab-2').click();
+    await expect(page.getByTestId('hero-tab-2')).toHaveAttribute('data-slide-active', 'true');
+    await expect(page.getByTestId('hero-active-progress')).toBeVisible();
+    await expect
+      .poll(() => page.getByTestId('hero-tab-3').getAttribute('data-slide-active'), {
+        timeout: 6500,
+      })
+      .toBe('true');
+
+    // Verify Reviews continuous horizontal marquee glides seamlessly & pauses on hover
+    const marqueeBelt = page.getByTestId('home-reviews-marquee');
+    await marqueeBelt.scrollIntoViewIfNeeded();
+    await expect(marqueeBelt).toBeVisible();
+    const marqueeAnim = await marqueeBelt.evaluate((el) => {
+      const cs = window.getComputedStyle(el);
+      return {
+        name: cs.animationName,
+        iteration: cs.animationIterationCount,
+        playState: cs.animationPlayState,
+      };
+    });
+    expect(marqueeAnim.name).toBe('fcReviewsMarquee');
+    expect(marqueeAnim.iteration).toBe('infinite');
+    expect(marqueeAnim.playState).toBe('running');
+
+    const getTranslateX = () =>
+      marqueeBelt.evaluate((el) => {
+        const tf = window.getComputedStyle(el).transform;
+        if (!tf || tf === 'none') return 0;
+        const m = new DOMMatrix(tf);
+        return m.m41;
+      });
+    const xBefore = await getTranslateX();
+    await page.waitForTimeout(420);
+    const xAfter = await getTranslateX();
+    expect(xAfter).toBeLessThan(xBefore);
+
+    await marqueeBelt.locator('a').first().hover();
+    await expect
+      .poll(() => marqueeBelt.evaluate((el) => window.getComputedStyle(el).animationPlayState))
+      .toBe('paused');
 
     // 3. /trainers: Natural continuous grid of ALL PT portrait cards + sticky filter bar staying pinned on scroll
     await page.goto('/trainers', { waitUntil: 'networkidle' });
