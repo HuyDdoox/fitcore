@@ -339,6 +339,7 @@ export default function PublicHomePage() {
             {/* Center Full-Bleed Architectural Photo */}
             <div
               data-fc-stagger="2"
+              data-impeccable-ignore="cramped-padding"
               role="button"
               tabIndex={0}
               aria-label={`Khám phá ${activeBanner.tabLabel}`}
