@@ -51,3 +51,10 @@ test-results/
 apps/api/uploads/
 .vercel/
 *.log
+
+# AI & Agent configs
+.ai/
+.agents/
+GEMINI.md
+AGENTS.md
+CLAUDE.md
